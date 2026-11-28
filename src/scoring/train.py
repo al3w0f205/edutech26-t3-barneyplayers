@@ -8,7 +8,6 @@ Uso (desde la raíz del repo):  python -m src.scoring.train
 import json
 from pathlib import Path
 
-import joblib
 import numpy as np
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -16,10 +15,12 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .features import FEATURES, cargar_csv, dataset_entrenamiento, familia_mes, preparar
+from .features import FEATURES, K_PRIOR, cargar_csv, dataset_entrenamiento, familia_mes, preparar
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 TOP_PCT = 0.20  # colecturía contacta al 20 % de familias con mayor riesgo
+UMBRAL_AMARILLO = 0.20  # semáforo sobre la probabilidad calibrada
+UMBRAL_ROJO = 0.40
 
 
 def nuevo_modelo():
@@ -74,9 +75,31 @@ def entrenar(pensiones=None, estudiantes=None):
     modelo = nuevo_modelo().fit(ds[FEATURES], ds.y)
     reporte["coeficientes"] = {k: round(float(v), 3) for k, v in zip(FEATURES, modelo[-1].coef_[0])}
     MODELS_DIR.mkdir(exist_ok=True)
-    joblib.dump({"modelo": modelo, "features": FEATURES}, MODELS_DIR / "modelo_mora.joblib")
+    params = exportar_params(modelo, ds, reporte)
+    (MODELS_DIR / "modelo_mora.json").write_text(json.dumps(params, indent=2, ensure_ascii=False))
     (MODELS_DIR / "metricas.json").write_text(json.dumps(reporte, indent=2, ensure_ascii=False))
     return reporte
+
+
+def exportar_params(modelo, ds, reporte) -> dict:
+    """Parámetros portables (JSON) que consume `riesgo.py`, sin sklearn ni pickle."""
+    imp, sc, lr = modelo[0], modelo[1], modelo[-1]
+    if any(ds[FEATURES].isna().any()):
+        raise ValueError("Hay nulos en las features; el scorer puro no imputa")
+    del imp  # sin nulos, el imputer es identidad
+    return {
+        "version": f"mora-{ds.mes_objetivo.max()}-v1",
+        "features": FEATURES,
+        "mean": [round(float(v), 6) for v in sc.mean_],
+        "scale": [round(float(v), 6) for v in sc.scale_],
+        "coef": [round(float(v), 6) for v in lr.coef_[0]],
+        "intercept": round(float(lr.intercept_[0]), 6),
+        "k_prior": K_PRIOR,
+        "tasa_base": round(float(ds.y.mean()), 6),
+        "umbrales": {"amarillo": UMBRAL_AMARILLO, "rojo": UMBRAL_ROJO},
+        "entrenado_hasta": ds.mes_objetivo.max(),
+        "metricas": reporte["modelo"],
+    }
 
 
 if __name__ == "__main__":
