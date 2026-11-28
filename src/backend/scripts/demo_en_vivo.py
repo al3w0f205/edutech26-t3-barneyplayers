@@ -17,14 +17,14 @@ import asyncio
 import hashlib
 from datetime import datetime
 from pathlib import Path
-from uuid import NAMESPACE_DNS, uuid5
+from uuid import NAMESPACE_DNS, UUID, uuid5
 
 from sqlalchemy import select
 
 from app.core.database import session_factory
 from app.core.errors import AppError
 from app.core.time import today_guayaquil
-from app.models.tables import Student
+from app.models.tables import Receipt, Student
 from app.repositories.store import Store
 from app.services.collections import run_collections
 from app.services.receipts import submit_receipt
@@ -50,15 +50,6 @@ RECEIPTS = (
 
 def log(text: str) -> None:
     print(f"{datetime.now():%H:%M:%S}  {text}", flush=True)
-
-
-def batches(path: Path, size: int) -> list[bytes]:
-    lines = path.read_text(encoding="utf-8").splitlines()
-    header, rows = lines[0], lines[1:]
-    return [
-        ("\n".join([header, *rows[i : i + size]]) + "\n").encode()
-        for i in range(0, len(rows), size)
-    ]
 
 
 async def statement(data: bytes, name: str) -> None:
@@ -95,33 +86,61 @@ async def receipt(file: str, codes: list[str], what: str) -> None:
             item = await submit_receipt(
                 session, SCHOOL_ID, family_id, codes, data, "web", "demo", f"demo:{file}"
             )
-            log(f"Comprobante {codes[0]} ({what}): recibido, OCR en curso [{item.state}]")
+            log(f"Comprobante {codes[0]} ({what}): recibido, OCR en curso")
         except AppError as exc:
             log(f"Comprobante {codes[0]} ({what}): {exc.code}")
+            return
+    state = await wait_ocr(item.id)
+    log(f"  → {state}")
 
 
-async def run(interval: float, size: int) -> None:
-    log(f"Demo en vivo · fecha de negocio {today_guayaquil()} · cada {interval:.0f} s")
-    for index, part in enumerate(batches(DATA / "extracto_bancario_dia1.csv", size), 1):
-        await statement(part, f"día 1 · parte {index}")
-        await asyncio.sleep(interval)
-    for file, codes, what in RECEIPTS:
-        await receipt(file, codes, what)
-        await asyncio.sleep(interval)
-    await statement((DATA / "extracto_bancario_dia2.csv").read_bytes(), "día 2")
-    await asyncio.sleep(interval)
+async def wait_ocr(receipt_id: UUID, timeout: float = 90) -> str:
+    """Espera a que n8n devuelva la extracción y el backend decida (sin tiempos fijos)."""
+    state = "RECEIVED"
+    for _ in range(int(timeout * 2)):
+        async with session_factory() as session:
+            state = str(await session.scalar(select(Receipt.state).where(Receipt.id == receipt_id)))
+        if state not in ("RECEIVED", "EXTRACTED"):
+            return state
+        await asyncio.sleep(0.5)
+    return f"{state} (el OCR no respondió en {timeout:.0f} s)"
+
+
+async def collections() -> None:
     async with session_factory() as session:
         summary = await run_collections(session, SCHOOL_ID, today_guayaquil(), window_days=14)
     log(
         f"Cobranza: {summary['reminders_sent']} recordatorios, "
         f"{summary['plans_suggested']} planes sugeridos"
     )
+
+
+async def prepare() -> None:
+    """Antes de la demo: el tablero ya tiene datos (primera mitad)."""
+    log(f"Preparando · fecha de negocio {today_guayaquil()}")
+    await statement((DATA / "extracto_bancario_dia1.csv").read_bytes(), "día 1")
+    for file, codes, what in RECEIPTS[:4]:
+        await receipt(file, codes, what)
+    await collections()
+    log("Listo: primera mitad cargada")
+
+
+async def live(pause: float) -> None:
+    """Durante la demo: la segunda mitad entra rápido, esperando solo lo que tarda el OCR."""
+    log("Demo en vivo")
+    for file, codes, what in RECEIPTS[4:]:
+        await receipt(file, codes, what)
+        await asyncio.sleep(pause)
+    await statement((DATA / "extracto_bancario_dia2.csv").read_bytes(), "día 2")
     log("Demo completa")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--intervalo", type=float, default=45)
-    parser.add_argument("--lote", type=int, default=8)
+    parser.add_argument("--fase", choices=["preparar", "vivo", "todo"], default="todo")
+    parser.add_argument("--pausa", type=float, default=2, help="segundos entre pasos en vivo")
     args = parser.parse_args()
-    asyncio.run(run(args.intervalo, args.lote))
+    if args.fase in ("preparar", "todo"):
+        asyncio.run(prepare())
+    if args.fase in ("vivo", "todo"):
+        asyncio.run(live(args.pausa))

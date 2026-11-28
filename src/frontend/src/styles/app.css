@@ -849,3 +849,6 @@ blockquote.note { margin: 0; font-style: italic; }
     scroll-behavior: auto !important;
   }
 }
+
+.receipt-file { width: 100%; max-height: 520px; object-fit: contain; border: 1px solid var(--em-borde); border-radius: 10px; background: var(--em-superficie-suave); }
+iframe.receipt-file { height: 520px; }
