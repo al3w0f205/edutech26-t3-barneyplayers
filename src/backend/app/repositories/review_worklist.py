@@ -1,3 +1,5 @@
+from datetime import datetime
+from typing import cast
 from uuid import UUID
 
 from sqlalchemy import Integer, case, cast, func, select
@@ -44,9 +46,9 @@ async def worklist(
     )
     return [
         {
-            **receipt_view(receipt),
-            "priority": ("HIGH", "ELEVATED", "STANDARD")[rank],
-            "review_since": started.isoformat(),
+            **receipt_view(cast(Receipt, receipt)),
+            "priority": ("HIGH", "ELEVATED", "STANDARD")[cast(int, rank)],
+            "review_since": cast(datetime, started).isoformat(),
             "detector_score": points,
             "reasons": reasons or [],
             "next_action": "VERIFY_BANK_MOVEMENT",
