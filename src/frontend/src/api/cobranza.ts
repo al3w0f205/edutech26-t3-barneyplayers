@@ -25,6 +25,8 @@ export type EarlyPaymentReason =
   | 'PARTIAL_CHARGE_NOT_ELIGIBLE'
   | 'HAS_OVERDUE_DEBT'
   | 'PAST_CUTOFF'
+  | 'NOT_NEXT_CHARGE'
+  | 'DISCOUNT_TOO_SMALL'
 
 export interface EarlyPayment {
   eligible: boolean

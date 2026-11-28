@@ -35,6 +35,8 @@ export const EARLY_PAYMENT_REASONS: Record<string, string> = {
   PARTIAL_CHARGE_NOT_ELIGIBLE: 'El cargo ya tiene un abono parcial',
   HAS_OVERDUE_DEBT: 'Hay pensiones vencidas pendientes',
   PAST_CUTOFF: 'Pasó la fecha límite del descuento',
+  NOT_NEXT_CHARGE: 'El descuento aplica solo a la próxima pensión por vencer',
+  DISCOUNT_TOO_SMALL: 'El descuento es menor a un centavo',
 }
 
 /** Nombre legible de la entidad de un evento de la bitácora del colegio. */
