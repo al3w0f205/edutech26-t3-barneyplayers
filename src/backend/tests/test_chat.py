@@ -39,8 +39,10 @@ async def test_staff_contacts_show_five_complete_entries(monkeypatch: pytest.Mon
         }
     )
     monkeypatch.setattr(chat.ml, "chatbot_tool", tool)
+    monkeypatch.setattr(chat.Store, "review_count", AsyncMock(return_value=0))
     principal = Principal(uuid4(), uuid4(), "COLECTURIA")
-    answer = await chat.staff_overview(AsyncSession(), principal, "familias a contactar")
+    answer, context = await chat.staff_overview(AsyncSession(), principal, "familias a contactar")
+    assert len(context["familias_a_contactar_en_orden_de_prioridad"]) == 7  # type: ignore[arg-type]
     assert "5. **REP-005**. Dos pensiones vencidas." in answer
     assert "REP-006" not in answer
     assert "otro detalle" not in answer
@@ -81,3 +83,27 @@ async def test_truncated_provider_reply_keeps_verified_answer(
     assert reply["answer"] == "Saldo por pagar: USD 25,00."
     assert reply["model"] == "determinista"
     assert reply["output_tokens"] == 320
+
+
+@pytest.mark.asyncio
+async def test_staff_free_question_goes_to_llm_with_verified_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tool = AsyncMock(
+        return_value={"familias": [{"representante_codigo": "REP-205", "por_que": "Cuatro meses"}]}
+    )
+    monkeypatch.setattr(chat.ml, "chatbot_tool", tool)
+    monkeypatch.setattr(chat.Store, "review_count", AsyncMock(return_value=3))
+    monkeypatch.setattr(chat.Store, "reserve_chat_budget", AsyncMock(return_value=True))
+    monkeypatch.setattr(chat.Store, "audit", Mock())
+    provider = Mock()
+    provider.complete = AsyncMock(return_value=LlmReply("La más morosa es REP-205.", 50, 12))
+    principal = Principal(uuid4(), uuid4(), "COLECTURIA")
+    async with AsyncSession() as session:
+        reply = await chat.chat_reply(
+            session, principal, "cuál es la familia más morosa", None, provider
+        )
+    assert reply["answer"] == "La más morosa es REP-205."
+    assert reply["model"] != "determinista"
+    sent = provider.complete.await_args.args[1]
+    assert "REP-205" in sent and "comprobantes_por_revisar" in sent

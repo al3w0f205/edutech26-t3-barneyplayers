@@ -31,7 +31,14 @@ from app.core.errors import AppError, app_error_handler
 structlog.configure(processors=[structlog.processors.JSONRenderer()])
 log = structlog.get_logger()
 
-app = FastAPI(title="EduMatch API", version="0.1.0")
+_is_prod = get_settings().app_env == "production"
+app = FastAPI(
+    title="EduMatch API",
+    version="0.1.0",
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in get_settings().cors_origins.split(",")],

@@ -38,8 +38,11 @@
 	}
 	header {
 		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
+		-Via
 	}
 
 	handle /healthz {
@@ -78,6 +81,11 @@
 
 :5678 {
 	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		-Server
+		-Via
+	}
 	# Webhooks de producción cerrados al público; los de prueba quedan para depurar en el editor
 	handle /webhook/* {
 		respond 404
