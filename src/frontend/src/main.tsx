@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react'
 import { StrictMode, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { StaffLayout } from './components/Shell'
 import { Acceso } from './pages/Acceso'
 import { Chat } from './pages/Chat'
 import { Cobranza } from './pages/Cobranza'
@@ -37,15 +38,17 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/login" element={<Login />} />
             <Route path="/acceso" element={<Acceso />} />
             <Route path="/enviar" element={<Enviar />} />
-            <Route path="/" element={<Staff><Inicio /></Staff>} />
-            <Route path="/revision/:id?" element={<Staff><Revision /></Staff>} />
-            <Route path="/extractos" element={<Staff><Extractos /></Staff>} />
-            <Route path="/reportes" element={<Staff><Reportes /></Staff>} />
-            <Route path="/direccion" element={<Staff><Direccion /></Staff>} />
-            <Route path="/familias" element={<Staff><Familias /></Staff>} />
-            <Route path="/planes" element={<Staff><Planes /></Staff>} />
-            <Route path="/cobranza" element={<Staff><Cobranza /></Staff>} />
-            <Route path="/asistente" element={<Staff><Chat /></Staff>} />
+            <Route element={<Staff><StaffLayout /></Staff>}>
+              <Route path="/" element={<Inicio />} />
+              <Route path="/revision/:id?" element={<Revision />} />
+              <Route path="/extractos" element={<Extractos />} />
+              <Route path="/reportes" element={<Reportes />} />
+              <Route path="/direccion" element={<Direccion />} />
+              <Route path="/familias" element={<Familias />} />
+              <Route path="/planes" element={<Planes />} />
+              <Route path="/cobranza" element={<Cobranza />} />
+              <Route path="/asistente" element={<Chat />} />
+            </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </SessionProvider>
