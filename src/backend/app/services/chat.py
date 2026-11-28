@@ -91,11 +91,79 @@ async def guardian_context(
         {"representante_codigo": family.code}, today_guayaquil(),
     )  # fmt: skip
     if tool:
-        context["asistente_ml"] = {
-            key: tool[key]
-            for key in ("consejos", "plan_sugerido", "acciones_disponibles", "nota_para_el_llm")
-            if key in tool
+        assistant_context = {
+            key: tool[key] for key in ("consejos", "nota_para_el_llm") if key in tool
         }
+        context["asistente_ml"] = assistant_context
+        if any(word in query for word in PLAN_WORDS) and overdue > 0:
+            try:
+                same_debt = Decimal(str(tool.get("deuda_pendiente_usd"))) == overdue
+            except InvalidOperation:
+                same_debt = False
+            if same_debt:
+                assistant_context.update(
+                    {
+                        key: tool[key]
+                        for key in (
+                            "plan_sugerido",
+                            "acciones_disponibles",
+                            "opciones_para_ponerse_al_dia",
+                        )
+                        if key in tool
+                    }
+                )
+                options = tool.get("opciones_para_ponerse_al_dia")
+                if isinstance(options, list):
+                    safe_options = [
+                        {
+                            key: item[key]
+                            for key in (
+                                "opcion",
+                                "cuotas",
+                                "valor_cuota_usd",
+                                "pago_mensual_total_usd",
+                                "al_dia_en",
+                                "texto",
+                            )
+                            if key in item
+                        }
+                        for item in options[:3]
+                        if isinstance(item, dict)
+                        and item.get("opcion") in ("A", "B", "C")
+                        and isinstance(item.get("texto"), str)
+                    ]
+                    context["plan_options"] = safe_options
+                    answer += "\n\n" + "\n".join(str(item["texto"]) for item in safe_options)
+                actions = tool.get("acciones_disponibles")
+                if isinstance(actions, list):
+                    context["actions"] = [
+                        action
+                        for action in actions
+                        if isinstance(action, str)
+                        and action
+                        in {
+                            "SOLICITAR_PLAN_A",
+                            "SOLICITAR_PLAN_B",
+                            "SOLICITAR_PLAN_C",
+                            "SOLICITAR_PAGO_EN_DOS_PARTES",
+                            "VER_COMO_PAGAR",
+                            "ENVIAR_COMPROBANTE",
+                            "HABLAR_CON_COLECTURIA",
+                        }
+                    ]
+                suggestion = tool.get("plan_sugerido")
+                if isinstance(suggestion, dict) and suggestion.get("tipo") in (
+                    "PAGO_DIVIDIDO",
+                    "QUINCENAL",
+                ):
+                    context["two_part_payment"] = {
+                        key: suggestion[key]
+                        for key in ("tipo", "descripcion", "calendario")
+                        if key in suggestion
+                    }
+                advice = tool.get("consejos")
+                if isinstance(advice, list):
+                    context["advice"] = [item for item in advice if isinstance(item, str)][:5]
     return answer, context
 
 
@@ -215,7 +283,7 @@ async def chat_reply(
     message: str,
     family_id: UUID | None,
     provider: LlmProvider | None,
-) -> dict[str, str | int]:
+) -> dict[str, object]:
     if principal.role == "GUARDIAN":
         family_id = principal.family_id
         if family_id is None:
@@ -251,9 +319,13 @@ async def chat_reply(
         store.audit(
             "chat", principal.id, "answer_generated", str(principal.id), payload={"model": model}
         )
-    return {
+    response: dict[str, object] = {
         "answer": answer,
         "model": model,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
     }
+    for key in ("plan_options", "two_part_payment", "advice", "actions"):
+        if key in context:
+            response[key] = context[key]
+    return response

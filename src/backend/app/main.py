@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api.v1 import (
+    audit,
     auth,
     chat,
     collections,
@@ -100,6 +101,7 @@ async def ready() -> dict[str, str]:
 
 
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(audit.router, prefix="/api/v1")
 app.include_router(chat.router, prefix="/api/v1")
 app.include_router(collections.router, prefix="/api/v1")
 app.include_router(families.router, prefix="/api/v1")

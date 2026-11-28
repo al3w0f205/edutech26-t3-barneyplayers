@@ -27,3 +27,10 @@ Especificación de los comprobantes sintéticos a generar para pruebas de OCR y 
 3. **PDF:** Comprobante descargado directamente desde banca web en formato PDF.
 4. **Formato de otro banco:** Plantilla visual distinta (ej. Banco Pichincha, Produbanco, Banco Guayaquil, Banco del Pacífico) para validar normalización de banco y referencia.
 5. **Comprobante con monto alterado:** Comprobante sintético cuyo monto visible difiere del movimiento real en el extracto CSV para verificar derivación obligatoria a `revision_humana`.
+# Plantillas de extractos bancarios
+
+`extractos_bancos/` contiene CSV **100 % sintéticos y supuestos** para probar
+la detección de parsers. Sus columnas no han sido verificadas contra exportaciones
+reales de Pichincha, Guayaquil, Produbanco o Pacífico y no deben presentarse como
+formatos oficiales. Para activar importaciones reales se necesitan muestras
+anonimizadas de cada banco y validación de sus firmas.
