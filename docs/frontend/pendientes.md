@@ -13,7 +13,7 @@ Actualizado el 28 de noviembre de 2026, a las 11:20.
 
 Probado en local contra el backend de `main` con `BUSINESS_DATE=2026-01-28`.
 
-## Integrado en `integracion/bitacora-visual`, por unir a `main`
+## Integrado en `main`
 
 - Panel de dirección con caja proyectada y simulador (`feat/panel-rector`).
 - Barra lateral con indicador (`feat/animaciones`).
@@ -23,7 +23,7 @@ Probado en local contra el backend de `main` con `BUSINESS_DATE=2026-01-28`.
 
 | Prioridad | Qué | Depende de |
 |---|---|---|
-| Alta | Unir a `main` la rama de integración y repetir la prueba completa de la demo | Nada |
+| Alta | Repetir el recorrido completo de la demo con servicios y credenciales locales | Entorno de demo levantado |
 | Media | Conectar y comprobar la bitácora con eventos reales | Pedido 1 de [`pedidos-al-equipo.md`](pedidos-al-equipo.md) |
 | Media | Actividad reciente con comprobantes reales | Pedido 3 |
-| Baja | Pruebas de las pantallas nuevas | Nada |
+| Baja | Ampliar pruebas de interacción de las pantallas nuevas | Nada |

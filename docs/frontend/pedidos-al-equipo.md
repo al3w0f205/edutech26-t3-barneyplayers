@@ -1,6 +1,6 @@
 # Lo que el frontend todavía necesita del backend
 
-Actualizado el 28 de noviembre de 2026, sobre `main` (`983bd91`) y la rama de integración del frontend.
+Actualizado el 28 de noviembre de 2026, sobre `main`.
 
 El frontend se construye con lo que el backend ya ofrece. Esta lista solo incluye lo que hace falta para mostrar algo que hoy no se puede.
 
