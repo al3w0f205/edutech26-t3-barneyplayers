@@ -88,7 +88,9 @@ compara los errores por grupo:
 - **El ROI depende de la efectividad del contacto.** Según experimentos de recordatorios de pago
   (Bursztyn et al. 2015, Cadena & Schoar 2011, ATO 2018), se usa un rango de 5–25 %, con 15 % como
   valor central. La efectividad real se mide con el grupo de control aleatorio del 20 %
-  (`en_grupo_control`).
+  (`en_grupo_control`). Ojo: para detectar un efecto del 15 % hacen falta ~3,400 familia-mes
+  marcadas. Eso son unos 12 meses en un colegio de 1,500 estudiantes, y en uno de 240 no alcanza un
+  año: hay que juntar varios colegios (investigacion.md §2).
 
 ## Mantenimiento
 - Reentrenar cada mes cerrado con `python -m src.scoring.train`. Sube `entrenado_hasta` y la versión.

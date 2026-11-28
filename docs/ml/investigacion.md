@@ -64,6 +64,22 @@ El simulador asumía que el 30 % de los contactos evita el no pago. La literatur
 y estable al 20 % de las familias a no recibir contacto preventivo durante el piloto. Así se mide la
 efectividad real. Quien pida ayuda o un plan nunca queda sin atención.
 
+### ¿Cuánto piloto hace falta para medir la efectividad?
+Es un análisis de potencia de un A/B entre familias amarillo/rojo contactadas y el grupo de
+control del 20 %. Supuestos: tasa de atraso esperada de 37.7 % entre las familias marcadas,
+α = 0.05 y potencia del 80 %.
+
+| Efecto real del contacto | Familia-mes necesarios | Colegio de 240 estudiantes (49 marcadas/mes) | Colegio de 1,500 estudiantes |
+|---|---|---|---|
+| 5 % | ~31,900 | inviable (más de 50 años) | ~105 meses |
+| 15 % | ~3,440 | ~71 meses | **~12 meses** |
+| 25 % | ~1,190 | ~25 meses | **~4 meses** |
+
+**Conclusión:** un colegio pequeño no puede medir el efecto por sí solo en un año lectivo. Se
+necesita un colegio grande (~1,500 estudiantes, la meta del README) o **juntar varios colegios en
+la fase multi-colegio** con el mismo grupo de control. Mientras tanto se usa el rango de la
+literatura (5–25 %) con análisis de sensibilidad, no un valor único.
+
 ## 3. Alternativas de modelo probadas (literatura de *behavioral scoring*)
 
 Validación walk-forward en el dataset oficial (408 familia-mes, dic-2025 y ene-2026):
