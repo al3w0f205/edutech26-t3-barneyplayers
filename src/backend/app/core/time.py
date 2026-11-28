@@ -6,6 +6,11 @@ def now_utc() -> datetime:
     return datetime.now(UTC)
 
 
+def real_today() -> date:
+    """Fecha real en Guayaquil, ignorando BUSINESS_DATE."""
+    return now_utc().astimezone(ZoneInfo("America/Guayaquil")).date()
+
+
 def today_guayaquil() -> date:
     """Fecha de negocio. Con BUSINESS_DATE (demo) todo el sistema calcula vencimientos a ese día."""
     from app.core.config import get_settings
