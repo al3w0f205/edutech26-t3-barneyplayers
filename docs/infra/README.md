@@ -16,7 +16,7 @@ Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, lapt
 | `backend` | `./src/backend` (Dockerfile) | `backend` | `:80/api/*` | back |
 | `backend-worker` | misma imagen del backend | `backend` | no | back + infra |
 | `frontend` | `./src/frontend` (Dockerfile) | `frontend` | `:80/` | front |
-| `scoring` | `src/scoring/Dockerfile` | `scoring` | `:80/scoring/*` (solo GET) | ML |
+| `scoring` | `src/scoring/Dockerfile` | `scoring` | red interna | ML |
 | `tunnel` | `cloudflare/cloudflared:2026.10.7` | `tunnel` | túnel público hacia Caddy | infra |
 
 Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code":"UPSTREAM_UNAVAILABLE"}`.
@@ -28,7 +28,7 @@ Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code"
 | `GET /healthz` | Caddy responde `{"ok":true}` |
 | `/webhook/*`, `/webhook-test/*` | `n8n:5678` |
 | `/api/*` | `backend:8000` (la ruta `/api` **no** se recorta) |
-| `/scoring/*` | `scoring:8000` (se recorta `/scoring`; `POST /recalcular` y `/entrenar` solo desde la red interna) |
+| `/scoring/*` | Responde 404. Dirección consulta el panel protegido del backend. |
 | `/` | `frontend:3000` |
 | `:5678` | editor de n8n |
 
