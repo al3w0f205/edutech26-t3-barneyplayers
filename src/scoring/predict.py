@@ -114,6 +114,60 @@ def scorear(
     )
 
 
+def accion_familia(
+    representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución", feriados=()
+) -> dict:
+    """Todo lo que colecturía o el chatbot necesitan para actuar sobre una familia este mes."""
+    pensiones, estudiantes = cargar_csv()
+    fm = familia_mes(preparar(pensiones, estudiantes))
+    mes_objetivo = siguiente_mes(fm["mes"].max())
+    hist = historiales(fm, mes_objetivo).get(representante.upper())
+    if not hist:
+        raise KeyError(representante)
+    pasado = fm[fm["mes"] < mes_objetivo]
+    tasa, tasa_v = float(pasado["malo"].mean()), float(pasado["vencido"].mean())
+    p = params()
+    ev = riesgo.evaluar(hist, p, tasa, tasa_v)
+    esc = riesgo.contrafactual(hist, p, tasa, tasa_v, max_meses=6)
+    meta = riesgo.meta_para_bajar(ev, esc)
+    fecha = riesgo.fecha_contacto(mes_objetivo, ev.nivel, feriados)
+    ult = max(hist, key=lambda m: m.mes)
+    limite = f"{riesgo.DIA_LIMITE} de {_MESES[int(mes_objetivo[5:]) - 1]}"
+    return {
+        "representante_codigo": representante.upper(),
+        "mes_objetivo": mes_objetivo,
+        "score": ev.score,
+        "nivel": ev.nivel,
+        "accion_sugerida": ev.accion_sugerida,
+        "revision_humana": ev.revision_humana,
+        "factores": [{"code": f.code, "texto": f.texto} for f in ev.factores],
+        "escenarios_pagando_a_tiempo": [{"meses": e.meses_a_tiempo, "score": e.score, "nivel": e.nivel} for e in esc],
+        "meta_para_bajar": meta,
+        "fecha_contacto": None if fecha is None else fecha.isoformat(),
+        "en_grupo_control": riesgo.en_grupo_control(representante.upper()),
+        "borrador_mensaje": None
+        if fecha is None
+        else riesgo.plantilla_mensaje(ev, ult.valor_total, nombre_contacto, colegio, limite, meta),
+        "politica_contacto": riesgo.POLITICA_CONTACTO,
+    }
+
+
+_MESES = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+]
+
+
 def proyeccion_recaudo(scores: pd.DataFrame) -> dict:
     """Proyección del mes objetivo para la dirección (montos en Decimal, devueltos como texto)."""
     q = Decimal("0.01")

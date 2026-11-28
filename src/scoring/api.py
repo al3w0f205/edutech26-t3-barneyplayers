@@ -6,6 +6,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /health
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
+  GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
   GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
   GET  /proyeccion/meses               proyección feb–jun con rango (Monte Carlo)
   GET  /roi?capacidad=25&efectividad=0.15  dinero evitado vs. contactar al azar
@@ -68,6 +69,19 @@ def score_familia(representante: str, mes: str | None = None):
     if fila.empty:
         raise HTTPException(404, "Representante no encontrado")
     return _registros(fila)[0]
+
+
+@app.get("/scores/{representante}/accion")
+def accion_familia(representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución"):
+    """Escenarios para bajar de nivel, fecha de contacto en día hábil y borrador de mensaje.
+
+    Si la familia está en el grupo de control del piloto, el backend no envía el preventivo
+    (pero atiende cualquier solicitud de la familia).
+    """
+    try:
+        return predict.accion_familia(representante, nombre_contacto, colegio)
+    except KeyError:
+        raise HTTPException(404, "Representante no encontrado") from None
 
 
 @app.get("/riesgo/top")
