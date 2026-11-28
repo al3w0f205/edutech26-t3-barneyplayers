@@ -26,11 +26,14 @@ from decimal import Decimal, InvalidOperation
 
 # Formato de referencia por banco. En los extractos sintéticos del hackathon todos usan
 # "TRX-AAAAMMNN"; en producción se configura por banco (bank_parsers del backend).
+# Referencias reales: solo dígitos (Pichincha 8, Produbanco 6, Guayaquil 10 con ceros a la
+# izquierda; ver data/comprobantes_demo_real). `TRX-########` es el formato de los sintéticos.
+_REFERENCIA_REAL_O_SINTETICA = r"^(TRX-\d{8}|\d{6,12})$"
 FORMATOS_REFERENCIA: dict[str, str] = {
-    "Banco Pichincha": r"^TRX-\d{8}$",
-    "Produbanco": r"^TRX-\d{8}$",
-    "Banco Guayaquil": r"^TRX-\d{8}$",
-    "Banco del Pacifico": r"^TRX-\d{8}$",
+    "Banco Pichincha": _REFERENCIA_REAL_O_SINTETICA,
+    "Produbanco": _REFERENCIA_REAL_O_SINTETICA,
+    "Banco Guayaquil": _REFERENCIA_REAL_O_SINTETICA,
+    "Banco del Pacifico": _REFERENCIA_REAL_O_SINTETICA,
 }
 FORMATO_POR_DEFECTO = r"^[A-Z]{2,5}-?\d{6,12}$"
 EDITORES = ("photoshop", "gimp", "canva", "picsart", "snapseed", "pixlr", "paint", "lightroom", "affinity")
@@ -61,7 +64,7 @@ TEXTOS: dict[str, str] = {
     "REFERENCIA_YA_USADA": "la referencia ya se usó en otro comprobante",
     "REFERENCIA_FORMATO_INVALIDO": "el formato de la referencia no corresponde al banco",
     "FECHA_IMPOSIBLE": "la fecha del comprobante no es una fecha válida",
-    "FECHA_FUTURA": "la fecha del comprobante es posterior a hoy",
+    "FECHA_FUTURA": "la fecha del comprobante es más de 3 días posterior a hoy",
     "FECHA_ANTIGUA": "el comprobante tiene más de 60 días",
     "MONTO_NO_CUADRA": "el monto no coincide con ninguna combinación de pensiones pendientes",
     "OCR_BAJA_CONFIANZA": "el OCR leyó los datos con baja confianza",
@@ -82,6 +85,9 @@ PERCEPTUAL_HABILITADO = False
 ELA_HABILITADO = False
 UMBRAL_ELA = 5.0
 UMBRAL_OCR = 0.70
+# Un comprobante puede mostrar una fecha posterior a hoy: una transferencia hecha en fin de semana
+# o feriado lleva la fecha en que se acredita (sábado → lunes). Hasta 3 días no es sospechoso.
+DIAS_FECHA_VALOR = 3
 NIVEL_CONFIABLE, NIVEL_DUDOSO, NIVEL_SOSPECHOSO = "CONFIABLE", "DUDOSO", "SOSPECHOSO"
 
 
@@ -160,7 +166,7 @@ def evaluar(c: Comprobante, ctx: Contexto) -> Resultado:
         fecha = None
         r.append("FECHA_IMPOSIBLE")
     if fecha is not None:
-        if fecha > hoy:
+        if fecha > hoy + timedelta(days=DIAS_FECHA_VALOR):
             r.append("FECHA_FUTURA")
         elif hoy - fecha > timedelta(days=60):
             r.append("FECHA_ANTIGUA")

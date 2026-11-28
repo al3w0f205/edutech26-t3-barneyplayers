@@ -652,3 +652,33 @@ def test_accion_y_chatbot_usan_el_historial_enviado():
     assert r.status_code == 200 and "score" not in r.json()
     vacio = c.post("/accion", json={"representante_codigo": "REP-131", "historial": {"pensiones": []}})
     assert vacio.status_code == 422 and vacio.json()["code"] == "HISTORIAL_VACIO"
+
+
+def test_comprobantes_reales_no_se_marcan_sospechosos():
+    """Capturas reales (data/comprobantes_demo_real y transferencias del equipo, nov-2026)."""
+    from src.scoring import comprobantes as cp
+
+    reales = [
+        ("Banco Pichincha", "30993406", "2026-11-30", "31.50"),  # sábado: fecha valor del lunes
+        ("Banco Pichincha", "77412593", "2026-11-26", "1.75"),
+        ("Banco Pichincha", "24861857", "2026-11-26", "2.50"),
+        ("Produbanco", "423649", "2026-11-25", "4.20"),
+        ("Banco Guayaquil", "0000129702", "2026-08-05", "10.00"),
+    ]
+    ctx = cp.Contexto(hoy="2026-11-28")
+    for banco, ref, fecha, monto in reales:
+        r = cp.evaluar(cp.Comprobante(banco, ref, fecha, monto, "2026-11-28T13:19:00"), ctx)
+        assert r.nivel == cp.NIVEL_CONFIABLE, (ref, r.razones)
+        assert "REFERENCIA_FORMATO_INVALIDO" not in dict(r.razones)
+
+
+def test_fecha_futura_mas_alla_de_la_fecha_valor_sigue_siendo_sospechosa():
+    from src.scoring import comprobantes as cp
+
+    ctx = cp.Contexto(hoy="2026-11-28")
+    lunes = cp.evaluar(cp.Comprobante("Banco Pichincha", "30993406", "2026-12-01", "31.50", "x"), ctx)
+    assert "FECHA_FUTURA" not in dict(lunes.razones)
+    lejos = cp.evaluar(cp.Comprobante("Banco Pichincha", "30993406", "2026-12-15", "31.50", "x"), ctx)
+    assert "FECHA_FUTURA" in dict(lejos.razones)
+    raro = cp.evaluar(cp.Comprobante("Banco Pichincha", "ABC", "2026-11-26", "31.50", "x"), ctx)
+    assert "REFERENCIA_FORMATO_INVALIDO" in dict(raro.razones)
