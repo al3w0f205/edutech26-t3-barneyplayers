@@ -26,7 +26,11 @@ from app.models.tables import (
     Student,
 )
 
-DATA = Path(__file__).resolve().parents[3] / "data" / "dataset-ficticio-colegio"
+DATA = (
+    Path(os.environ["SEED_DATA_DIR"])
+    if "SEED_DATA_DIR" in os.environ
+    else Path(__file__).resolve().parents[3] / "data" / "dataset-ficticio-colegio"
+)
 SCHOOL_ID = uuid5(NAMESPACE_DNS, "edumatch-demo-school")
 
 

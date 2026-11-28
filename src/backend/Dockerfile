@@ -6,7 +6,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.12-slim
-RUN useradd --create-home --uid 10001 appuser
+RUN useradd --create-home --uid 10001 appuser && mkdir -p /app/files && chown appuser:appuser /app/files
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY app ./app

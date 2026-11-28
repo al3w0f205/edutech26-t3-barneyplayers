@@ -11,7 +11,10 @@ Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, lapt
 | `postgres` | `pgvector/pgvector:0.8.7-pg16` | base | **no** (solo red interna) | infra |
 | `n8n` | `n8nio/n8n:2.49.8` | base | vía Caddy `:5678` (editor) y `:80/webhook/*` | infra (servicio) · n8n (workflow de OCR) |
 | `caddy` | `caddy:2.11.9-alpine` | base | `:80`, `:5678` | infra |
+| `backend-migrate` | `./src/backend` (Alembic) | `backend` | no | back + infra |
+| `backend-seed` | `./src/backend` (datos sintéticos) | `seed` | no | back + infra |
 | `backend` | `./src/backend` (Dockerfile) | `backend` | `:80/api/*` | back |
+| `backend-worker` | misma imagen del backend | `backend` | no | back + infra |
 | `frontend` | `./src/frontend` (Dockerfile) | `frontend` | `:80/` | front |
 | `scoring` | `src/scoring/Dockerfile` | `scoring` | `:80/scoring/*` (solo GET) | ML |
 | `tunnel` | `cloudflare/cloudflared:2026.10.7` | `tunnel` | túnel público hacia Caddy | infra |
@@ -38,12 +41,44 @@ Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code"
 - **data:** `data/` se monta como solo lectura en el backend (`/data`).
 - La base de la app es `edumatch` (con las extensiones `vector` y `pgcrypto`). n8n usa **otra** base (`n8n`) con su propio usuario.
 
+### Esquema y seed de la aplicación
+
+PostgreSQL no crea las tablas financieras desde los scripts de inicialización: el servicio
+`backend-migrate` ejecuta `alembic upgrade head` después de que `postgres` esté sano.
+`backend` y `backend-worker` esperan a que termine correctamente. Las 24 entidades y
+relaciones están descritas en el [README principal](../../README.md); las migraciones
+ejecutables están en `src/backend/alembic/versions/`. La base de n8n queda separada.
+
+Para cargar **solo datos sintéticos** de demostración, `infra/scripts/gen-env.sh` genera
+`SEED_ADMIN_PASSWORD` en el `.env` local. Luego ejecutar:
+
+```bash
+docker compose --profile backend up -d --build backend backend-worker
+docker compose --profile backend --profile seed run --rm backend-seed
+docker compose exec postgres psql -U edumatch -d edumatch -c 'SELECT count(*) FROM student;'
+```
+
+El contenedor del seed lee `data/dataset-ficticio-colegio/` montado en `/data`, crea el
+usuario `demo@example.test` y se puede ejecutar de nuevo sin duplicar datos. La
+contraseña es el valor local de `SEED_ADMIN_PASSWORD`; no se publica en Git. El seed
+**no se ejecuta automáticamente** en producción. Para una base ya inicializada,
+`backend-migrate` sigue siendo idempotente. Los archivos de comprobantes usan el volumen
+persistente `receipt_files`, compartido por API y worker.
+
+Si ya existe `.env`, `gen-env.sh` no lo sobrescribe. Añadir manualmente `APP_ENV`,
+`JWT_SECRET`, `SERVICE_API_KEY`, `WEBHOOK_HMAC_SECRET`, `SEED_ADMIN_PASSWORD` y
+`N8N_WEBHOOK_URL` antes de activar el perfil `backend`; usar secretos largos y distintos.
+
+Antes de iniciar la API fuera de una demo, configurar `N8N_WEBHOOK_URL` con el webhook OCR
+real, `DEEPSEEK_API_KEY` y las variables SMTP en `.env`. El script de entorno genera las
+claves JWT, de servicio y HMAC; no genera credenciales de proveedores externos.
+
 ## Levantar
 
 ```bash
 git clone https://github.com/al3w0f205/edutech26-t3-barneyplayers.git edumatch && cd edumatch
 git checkout infra
-infra/scripts/gen-env.sh          # crea .env con contraseñas y N8N_ENCRYPTION_KEY aleatorias
+infra/scripts/gen-env.sh          # crea .env con contraseñas, claves de backend y seed aleatorias
 # editar .env: N8N_EDITOR_BASE_URL, PUBLIC_WEBHOOK_URL, claves de IA
 docker compose up -d              # base: postgres + n8n + caddy
 docker compose --profile backend --profile frontend --profile scoring up -d --build   # todo

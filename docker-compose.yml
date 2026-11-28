@@ -18,6 +18,33 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+x-backend-runtime: &backend-runtime
+  image: edumatch-backend:local
+  build:
+    context: ./src/backend
+  environment: &backend-environment
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-edumatch}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edumatch}
+    APP_ENV: ${APP_ENV:-production}
+    JWT_SECRET: ${JWT_SECRET:-}
+    SERVICE_API_KEY: ${SERVICE_API_KEY:-}
+    WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-}
+    N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/edumatch-ocr}
+    FILE_STORE_PATH: /app/files
+    CORS_ORIGINS: ${CORS_ORIGINS:-https://edumatch.rondira.com}
+    DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    TZ: America/Guayaquil
+  volumes:
+    - ./data:/data:ro
+    - receipt_files:/app/files
+  networks: [internal]
+  logging: *default-logging
+
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg16
@@ -95,27 +122,51 @@ services:
 
   # ---------- Servicios de cada equipo (activar con --profile) ----------
 
+  backend-migrate:
+    profiles: [backend]
+    <<: *backend-runtime
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend-seed:
+    profiles: [seed]
+    <<: *backend-runtime
+    command: ["python", "-m", "scripts.seed"]
+    restart: "no"
+    environment:
+      <<: *backend-environment
+      SEED_DATA_DIR: /data/dataset-ficticio-colegio
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend-migrate:
+        condition: service_completed_successfully
+
   backend:
     profiles: [backend]
-    build:
-      context: ./src/backend
+    <<: *backend-runtime
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-edumatch}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edumatch}
-      SCORING_URL: http://scoring:8000
-      N8N_INTERNAL_URL: http://n8n:5678
-      TZ: America/Guayaquil
-    volumes:
-      - ./data:/data:ro
+      backend-migrate:
+        condition: service_completed_successfully
     expose: ["8000"]
-    networks: [internal]
-    logging: *default-logging
+
+  backend-worker:
+    profiles: [backend]
+    <<: *backend-runtime
+    command: ["python", "-m", "app.workers"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend-migrate:
+        condition: service_completed_successfully
 
   frontend:
     profiles: [frontend]
@@ -157,6 +208,7 @@ networks:
 
 volumes:
   pgdata:
+  receipt_files:
   n8n_data:
   caddy_data:
   caddy_config:
