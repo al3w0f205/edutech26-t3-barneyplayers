@@ -78,6 +78,57 @@ class Store:
         )
         return [(family_id, code) for family_id, code in result.all()]
 
+    async def lookup_families(self, query: str, limit: int) -> list[dict[str, Any]]:
+        """Familias por código de representante, código de estudiante o nombre (sin mayúsculas)."""
+        pattern = f"%{query}%"
+        matching = (
+            select(Family.id)
+            .outerjoin(Guardian, Guardian.family_id == Family.id)
+            .outerjoin(Student, Student.family_id == Family.id)
+            .where(
+                Family.school_id == self.school_id,
+                Family.code.ilike(pattern)
+                | Guardian.name.ilike(pattern)
+                | Student.code.ilike(pattern)
+                | Student.name.ilike(pattern),
+            )
+            .distinct()
+            .limit(limit)
+        )
+        family_ids = list((await self.session.scalars(matching)).all())
+        if not family_ids:
+            return []
+        students: dict[UUID, list[dict[str, str]]] = {family_id: [] for family_id in family_ids}
+        families: dict[UUID, dict[str, Any]] = {
+            family_id: {"id": str(family_id), "code": code, "guardian": "", "students": []}
+            for family_id, code in (
+                await self.session.execute(
+                    select(Family.id, Family.code).where(
+                        Family.school_id == self.school_id, Family.id.in_(family_ids)
+                    )
+                )
+            ).all()
+        }
+        for family_id, name in (
+            await self.session.execute(
+                select(Guardian.family_id, Guardian.name).where(
+                    Guardian.school_id == self.school_id, Guardian.family_id.in_(family_ids)
+                )
+            )
+        ).all():
+            families[family_id]["guardian"] = name
+        for family_id, code, name in (
+            await self.session.execute(
+                select(Student.family_id, Student.code, Student.name)
+                .where(Student.school_id == self.school_id, Student.family_id.in_(family_ids))
+                .order_by(Student.code)
+            )
+        ).all():
+            students[family_id].append({"code": code, "name": name})
+        for family_id, family in families.items():
+            family["students"] = students[family_id]
+        return sorted(families.values(), key=lambda family: str(family["code"]))
+
     async def family_students(self, family_id: UUID) -> list[tuple[UUID, str]]:
         result = await self.session.execute(
             select(Student.id, Student.code)

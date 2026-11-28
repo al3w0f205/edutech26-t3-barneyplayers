@@ -13,6 +13,7 @@ import './styles/tokens.css'
 import './styles/app.css'
 
 // Las pantallas del personal se cargan al abrirlas: el representante solo descarga /enviar.
+const Cargar = lazy(() => import('./pages/Cargar').then((m) => ({ default: m.Cargar })))
 const Auditoria = lazy(() => import('./pages/Auditoria').then((m) => ({ default: m.Auditoria })))
 const Chat = lazy(() => import('./pages/Chat').then((m) => ({ default: m.Chat })))
 const Cobranza = lazy(() => import('./pages/Cobranza').then((m) => ({ default: m.Cobranza })))
@@ -45,6 +46,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/enviar" element={<Enviar />} />
             <Route element={<Staff><StaffLayout /></Staff>}>
               <Route path="/" element={<Inicio />} />
+              <Route path="/cargar" element={<Cargar />} />
               <Route path="/revision/:id?" element={<Revision />} />
               <Route path="/extractos" element={<Extractos />} />
               <Route path="/reportes" element={<Reportes />} />

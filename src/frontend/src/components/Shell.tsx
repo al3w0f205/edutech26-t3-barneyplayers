@@ -57,6 +57,13 @@ export function StaffLayout() {
           </li>
           {canReview && (
             <li>
+              <Item to="/cargar" icon="upload">
+                Cargar comprobante
+              </Item>
+            </li>
+          )}
+          {canReview && (
+            <li>
               <Item to="/revision" icon="inbox">
                 <span className="grow">Cola de revisión</span>
                 {queue.cases.length > 0 && (

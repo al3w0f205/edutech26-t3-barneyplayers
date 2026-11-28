@@ -12,6 +12,7 @@ from app.core.security import (
     Principal,
     current_principal,
     require_family,
+    require_roles,
     service_principal,
 )
 from app.core.time import today_guayaquil
@@ -68,6 +69,32 @@ async def get_receipt(
         raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
     require_family(principal, receipt.family_id)
     return receipt_view(receipt)
+
+
+@router.get("/{receipt_id}/analysis")
+async def receipt_analysis(
+    receipt_id: UUID,
+    principal: Principal = Depends(require_roles("COLECTURIA", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    """Lo que leyó el OCR, el puntaje del detector y la decisión, en cualquier estado."""
+    store = Store(session, principal.school_id)
+    receipt = await store.receipt(receipt_id)
+    if receipt is None:
+        raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
+    extraction = await store.latest_extraction(receipt_id)
+    match = await store.match(receipt_id)
+    fields = dict(extraction.fields) if extraction else {}
+    for internal in ("tokens", "latency_ms", "prompt_version", "model"):
+        fields.pop(internal, None)
+    return {
+        "receipt": receipt_view(receipt),
+        "extraction": fields,
+        "confidence": str(extraction.confidence) if extraction else None,
+        "fraud_score": receipt.fraud_score,
+        "fraud_reasons": receipt.fraud_reasons or [],
+        "reasons": match.reasons if match else [],
+    }
 
 
 @router.get("/{receipt_id}/history")

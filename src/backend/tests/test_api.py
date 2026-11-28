@@ -118,3 +118,20 @@ async def test_bank_movement_and_demo_statements_validate_role_and_input(
         assert await post("DIRECCION", "/demo/dia1") == 403
         assert await post("COLECTURIA", "/demo/dia3") == 422
         assert await post("COLECTURIA", "/demo/dia1") == 404  # no es el colegio de la demo
+
+
+@pytest.mark.asyncio
+async def test_staff_receipt_loading_endpoints_are_for_collections_only() -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1"
+    ) as client:
+
+        async def get(role: str, path: str) -> int:
+            token = create_token(Principal(uuid4(), uuid4(), role, uuid4()))
+            response = await client.get(path, headers={"Authorization": f"Bearer {token}"})
+            return response.status_code
+
+        assert await get("GUARDIAN", "/families/lookup?q=REP-205") == 403
+        assert await get("DIRECCION", "/families/lookup?q=REP-205") == 403
+        assert await get("COLECTURIA", "/families/lookup?q=R") == 422
+        assert await get("GUARDIAN", f"/receipts/{uuid4()}/analysis") == 403

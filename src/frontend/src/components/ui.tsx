@@ -4,6 +4,7 @@ import { errorLabel, RECEIPT_STATES, type Tone } from '../lib/labels'
 const ICONS: Record<string, string> = {
   home: 'M3 11l9-7 9 7M5 10v10h14V10',
   inbox: 'M4 5h16v14H4zM4 13h5l1.5 2h3l1.5-2h5',
+  upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
   bank: 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
   chart: 'M4 20V4M4 20h16M8 17v-5M13 17V8M18 17v-8',
   exit: 'M10 5H5v14h5M14 8l4 4-4 4M18 12H9',

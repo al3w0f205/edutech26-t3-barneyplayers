@@ -1,6 +1,7 @@
+from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
@@ -22,6 +23,16 @@ async def list_families(
         search[:30], min(max(limit, 1), 100)
     )
     return [{"id": str(family_id), "code": code} for family_id, code in families]
+
+
+@router.get("/lookup")
+async def lookup_families(
+    q: str = Query(min_length=2, max_length=40),
+    principal: Principal = Depends(require_roles("COLECTURIA", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    """Para cargar un comprobante: busca por REP-, EST- o nombre del representante o estudiante."""
+    return await Store(session, principal.school_id).lookup_families(q.strip(), 10)
 
 
 @router.get("/{family_id}/students")

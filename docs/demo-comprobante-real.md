@@ -30,17 +30,18 @@ La crea `scripts/demo_familia.py`, aparte del seed, para que el dataset oficial 
 
 **Antes (lo hace infra una vez):** dejar los datos listos. Ver "Demo en vivo" en `docs/infra/README.md`.
 
-1. **Mathias hace la transferencia real** de USD 0.04 a la cuenta del colegio (a nombre de Emilio Sebastián Cuenca Figueroa).
-2. **Colecturía genera el código de acceso de Mathias:** Familias → `REP-205` → "Generar código de acceso del representante".
-3. **Mathias entra en `/enviar`** con su código y sube la **captura real**, escribiendo **solo `EST-241`** en estudiantes. Con los dos códigos, el caso va a revisión como pago de hermanos.
-   - Como el banco todavía no está cargado, el comprobante queda **pendiente de extracto**.
-4. **Colecturía registra el movimiento del banco** en **Extractos → Registrar movimiento del banco**: banco,
-   referencia, fecha y monto tal como salen en la banca en línea del colegio (y `EST-241` como código opcional).
-   Al guardar, el comprobante de Mathias se **concilia solo**: re-conciliación diferida. También se puede subir un
-   CSV en "Importar extracto bancario".
-
-5. **Mathias sube la imagen modificada** (otro monto). Va a **revisión** por monto distinto. Debe ser otro archivo: el mismo archivo exacto se rechaza como duplicado.
-6. **Colecturía revisa el caso** en la cola de revisión: ve la imagen junto a los datos del banco y la rechaza.
+1. **Mathias hace la transferencia real** de USD 0.04 a la cuenta del colegio y **le manda la captura por WhatsApp** al financiero.
+2. **El financiero la carga** en **Cargar comprobante** (barra lateral): busca `Yupa` o `REP-205`, marca `EST-241`,
+   sube la captura y pulsa "Cargar y verificar". En unos segundos ve **lo que leyó la IA** (banco, referencia, fecha,
+   monto) y el **puntaje del modelo de ML** ("Parece auténtico" o "Sospechoso", con sus señales).
+3. **Si parece auténtico**, el financiero abre la banca en línea del colegio, ve la transferencia y pulsa
+   **"Lo vi en la banca: confirmar pago"** (los datos vienen llenos con lo que leyó la IA). El pago se aplica al
+   estado de cuenta y a Mathias le llega el correo "pago confirmado".
+4. **El financiero carga la imagen modificada** (otro monto, otra referencia o foto borrosa). El modelo la marca
+   **sospechosa** y el caso va a la **Cola de revisión** con su motivo. El mismo archivo exacto se rechaza como duplicado.
+5. **Colecturía revisa el caso** en la cola: ve la imagen junto a los datos y lo rechaza.
+6. Alternativa: el representante también puede subirlo él mismo en `/enviar` con el código que se genera en
+   **Familias → REP-205 → "Contactos y acceso" → "Generar código de acceso del representante"**.
 7. **Colecturía aprueba el plan de Mathias** en Planes de pago. A Mathias se le envía por correo el acuerdo con su calendario.
 8. Además se pueden mostrar:
    - el chat del representante en `/enviar` ("¿cuánto debo?", "quiero un plan");
