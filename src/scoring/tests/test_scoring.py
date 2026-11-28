@@ -178,3 +178,36 @@ def test_api_top_por_capacidad_y_equidad():
     top = c.get("/riesgo/top?n=7").json()
     assert [r["prioridad"] for r in top] == list(range(1, 8))
     assert all(r["semaforo"] in ("rojo", "amarillo") for r in top)
+
+
+def test_no_pago_es_subconjunto_del_atraso_y_esta_calibrado():
+    s = predict.scorear()
+    assert (s.prob_no_pago <= s.prob_mora).all()
+    cal = train.entrenar()["no_pago"]["calibracion"]
+    assert abs(cal["prob_media"] - cal["tasa_real"]) < 0.03
+
+
+def test_confianza_por_historial():
+    p = predict.params()
+    corto = riesgo.evaluar([mes("2025-09")], p)
+    largo = riesgo.evaluar([mes(f"2025-{m:02d}") for m in range(8, 13)], p)
+    assert corto.confianza == riesgo.CONFIANZA_BAJA and "HISTORIAL_CORTO" in {f.code for f in corto.factores}
+    assert largo.confianza == riesgo.CONFIANZA_ALTA
+
+
+def test_proyeccion_multimes_y_roi():
+    from src.scoring import proyeccion
+
+    pr = proyeccion.proyectar_meses(n_meses=2, simulaciones=50)
+    assert [m["mes"] for m in pr["meses"]] == ["2026-02", "2026-03"]
+    for m in pr["meses"]:
+        lo, hi = map(Decimal, m["no_cobrado_rango90_usd"])
+        assert lo <= Decimal(m["no_cobrado_usd"]) <= hi
+    r = proyeccion.simular_roi(capacidad=25, efectividad=0.3)
+    assert r["familias_contactadas"] == 25 and r["mejora_vs_azar"] > 1
+    assert proyeccion.simular_roi(capacidad=25, efectividad=0)["usd_evitados_con_modelo"] == "0.00"
+    with pytest.raises(ValueError):
+        proyeccion.simular_roi(efectividad=1.5)
+    c = TestClient(predict_app())
+    assert c.get("/roi?capacidad=10&efectividad=0.5").status_code == 200
+    assert c.get("/proyeccion/meses?n_meses=20").status_code == 422

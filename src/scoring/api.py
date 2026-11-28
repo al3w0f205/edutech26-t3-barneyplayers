@@ -7,6 +7,8 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
   GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
+  GET  /proyeccion/meses               proyección feb–jun con rango (Monte Carlo)
+  GET  /roi?capacidad=25&efectividad=0.3  dinero evitado vs. contactar al azar
   GET  /equidad                       auditoría de equidad (género, NEE, beca)
   GET  /proyeccion                     proyección de recaudo del mes
   POST /recalcular                     recalcula con el historial conciliado que envía el backend
@@ -20,6 +22,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from . import predict, train
+from . import proyeccion as proy
 from .features import cargar_csv
 
 app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
@@ -75,6 +78,22 @@ def riesgo_top(n: int = 10, mes: str | None = None):
     s = s[s["contactar"]].sort_values("prioridad")
     cols = ["prioridad", "representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion", "valor_total"]
     return _registros(s[cols])
+
+
+@app.get("/proyeccion/meses")
+def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200):
+    """Recaudo esperado mes a mes del resto del año lectivo, con rango del 90 % (Monte Carlo)."""
+    if not (1 <= n_meses <= 10 and 50 <= simulaciones <= 1000):
+        raise HTTPException(422, "n_meses debe estar entre 1 y 10 y simulaciones entre 50 y 1000")
+    return proy.proyectar_meses(n_meses, simulaciones)
+
+
+@app.get("/roi")
+def roi(capacidad: int = 25, efectividad: float = 0.30):
+    """USD de no pago evitados contactando a las familias priorizadas vs. al azar."""
+    if capacidad < 0 or not 0 <= efectividad <= 1:
+        raise HTTPException(422, "capacidad >= 0 y efectividad entre 0 y 1")
+    return proy.simular_roi(capacidad, efectividad)
 
 
 @app.get("/equidad")
