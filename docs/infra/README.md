@@ -162,7 +162,7 @@ El `.env` del despliegue usa `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.c
 | Host | Proxmox `pve`, LXC **111** `edumatch` (Debian 12, sin privilegios, `nesting=1,keyctl=1`) |
 | Recursos | 2 vCPU · 6 GB RAM · 30 GB (`local-lvm`) · inicia con el host |
 | IP | `192.168.100.116` (DHCP, conviene reservarla en el router) |
-| Ruta | `/opt/edumatch`, rama local `deploy` = `origin/infra-deploy` + `origin/frontend` (hasta que `frontend` entre a `main`) |
+| Ruta | `/opt/edumatch`, rama local `deploy` = `origin/main`. Actualizar: `infra/scripts/backup.sh && git merge --ff-only origin/main && docker compose up -d --build` |
 | Perfiles | `COMPOSE_PROFILES=backend,scoring,frontend` en `.env` |
 | Respaldos | `/var/backups/edumatch` (7 días). Diario a las 03:15 una vez instalado el cron (pendiente 9) · log `/var/log/edumatch-daily.log` |
 | Panel / API | `https://edumatch.rondira.com` · LAN `http://192.168.100.116/` |
