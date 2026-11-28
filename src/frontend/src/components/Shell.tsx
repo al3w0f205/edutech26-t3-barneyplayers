@@ -59,8 +59,28 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
             </NavLink>
           </li>
           <li>
+            <NavLink to="/familias">
+              <Icon name="users" /> Familias
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/planes">
+              <Icon name="calendar" /> Planes de pago
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/cobranza">
+              <Icon name="bell" /> Cobranza preventiva
+            </NavLink>
+          </li>
+          <li>
             <NavLink to="/reportes">
               <Icon name="chart" /> Reportes
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/asistente">
+              <Icon name="chat" /> Asistente
             </NavLink>
           </li>
         </ul>
