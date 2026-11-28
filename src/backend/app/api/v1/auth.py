@@ -212,7 +212,6 @@ def google_error(exc: AppError) -> RedirectResponse:
     """El navegador llega aquí navegando: vuelve al login en vez de mostrar JSON."""
     log.info("google_login_failed", code=exc.code)
     response = RedirectResponse(f"/login?error={exc.code}", status_code=303)
-    response.delete_cookie(OIDC_COOKIE)
     return response
 
 
