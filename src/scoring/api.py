@@ -113,11 +113,14 @@ def roi(capacidad: int = 25, efectividad: float = proy.EFECTIVIDAD_CENTRAL):
 
 @app.get("/capacidad-optima")
 def capacidad_optima(
-    efectividad: float = proy.EFECTIVIDAD_CENTRAL, minutos_por_contacto: float = 10.0, costo_hora_usd: float = 3.5
+    efectividad: float = proy.EFECTIVIDAD_CENTRAL,
+    minutos_por_contacto: float = 10.0,
+    costo_hora_usd: float = proy.COSTO_HORA_COLECTURIA_USD,
+    canal: str = "llamada",
 ):
     """Cuántas familias conviene contactar este mes según costo y efectividad del contacto."""
     try:
-        return proy.capacidad_optima(efectividad, minutos_por_contacto, costo_hora_usd)
+        return proy.capacidad_optima(efectividad, minutos_por_contacto, costo_hora_usd, canal=canal)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 

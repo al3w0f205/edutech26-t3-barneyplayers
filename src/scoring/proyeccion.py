@@ -139,24 +139,37 @@ def simular_roi(
     }
 
 
+# Costo por contacto en Ecuador (investigacion.md §2-bis): WhatsApp Business "utility" para
+# "Rest of Latin America" USD 0.0113/mensaje (Meta, oct-2026); SMS masivo ~USD 0.04 + IVA 15 %;
+# llamada: minutos de colecturía × costo hora (SBU 2026 USD 482 + cargas ≈ USD 2.7/h).
+COSTO_HORA_COLECTURIA_USD = 2.7
+COSTO_CANAL_USD = {"whatsapp": 0.0113, "sms": 0.046}
+
+
 def capacidad_optima(
     efectividad: float = EFECTIVIDAD_CENTRAL,
     minutos_por_contacto: float = 10.0,
-    costo_hora_usd: float = 3.5,
+    costo_hora_usd: float = COSTO_HORA_COLECTURIA_USD,
     scores: pd.DataFrame | None = None,
+    canal: str = "llamada",
 ) -> dict:
-    """¿A cuántas familias conviene contactar este mes?
+    """¿A cuántas familias conviene contactar este mes, y por qué canal?
 
     Beneficio de contactar a una familia = valor mensual × P(no pago) × efectividad.
-    Costo = minutos de colecturía × costo por hora. Se contacta en orden de prioridad
-    (rojo → amarillo, por probabilidad) mientras el beneficio marginal supere el costo.
-    `costo_hora_usd` por defecto ≈ salario básico 2026 + cargas / 160 h (supuesto).
+    Costo = mensaje automático (WhatsApp/SMS) o minutos de colecturía × costo por hora (llamada).
+    Se contacta en orden de prioridad (rojo → amarillo, por probabilidad) mientras el beneficio
+    marginal supere el costo.
     """
     if not 0 <= efectividad <= 1 or minutos_por_contacto < 0 or costo_hora_usd < 0:
         raise ValueError("PARAMETROS_INVALIDOS")
+    if canal not in ("llamada", *COSTO_CANAL_USD):
+        raise ValueError("CANAL_INVALIDO")
     s = predict.scorear() if scores is None else scores
     s = s[s["semaforo"] != "verde"].sort_values(["prob_mora", "representante_codigo"], ascending=[False, True])
-    costo = Decimal(str(minutos_por_contacto)) / 60 * Decimal(str(costo_hora_usd))
+    if canal == "llamada":
+        costo = Decimal(str(minutos_por_contacto)) / 60 * Decimal(str(costo_hora_usd))
+    else:
+        costo = Decimal(str(COSTO_CANAL_USD[canal]))
     ef = Decimal(str(efectividad))
     beneficios = [
         Decimal(str(v)) * Decimal(str(p)) * ef for v, p in zip(s["valor_total"], s["prob_no_pago"], strict=True)
@@ -175,16 +188,9 @@ def capacidad_optima(
         "candidatas_amarillo_rojo": len(beneficios),
         "curva": curva,
         "supuestos": {
+            "canal": canal,
             "efectividad": efectividad,
             "minutos_por_contacto": minutos_por_contacto,
             "costo_hora_usd": costo_hora_usd,
         },
     }
-
-
-if __name__ == "__main__":
-    import json
-
-    print(json.dumps(simular_roi(), indent=2, ensure_ascii=False))
-    print(json.dumps(capacidad_optima(), indent=2, ensure_ascii=False))
-    print(json.dumps(proyectar_meses(), indent=2, ensure_ascii=False))
