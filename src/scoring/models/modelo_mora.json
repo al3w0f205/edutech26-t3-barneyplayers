@@ -1,0 +1,86 @@
+{
+  "version": "mora-2026-01-v2",
+  "features": [
+    "score_bayes",
+    "hijos",
+    "valor_total",
+    "malo_ult"
+  ],
+  "mean": [
+    0.142702,
+    1.176471,
+    196.743873,
+    0.155229
+  ],
+  "scale": [
+    0.146576,
+    0.38122,
+    71.1337,
+    0.362123
+  ],
+  "coef": [
+    0.677273,
+    0.164731,
+    0.063777,
+    -0.010427
+  ],
+  "intercept": -1.809518,
+  "k_prior": 2,
+  "tasa_base": 0.163399,
+  "umbrales": {
+    "amarillo": 0.2,
+    "rojo": 0.4
+  },
+  "reglas": {
+    "promesa_incumplida_sube_nivel": true,
+    "abono_parcial_sube_nivel": true,
+    "pago_al_limite_sube_nivel": false
+  },
+  "entrenado_hasta": "2026-01",
+  "metricas": {
+    "auc": 0.747,
+    "auc_ic95": [
+      0.675,
+      0.813
+    ],
+    "pr_auc": 0.411,
+    "brier": 0.119,
+    "recall_top20": 0.492,
+    "precision_top20": 0.39
+  },
+  "no_pago": {
+    "features": [
+      "score_bayes_v",
+      "hijos",
+      "valor_total"
+    ],
+    "mean": [
+      0.072168,
+      1.176471,
+      196.743873
+    ],
+    "scale": [
+      0.093489,
+      0.38122,
+      71.1337
+    ],
+    "coef": [
+      0.308128,
+      0.531306,
+      -0.200434
+    ],
+    "intercept": -2.655532,
+    "tasa_base": 0.073529,
+    "metricas": {
+      "auc": 0.653,
+      "auc_ic95": [
+        0.552,
+        0.753
+      ],
+      "pr_auc": 0.162,
+      "brier": 0.066,
+      "recall_top20": 0.304,
+      "precision_top20": 0.11
+    }
+  }
+}

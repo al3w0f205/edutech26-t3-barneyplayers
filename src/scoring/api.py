@@ -1,0 +1,221 @@
+"""EduMatch · Servicio de Scoring de Mora (FastAPI, sin LLM).
+
+Uso (desde la raíz del repo):  uvicorn src.scoring.api:app --port 8000
+
+Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura salvo /recalcular y /entrenar):
+  GET  /health
+  GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
+  GET  /scores/{representante}         una familia (REP-###)
+  GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
+  GET  /retiro?min_nivel=MEDIO          familias en riesgo de retiro y pensiones en juego
+  GET  /simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0  ¿qué pasa si...?
+  GET  /chatbot/herramientas · POST /chatbot/ejecutar   herramientas para el chatbot (por perfil)
+  GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
+  GET  /proyeccion/meses               proyección feb–jun con rango (Monte Carlo)
+  GET  /roi?capacidad=25&efectividad=0.09  dinero evitado vs. contactar al azar
+  GET  /capacidad-optima               cuántas familias conviene contactar (costo vs beneficio)
+  GET  /equidad                       auditoría de equidad (género, NEE, beca)
+  GET  /proyeccion                     proyección de recaudo del mes
+  POST /recalcular                     recalcula con el historial conciliado que envía el backend
+  POST /entrenar                       reentrena con el CSV oficial y devuelve métricas
+"""
+
+import json
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from . import chatbot, predict, train
+from . import proyeccion as proy
+from .features import cargar_csv
+
+app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
+
+
+class Pension(BaseModel):
+    codigo_estudiante: str
+    mes: str  # AAAA-MM
+    valor: float
+    estado: str  # pagado | vencido | por_vencer
+    fecha_pago: str | None = None  # AAAA-MM-DD
+
+
+class Evento(BaseModel):
+    representante_codigo: str
+    mes: str  # AAAA-MM
+    promesa_incumplida: bool = False
+    abono_parcial: bool = False
+
+
+class Historial(BaseModel):
+    pensiones: list[Pension]
+    mes_objetivo: str | None = None
+    eventos: list[Evento] = []
+
+
+def _registros(df: pd.DataFrame) -> list[dict]:
+    df = df.drop(columns=["tasa_base"], errors="ignore").astype(object)
+    return df.where(df.notna(), None).to_dict(orient="records")
+
+
+@app.get("/health")
+def health():
+    existe = predict.PARAMS_PATH.exists()
+    return {"ok": existe, "modelo_version": predict.params()["version"] if existe else None}
+
+
+@app.get("/scores")
+def scores(semaforo: str | None = None, mes: str | None = None):
+    s = predict.scorear(mes_objetivo=mes)
+    if semaforo:
+        s = s[s["semaforo"] == semaforo]
+    return _registros(s)
+
+
+@app.get("/scores/{representante}")
+def score_familia(representante: str, mes: str | None = None):
+    s = predict.scorear(mes_objetivo=mes)
+    fila = s[s["representante_codigo"] == representante.upper()]
+    if fila.empty:
+        raise HTTPException(404, "Representante no encontrado")
+    return _registros(fila)[0]
+
+
+@app.get("/scores/{representante}/accion")
+def accion_familia(representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución"):
+    """Escenarios para bajar de nivel, fecha de contacto en día hábil y borrador de mensaje.
+
+    Si la familia está en el grupo de control del piloto, el backend no envía el preventivo
+    (pero atiende cualquier solicitud de la familia).
+    """
+    try:
+        return predict.accion_familia(representante, nombre_contacto, colegio)
+    except KeyError:
+        raise HTTPException(404, "Representante no encontrado") from None
+
+
+@app.get("/retiro")
+def retiro(min_nivel: str = "MEDIO"):
+    """Familias en riesgo de no terminar el año o no re-matricularse, con pensiones en juego."""
+    if min_nivel not in ("BAJO", "MEDIO", "ALTO"):
+        raise HTTPException(422, "min_nivel debe ser BAJO, MEDIO o ALTO")
+    return predict.riesgo_retiro_colegio(min_nivel)
+
+
+@app.get("/simular-politica")
+def simular_politica(
+    cobertura: str = "AMARILLO,ROJO",
+    canal: str = "whatsapp",
+    descuento: float = 0.0,
+    efectividad: float = proy.EFECTIVIDAD_CENTRAL,
+    simulaciones: int = 150,
+):
+    """¿Qué pasa si...? Resto del año sin acción vs con la política (Monte Carlo pareado)."""
+    niveles = tuple(x.strip().upper() for x in cobertura.split(",") if x.strip())
+    if not set(niveles) <= {"VERDE", "AMARILLO", "ROJO"} or not 50 <= simulaciones <= 500:
+        raise HTTPException(422, "cobertura con VERDE/AMARILLO/ROJO y simulaciones entre 50 y 500")
+    try:
+        return proy.simular_politica(niveles, canal, descuento, efectividad, simulaciones=simulaciones)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class LlamadaHerramienta(BaseModel):
+    nombre: str
+    perfil: str  # representante | colecturia (el backend lo toma de la sesión, nunca del usuario)
+    argumentos: dict = {}
+
+
+@app.get("/chatbot/herramientas")
+def chatbot_herramientas():
+    """Definiciones de herramientas (function calling) para registrar en el LLM del backend."""
+    return chatbot.HERRAMIENTAS
+
+
+@app.post("/chatbot/ejecutar")
+def chatbot_ejecutar(llamada: LlamadaHerramienta):
+    """Ejecuta una herramienta de solo lectura respetando el perfil (representante no ve su riesgo)."""
+    try:
+        return chatbot.ejecutar(llamada.nombre, llamada.perfil, llamada.argumentos)
+    except PermissionError:
+        raise HTTPException(403, "PERFIL_NO_AUTORIZADO") from None
+    except KeyError:
+        raise HTTPException(404, "NO_ENCONTRADO") from None
+    except TypeError as e:
+        raise HTTPException(422, f"ARGUMENTOS_INVALIDOS: {e}") from None
+
+
+@app.get("/riesgo/top")
+def riesgo_top(n: int = 10, mes: str | None = None):
+    """Las n familias a contactar según la capacidad de colecturía (solo amarillo/rojo)."""
+    if n < 0:
+        raise HTTPException(422, "n debe ser >= 0")
+    s = predict.scorear(mes_objetivo=mes, capacidad=n)
+    s = s[s["contactar"]].sort_values("prioridad")
+    cols = ["prioridad", "representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion", "valor_total"]
+    return _registros(s[cols])
+
+
+@app.get("/proyeccion/meses")
+def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200):
+    """Recaudo esperado mes a mes del resto del año lectivo, con rango del 90 % (Monte Carlo)."""
+    if not (1 <= n_meses <= 10 and 50 <= simulaciones <= 1000):
+        raise HTTPException(422, "n_meses debe estar entre 1 y 10 y simulaciones entre 50 y 1000")
+    return proy.proyectar_meses(n_meses, simulaciones)
+
+
+@app.get("/roi")
+def roi(capacidad: int = 25, efectividad: float = proy.EFECTIVIDAD_CENTRAL):
+    """USD de no pago evitados contactando a las familias priorizadas vs. al azar."""
+    if capacidad < 0 or not 0 <= efectividad <= 1:
+        raise HTTPException(422, "capacidad >= 0 y efectividad entre 0 y 1")
+    return proy.simular_roi(capacidad, efectividad)
+
+
+@app.get("/capacidad-optima")
+def capacidad_optima(
+    efectividad: float = proy.EFECTIVIDAD_CENTRAL,
+    minutos_por_contacto: float = 10.0,
+    costo_hora_usd: float = proy.COSTO_HORA_COLECTURIA_USD,
+    canal: str = "llamada",
+):
+    """Cuántas familias conviene contactar este mes según costo y efectividad del contacto."""
+    try:
+        return proy.capacidad_optima(efectividad, minutos_por_contacto, costo_hora_usd, canal=canal)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/equidad")
+def equidad():
+    """Auditoría de equidad por género, NEE y beca (generada por `python -m src.scoring.equidad`)."""
+    ruta = train.MODELS_DIR / "equidad.json"
+    if not ruta.exists():
+        raise HTTPException(404, "Auditoría no generada")
+    return json.loads(ruta.read_text())
+
+
+@app.get("/proyeccion")
+def proyeccion(mes: str | None = None):
+    return predict.proyeccion_recaudo(predict.scorear(mes_objetivo=mes))
+
+
+@app.post("/recalcular")
+def recalcular(h: Historial):
+    if not h.pensiones:
+        raise HTTPException(422, "El historial de pensiones está vacío")
+    _, estudiantes = cargar_csv()
+    pensiones = pd.DataFrame([p.model_dump() for p in h.pensiones])
+    try:
+        s = predict.scorear(pensiones, estudiantes, h.mes_objetivo, eventos=[e.model_dump() for e in h.eventos])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"proyeccion": predict.proyeccion_recaudo(s), "scores": _registros(s)}
+
+
+@app.post("/entrenar")
+def entrenar():
+    reporte = train.entrenar()
+    predict.recargar_modelo()
+    return reporte

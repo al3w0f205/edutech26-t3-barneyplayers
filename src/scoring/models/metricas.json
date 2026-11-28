@@ -1,0 +1,134 @@
+{
+  "modelo": {
+    "auc": 0.747,
+    "auc_ic95": [
+      0.675,
+      0.813
+    ],
+    "pr_auc": 0.411,
+    "brier": 0.119,
+    "recall_top20": 0.492,
+    "precision_top20": 0.39
+  },
+  "solo_bayes": {
+    "auc": 0.733,
+    "auc_ic95": [
+      0.652,
+      0.802
+    ],
+    "pr_auc": 0.395,
+    "brier": 0.116,
+    "recall_top20": 0.536,
+    "precision_top20": 0.427
+  },
+  "azar": {
+    "pr_auc": 0.162,
+    "recall_top20": 0.2
+  },
+  "calibracion": {
+    "prob_media": 0.177,
+    "tasa_real": 0.162
+  },
+  "curva_calibracion": [
+    {
+      "n": 82,
+      "predicho": 0.104,
+      "real": 0.049
+    },
+    {
+      "n": 82,
+      "predicho": 0.113,
+      "real": 0.073
+    },
+    {
+      "n": 82,
+      "predicho": 0.125,
+      "real": 0.122
+    },
+    {
+      "n": 81,
+      "predicho": 0.181,
+      "real": 0.185
+    },
+    {
+      "n": 81,
+      "predicho": 0.363,
+      "real": 0.383
+    }
+  ],
+  "n_test": 408,
+  "meses_test": [
+    "2025-12",
+    "2026-01"
+  ],
+  "no_pago": {
+    "modelo": {
+      "auc": 0.653,
+      "auc_ic95": [
+        0.552,
+        0.753
+      ],
+      "pr_auc": 0.162,
+      "brier": 0.066,
+      "recall_top20": 0.304,
+      "precision_top20": 0.11
+    },
+    "solo_bayes": {
+      "auc": 0.651,
+      "auc_ic95": [
+        0.54,
+        0.753
+      ],
+      "pr_auc": 0.16,
+      "brier": 0.068,
+      "recall_top20": 0.433,
+      "precision_top20": 0.159
+    },
+    "azar": {
+      "pr_auc": 0.074,
+      "recall_top20": 0.2
+    },
+    "calibracion": {
+      "prob_media": 0.075,
+      "tasa_real": 0.074
+    },
+    "curva_calibracion": [
+      {
+        "n": 82,
+        "predicho": 0.052,
+        "real": 0.012
+      },
+      {
+        "n": 82,
+        "predicho": 0.057,
+        "real": 0.085
+      },
+      {
+        "n": 82,
+        "predicho": 0.061,
+        "real": 0.037
+      },
+      {
+        "n": 81,
+        "predicho": 0.079,
+        "real": 0.099
+      },
+      {
+        "n": 81,
+        "predicho": 0.127,
+        "real": 0.136
+      }
+    ],
+    "n_test": 408,
+    "meses_test": [
+      "2025-12",
+      "2026-01"
+    ]
+  },
+  "coeficientes": {
+    "score_bayes": 0.677,
+    "hijos": 0.165,
+    "valor_total": 0.064,
+    "malo_ult": -0.01
+  }
+}

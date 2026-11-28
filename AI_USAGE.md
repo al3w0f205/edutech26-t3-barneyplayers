@@ -9,6 +9,7 @@ En cumplimiento de las reglas del Hackathon EduTech Eight Academy 2026, declaram
 * **Otros asistentes usados en revisión de la documentación:** `[COMPLETAR]`
 
 ## 2. IA dentro del producto (EduMatch)
+* **Scoring de mora (`src/scoring/`): sin LLM.** El riesgo lo calcula un modelo estadístico (Beta-Binomial + regresión logística). Claude Code (Anthropic) apoyó en el desarrollo: análisis exploratorio, comparación de modelos y el borrador del código y de la documentación. El equipo revisó y validó todo.
 * **Extracción OCR / Estructuración de comprobantes:** `[COMPLETAR: nombre exacto del modelo y proveedor del OCR principal]` utilizado dentro del flujo de n8n para extraer únicamente campos estructurados (`monto`, `fecha`, `banco`, `numero_transaccion`, `ordenante`) de comprobantes sintéticos.
 * **Límites y guardrails:**
   * La conciliación numérica y la detección de duplicados son **100 % deterministas** (no delegadas a la IA).
