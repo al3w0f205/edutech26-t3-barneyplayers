@@ -6,8 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.security import Principal
+from app.core.time import today_guayaquil
+from app.domain.early_payment import format_early_payment_clause
 from app.models.tables import Receipt
 from app.repositories.store import Store
+from app.services.early_payment import quote_view, quotes_for_charges
 
 RECEIPT_MESSAGES = {
     "RECEIVED": "El comprobante se recibió y está en procesamiento.",
@@ -17,6 +20,46 @@ RECEIPT_MESSAGES = {
     "NEEDS_REVIEW": "Colecturía está revisando el comprobante.",
     "REJECTED": "El comprobante fue rechazado. Consulta a colecturía antes de reenviarlo.",
 }
+
+
+EARLY_PAYMENT_REASONS = {
+    "DISABLED": "El colegio no tiene activo el descuento por pronto pago.",
+    "CONCEPT_EXCLUDED": "El descuento por pronto pago aplica solo a la pensión.",
+    "PARTIAL_CHARGE_NOT_ELIGIBLE": "El descuento no aplica a cargos con abonos parciales.",
+    "HAS_OVERDUE_DEBT": "El descuento requiere estar al día con los meses anteriores.",
+    "PAST_CUTOFF": "La fecha límite para el descuento de este mes ya pasó.",
+}
+
+
+async def _early_payment_answer(store: Store, family_id: UUID) -> dict[str, object]:
+    charges = await store.open_charges(family_id)
+    if not charges:
+        return {"intent": "early_payment", "answer": "No tienes cargos pendientes."}
+    quotes = await quotes_for_charges(store, family_id, today_guayaquil(), charges)
+    eligible = [(charge, quotes[charge.id]) for charge, _ in charges if quotes[charge.id].eligible]
+    if not eligible:
+        first = quotes[charges[0][0].id]
+        return {
+            "intent": "early_payment",
+            "answer": EARLY_PAYMENT_REASONS.get(
+                first.reason_code, "Por ahora no tienes descuento por pronto pago."
+            ),
+            "reason_code": first.reason_code,
+        }
+    lines = [
+        format_early_payment_clause(
+            charge.period, q.cutoff_date, q.discount_pct, q.net_amount, q.discount_amount
+        )
+        for charge, q in eligible
+    ]
+    return {
+        "intent": "early_payment",
+        "answer": " ".join(lines),
+        "charges": [
+            {"charge_id": str(charge.id), "period": charge.period, **quote_view(q)}
+            for charge, q in eligible
+        ],
+    }
 
 
 async def family_answer(
@@ -47,6 +90,8 @@ async def family_answer(
             "receipt_id": str(receipt.id),
             "state": receipt.state,
         }
+    if any(term in query for term in ("pronto pago", "descuento", "pago antes", "pagar antes")):
+        return await _early_payment_answer(store, family_id)
     if any(term in query for term in ("vence", "vencimiento", "fecha limite")):
         charges = await store.open_charges(family_id)
         if not charges:
@@ -63,5 +108,6 @@ async def family_answer(
         }
     return {
         "intent": "help",
-        "answer": "Puedes preguntar por tu saldo, el vencimiento o el estado de un comprobante.",
+        "answer": "Puedes preguntar por tu saldo, el vencimiento, el descuento por pronto pago "
+        "o el estado de un comprobante.",
     }

@@ -9,6 +9,7 @@
 """
 
 from datetime import date, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,10 +22,12 @@ from app.domain.collections import (
     needs_plan_offer,
     needs_preventive_reminder,
 )
+from app.domain.early_payment import format_early_payment_clause
 from app.models.tables import ContactLog, OutboxEvent
 from app.repositories.collections import CollectionsRepository
 from app.repositories.store import Store
 from app.services import ml
+from app.services.early_payment import quotes_for_charges
 from app.services.payment_plans import suggest_plan
 from app.services.risk import recompute_school
 from app.services.service_blocks import release_orphans
@@ -74,6 +77,10 @@ async def run_collections(
             message = default_reminder(
                 code, f"{amount:.2f}", due, get_settings().school_display_name
             )
+        clause = await _early_payment_clause(store, family_id, period, as_of)
+        await session.rollback()
+        if clause:
+            message = f"{message} {clause}"
         sent = await _contact(
             session, school_id, family_id, "PREVENTIVE_REMINDER", period, message,
             "reminder.preventive", as_of, policy, dry_run, skipped,
@@ -108,6 +115,26 @@ async def run_collections(
         "services_unblocked": released,
         "dry_run": dry_run,
     }
+
+
+async def _early_payment_clause(
+    store: Store, family_id: UUID, period: str, as_of: date
+) -> str | None:
+    """Cláusula con el monto exacto si todos los cargos del periodo tienen el descuento."""
+    charges = [item for item in await store.open_charges(family_id) if item[0].period == period]
+    if not charges:
+        return None
+    quotes = await quotes_for_charges(store, family_id, as_of, charges)
+    period_quotes = [quotes[charge.id] for charge, _ in charges]
+    if not all(quote.eligible for quote in period_quotes):
+        return None
+    return format_early_payment_clause(
+        period,
+        min(quote.cutoff_date for quote in period_quotes),
+        period_quotes[0].discount_pct,
+        sum((quote.net_amount for quote in period_quotes), Decimal("0.00")),
+        sum((quote.discount_amount for quote in period_quotes), Decimal("0.00")),
+    )
 
 
 async def _contact(

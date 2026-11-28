@@ -12,6 +12,7 @@ from app.core.time import today_guayaquil
 from app.repositories.store import Store
 from app.services import ml
 from app.services.collections import run_collections
+from app.services.early_payment import quote_view, quotes_for_charges
 from app.services.service_blocks import block_service
 
 router = APIRouter(tags=["collections"])
@@ -139,6 +140,7 @@ async def overview(
     balance, overdue = await store.family_balance(family_id)
     today = today_guayaquil()
     charges = await store.open_charges(family_id)
+    quotes = await quotes_for_charges(store, family_id, today, charges)
     risk = await store.latest_risk(family_id)
     guardian = principal.role == "GUARDIAN"
     return {
@@ -158,6 +160,7 @@ async def overview(
                 "due_date": charge.due_date.isoformat(),
                 "balance_usd": str(remaining),
                 "overdue": charge.due_date < today,
+                "early_payment": quote_view(quotes[charge.id]),
             }
             for charge, remaining in charges
         ],
