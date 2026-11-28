@@ -1,5 +1,5 @@
 {
-  "version": "mora-2026-01-v1",
+  "version": "mora-2026-01-v2",
   "features": [
     "score_bayes",
     "hijos",
@@ -47,5 +47,40 @@
     "brier": 0.119,
     "recall_top20": 0.492,
     "precision_top20": 0.39
+  },
+  "no_pago": {
+    "features": [
+      "score_bayes_v",
+      "hijos",
+      "valor_total"
+    ],
+    "mean": [
+      0.072168,
+      1.176471,
+      196.743873
+    ],
+    "scale": [
+      0.093489,
+      0.38122,
+      71.1337
+    ],
+    "coef": [
+      0.308128,
+      0.531306,
+      -0.200434
+    ],
+    "intercept": -2.655532,
+    "tasa_base": 0.073529,
+    "metricas": {
+      "auc": 0.653,
+      "auc_ic95": [
+        0.552,
+        0.753
+      ],
+      "pr_auc": 0.162,
+      "brier": 0.066,
+      "recall_top20": 0.304,
+      "precision_top20": 0.11
+    }
   }
 }

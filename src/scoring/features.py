@@ -16,7 +16,8 @@ DATA_DIR = ROOT / "data" / "dataset-ficticio-colegio"
 DIA_LIMITE = 10
 K_PRIOR = 2  # fuerza del prior Beta-Binomial, en "meses equivalentes"
 
-FEATURES = ["score_bayes", "hijos", "valor_total", "malo_ult"]
+FEATURES = ["score_bayes", "hijos", "valor_total", "malo_ult"]  # modelo de atraso (tarde o no paga)
+FEATURES_NO_PAGO = ["score_bayes_v", "hijos", "valor_total"]  # modelo de no pago (pensión vencida)
 
 
 def cargar_csv(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -52,13 +53,17 @@ def familia_mes(p: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def features_al_corte(fm: pd.DataFrame, mes_objetivo: str, tasa_base: float | None = None) -> pd.DataFrame:
+def features_al_corte(
+    fm: pd.DataFrame, mes_objetivo: str, tasa_base: float | None = None, tasa_base_v: float | None = None
+) -> pd.DataFrame:
     """Features con los meses anteriores a `mes_objetivo` únicamente (sin fuga de información)."""
     pasado = fm[fm["mes"] < mes_objetivo]
     if pasado.empty:
         raise ValueError(f"No hay historial antes de {mes_objetivo}")
     if tasa_base is None:
         tasa_base = float(pasado["malo"].mean())
+    if tasa_base_v is None:
+        tasa_base_v = float(pasado["vencido"].mean())
     ultimo_mes = pasado["mes"].max()
     g = pasado.groupby("representante_codigo")
     f = pd.DataFrame(
@@ -75,18 +80,22 @@ def features_al_corte(fm: pd.DataFrame, mes_objetivo: str, tasa_base: float | No
     f["malo_ult"] = ult.reindex(f.index).fillna(0)
     # Beta-Binomial: prior Beta(k·base, k·(1−base)) actualizado con el historial de la familia
     f["score_bayes"] = (f["meses_malos"] + K_PRIOR * tasa_base) / (f["meses_obs"] + K_PRIOR)
+    f["score_bayes_v"] = (f["meses_vencidos"] + K_PRIOR * tasa_base_v) / (f["meses_obs"] + K_PRIOR)
     f["tasa_base"] = tasa_base
+    f["tasa_base_v"] = tasa_base_v
     f["mes_objetivo"] = mes_objetivo
     return f
 
 
 def dataset_entrenamiento(fm: pd.DataFrame, desde: int = 2) -> pd.DataFrame:
-    """Apila cortes mensuales: features hasta t−1, target = mes malo en t."""
+    """Apila cortes mensuales: features hasta t−1; targets del mes t: `y` (atraso) y `y_v` (no pago)."""
     meses = sorted(fm["mes"].unique())
     filas = []
     for t in meses[desde:]:
         f = features_al_corte(fm, t)
-        f["y"] = fm[fm["mes"] == t].set_index("representante_codigo")["malo"].reindex(f.index)
+        actual = fm[fm["mes"] == t].set_index("representante_codigo")
+        f["y"] = actual["malo"].reindex(f.index)
+        f["y_v"] = actual["vencido"].reindex(f.index)
         filas.append(f.dropna(subset=["y"]))
     return pd.concat(filas).reset_index()
 

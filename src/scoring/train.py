@@ -1,7 +1,8 @@
 """EduMatch · Scoring de mora — entrenamiento y validación temporal.
 
-Modelo: score Beta-Binomial (riesgo histórico suavizado) + regresión logística
-sin class_weight (probabilidades calibradas, interpretables como % reales).
+Dos modelos, ambos Beta-Binomial + regresión logística sin class_weight (calibrados):
+- atraso:  P(la familia paga tarde o no paga el próximo mes)   -> semáforo y priorización
+- no_pago: P(la familia deja la pensión vencida el próximo mes) -> proyección de caja
 
 Uso (desde la raíz del repo):  python -m src.scoring.train
 """
@@ -16,7 +17,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .features import FEATURES, K_PRIOR, cargar_csv, dataset_entrenamiento, familia_mes, preparar
+from .features import FEATURES, FEATURES_NO_PAGO, K_PRIOR, cargar_csv, dataset_entrenamiento, familia_mes, preparar
 from .riesgo import REGLAS_POR_DEFECTO
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
@@ -50,21 +51,22 @@ def metricas(ys, ps, grupos):
     }
 
 
-def validacion_temporal(ds, meses_test):
+def validacion_temporal(ds, meses_test, features=FEATURES, target="y", score_col="score_bayes"):
     """Walk-forward: entrena con meses < t y evalúa en t."""
     ys, pm, pb, gr = [], [], [], []
     for t in meses_test:
         tr, te = ds[ds.mes_objetivo < t], ds[ds.mes_objetivo == t]
-        m = nuevo_modelo().fit(tr[FEATURES], tr.y)
-        ys += list(te.y)
+        m = nuevo_modelo().fit(tr[features], tr[target])
+        ys += list(te[target])
         gr += [t] * len(te)
-        pm += list(m.predict_proba(te[FEATURES])[:, 1])
-        pb += list(te.score_bayes)
+        pm += list(m.predict_proba(te[features])[:, 1])
+        pb += list(te[score_col])
     ys, pm, pb, gr = map(np.array, (ys, pm, pb, gr))
     return {
         "modelo": metricas(ys, pm, gr),
         "solo_bayes": metricas(ys, pb, gr),
         "azar": {"pr_auc": round(float(ys.mean()), 3), f"recall_top{int(TOP_PCT * 100)}": TOP_PCT},
+        "calibracion": {"prob_media": round(float(pm.mean()), 3), "tasa_real": round(float(ys.mean()), 3)},
         "n_test": int(len(ys)),
         "meses_test": list(meses_test),
     }
@@ -76,28 +78,41 @@ def entrenar(pensiones=None, estudiantes=None):
     ds = dataset_entrenamiento(familia_mes(preparar(pensiones, estudiantes)))
     meses = sorted(ds.mes_objetivo.unique())
     reporte = validacion_temporal(ds, meses[1:])
+    reporte["no_pago"] = validacion_temporal(ds, meses[1:], FEATURES_NO_PAGO, "y_v", "score_bayes_v")
     modelo = nuevo_modelo().fit(ds[FEATURES], ds.y)
+    modelo_v = nuevo_modelo().fit(ds[FEATURES_NO_PAGO], ds.y_v)
     reporte["coeficientes"] = {k: round(float(v), 3) for k, v in zip(FEATURES, modelo[-1].coef_[0], strict=True)}
     MODELS_DIR.mkdir(exist_ok=True)
     params = exportar_params(modelo, ds, reporte)
+    params["no_pago"] = {
+        **_logit(modelo_v, ds, FEATURES_NO_PAGO),
+        "tasa_base": round(float(ds.y_v.mean()), 6),
+        "metricas": reporte["no_pago"]["modelo"],
+    }
     (MODELS_DIR / "modelo_mora.json").write_text(json.dumps(params, indent=2, ensure_ascii=False))
     (MODELS_DIR / "metricas.json").write_text(json.dumps(reporte, indent=2, ensure_ascii=False))
     return reporte
 
 
-def exportar_params(modelo, ds, reporte) -> dict:
-    """Parámetros portables (JSON) que consume `riesgo.py`, sin sklearn ni pickle."""
-    imp, sc, lr = modelo[0], modelo[1], modelo[-1]
-    if any(ds[FEATURES].isna().any()):
+def _logit(modelo, ds, features) -> dict:
+    """Coeficientes de una regresión logística estandarizada, listos para `riesgo.probabilidad`."""
+    if ds[features].isna().any().any():
         raise ValueError("Hay nulos en las features; el scorer puro no imputa")
-    del imp  # sin nulos, el imputer es identidad
+    sc, lr = modelo[1], modelo[-1]  # sin nulos, el imputer (paso 0) es identidad
     return {
-        "version": f"mora-{ds.mes_objetivo.max()}-v1",
-        "features": FEATURES,
+        "features": list(features),
         "mean": [round(float(v), 6) for v in sc.mean_],
         "scale": [round(float(v), 6) for v in sc.scale_],
         "coef": [round(float(v), 6) for v in lr.coef_[0]],
         "intercept": round(float(lr.intercept_[0]), 6),
+    }
+
+
+def exportar_params(modelo, ds, reporte) -> dict:
+    """Parámetros portables (JSON) que consume `riesgo.py`, sin sklearn ni pickle."""
+    return {
+        "version": f"mora-{ds.mes_objetivo.max()}-v2",
+        **_logit(modelo, ds, FEATURES),
         "k_prior": K_PRIOR,
         "tasa_base": round(float(ds.y.mean()), 6),
         "umbrales": {"amarillo": UMBRAL_AMARILLO, "rojo": UMBRAL_ROJO},
