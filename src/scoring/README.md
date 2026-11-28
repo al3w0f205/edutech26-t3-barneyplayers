@@ -131,6 +131,8 @@ Errores en `application/problem+json` con `code` estable (p. ej. `FAMILIA_NO_ENC
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |
 | POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}], eventos:[{representante_codigo, mes, promesa_incumplida, abono_parcial}]}` (eventos opcionales) |
 | GET | `/panel-rector` | panel del rector (secciones A–F) en una llamada; contrato en `docs/ml/panel-rector.md` |
+| GET | `/simular-planes?pct=0.2&aceptacion=0.5` | ¿qué pasa si ofrecemos planes de pago al X % con más riesgo? (supuestos en la respuesta) |
+| GET | `/simular-planes/sensibilidad` | beneficio neto para 10/20/30 % × aceptación 30/50/70 % |
 | GET | `/retiro?min_nivel=MEDIO` | familias en riesgo de retiro y pensiones en juego (heurístico) |
 | GET | `/simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0` | ¿qué pasa si...? resto del año sin acción vs con la política |
 | POST | `/comprobantes/evaluar` | score 0–100 del comprobante con códigos de razón (campos OCR + contexto + imagen opcional) |
