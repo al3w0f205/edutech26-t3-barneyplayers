@@ -23,10 +23,11 @@ from .features import cargar_csv, familia_mes, preparar, siguiente_mes
 
 Q = Decimal("0.01")
 
-# Efectividad de un contacto preventivo (fracción de no pagos evitados). Rango defendible según
-# experimentos de recordatorios de pago (docs/ml/investigacion.md): 5 % pesimista, 15 % central,
-# 25 % optimista (≈ contacto personal posterior al vencimiento). Reemplaza el 30 % inicial.
-EFECTIVIDAD_PESIMISTA, EFECTIVIDAD_CENTRAL, EFECTIVIDAD_OPTIMISTA = 0.05, 0.15, 0.25
+# Efectividad de un contacto preventivo (fracción de no pagos evitados). Verificado en texto completo
+# (docs/ml/investigacion.md §2): Cadena & Schoar 2011 (SMS 3 días antes) ≈ 13-14 %; Bursztyn et al.
+# 2019 ≈ 7 %; a escala (DellaVigna & Linos 2022, Econometrica) los nudges logran ~1/4 del efecto
+# publicado en revistas. Rango: 3 % pesimista, 9 % central, 15 % optimista (contacto personalizado).
+EFECTIVIDAD_PESIMISTA, EFECTIVIDAD_CENTRAL, EFECTIVIDAD_OPTIMISTA = 0.03, 0.09, 0.15
 
 
 def _usd(x: float | Decimal) -> str:
@@ -133,7 +134,8 @@ def simular_roi(
             for e in (EFECTIVIDAD_PESIMISTA, EFECTIVIDAD_CENTRAL, EFECTIVIDAD_OPTIMISTA)
         },
         "nota": (
-            "Efectividad 5-25 % según experimentos de recordatorios de pago (docs/ml/investigacion.md); "
+            "Efectividad 3-15 % (central 9 %) según experimentos de recordatorios corregidos por escala "
+            "(docs/ml/investigacion.md); "
             "medir la real con el grupo de control aleatorio del piloto."
         ),
     }

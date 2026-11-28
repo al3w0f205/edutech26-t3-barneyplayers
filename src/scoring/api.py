@@ -9,7 +9,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
   GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
   GET  /proyeccion/meses               proyección feb–jun con rango (Monte Carlo)
-  GET  /roi?capacidad=25&efectividad=0.15  dinero evitado vs. contactar al azar
+  GET  /roi?capacidad=25&efectividad=0.09  dinero evitado vs. contactar al azar
   GET  /capacidad-optima               cuántas familias conviene contactar (costo vs beneficio)
   GET  /equidad                       auditoría de equidad (género, NEE, beca)
   GET  /proyeccion                     proyección de recaudo del mes
