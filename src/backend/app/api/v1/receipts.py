@@ -20,7 +20,7 @@ from app.repositories.store import Store
 from app.schemas.receipts import ExtractionInput
 from app.services.payment_confirmation import confirmation
 from app.services.promises import update_family_promises
-from app.services.receipts import receipt_view, save_extraction, submit_receipt
+from app.services.receipts import receipt_view, retry_ocr, save_extraction, submit_receipt
 from app.services.reconciliation import reconcile_receipt
 
 router = APIRouter(prefix="/receipts", tags=["receipts"])
@@ -95,6 +95,18 @@ async def receipt_analysis(
         "fraud_reasons": receipt.fraud_reasons or [],
         "reasons": match.reasons if match else [],
     }
+
+
+@router.post("/{receipt_id}/retry-ocr")
+async def retry_receipt_ocr(
+    receipt_id: UUID,
+    principal: Principal = Depends(require_roles("COLECTURIA", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    """Relee con la IA un comprobante que quedó sin datos porque el OCR falló."""
+    return receipt_view(
+        await retry_ocr(session, principal.school_id, receipt_id, str(principal.id))
+    )
 
 
 @router.get("/{receipt_id}/history")

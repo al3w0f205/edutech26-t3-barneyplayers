@@ -76,7 +76,8 @@ async def post_movement(
     """Registra un movimiento del banco como un extracto de una fila y cruza los pendientes."""
     # Fecha real, no la de negocio: en la demo (BUSINESS_DATE en enero) una transferencia
     # real de hoy no es "futura".
-    if data.date > max(today_guayaquil(), real_today()):
+    # Una transferencia de fin de semana o feriado lleva la fecha en que se acredita: hasta 3 días.
+    if data.date > max(today_guayaquil(), real_today()) + dt.timedelta(days=3):
         raise AppError(400, "FUTURE_DATE_INVALID", "La fecha del movimiento no puede ser futura")
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")

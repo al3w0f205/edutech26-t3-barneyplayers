@@ -161,3 +161,23 @@ async def save_extraction(
                 "receipt.needs_review", {"receipt_id": str(receipt.id), "school_id": str(school_id)}
             )
         return receipt
+
+
+async def retry_ocr(
+    session: AsyncSession, school_id: UUID, receipt_id: UUID, actor: str
+) -> Receipt:
+    """Vuelve a pedir la lectura cuando el OCR no devolvió nada (p. ej., Gemini saturado)."""
+    store = Store(session, school_id)
+    async with session.begin():
+        receipt = await store.receipt(receipt_id, lock=True)
+        if receipt is None:
+            raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
+        extraction = await store.latest_extraction(receipt_id)
+        unread = extraction is None or extraction.confidence == 0
+        if receipt.state != "NEEDS_REVIEW" or not unread:
+            raise AppError(409, "OCR_RETRY_NOT_ALLOWED", "Solo se relee un comprobante sin datos")
+        set_state(store, receipt, "RECEIVED", actor)
+        store.event(
+            "receipt.received", {"receipt_id": str(receipt.id), "school_id": str(school_id)}
+        )
+    return receipt

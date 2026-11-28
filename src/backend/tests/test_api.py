@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 import httpx
@@ -115,6 +115,8 @@ async def test_bank_movement_and_demo_statements_validate_role_and_input(
         monkeypatch.setattr(get_settings(), "business_date", date(2026, 1, 28))
         today = real_today().isoformat()
         assert await post("COLECTURIA", "/movement", {**good, "date": today}) == 200
+        monday = (real_today() + timedelta(days=2)).isoformat()  # fecha valor de un sábado
+        assert await post("COLECTURIA", "/movement", {**good, "date": monday}) == 200
         assert await post("DIRECCION", "/demo/dia1") == 403
         assert await post("COLECTURIA", "/demo/dia3") == 422
         assert await post("COLECTURIA", "/demo/dia1") == 404  # no es el colegio de la demo
@@ -135,3 +137,16 @@ async def test_staff_receipt_loading_endpoints_are_for_collections_only() -> Non
         assert await get("DIRECCION", "/families/lookup?q=REP-205") == 403
         assert await get("COLECTURIA", "/families/lookup?q=R") == 422
         assert await get("GUARDIAN", f"/receipts/{uuid4()}/analysis") == 403
+
+
+@pytest.mark.asyncio
+async def test_retry_ocr_is_for_collections_only() -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1"
+    ) as client:
+        token = create_token(Principal(uuid4(), uuid4(), "GUARDIAN", uuid4()))
+        response = await client.post(
+            f"/receipts/{uuid4()}/retry-ocr",
+            headers={"Authorization": f"Bearer {token}", "X-CSRF-Protection": "1"},
+        )
+    assert response.status_code == 403

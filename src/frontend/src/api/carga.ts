@@ -27,4 +27,6 @@ export const carga = {
     return request<{ id: string; state: string }>('/receipts', { method: 'POST', form, idempotencyKey: key })
   },
   analysis: (id: string) => request<ReceiptAnalysis>(`/receipts/${id}/analysis`),
+  /** Relee con la IA un comprobante que quedó sin datos porque el OCR falló. */
+  retryOcr: (id: string) => request<{ id: string; state: string }>(`/receipts/${id}/retry-ocr`, { method: 'POST' }),
 }

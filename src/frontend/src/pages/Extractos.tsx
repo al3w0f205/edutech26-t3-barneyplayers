@@ -118,6 +118,8 @@ function resultText(result: StatementResult) {
 }
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
+/** Fecha valor: una transferencia de fin de semana se acredita hasta 3 días después. */
+const latestDate = () => new Date(Date.now() + 3 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
 
 /** Lo que antes era `demo_en_vivo --fase movimiento`: el movimiento real, copiado del banco. */
 function MovementForm({ onDone }: { onDone: () => void }) {
@@ -190,7 +192,7 @@ function MovementForm({ onDone }: { onDone: () => void }) {
           </label>
           <label className="field">
             Fecha
-            <input type="date" required max={today()} value={form.date} onChange={(e) => change({ date: e.target.value })} />
+            <input type="date" required max={latestDate()} value={form.date} onChange={(e) => change({ date: e.target.value })} />
           </label>
           <label className="field">
             Monto (USD)

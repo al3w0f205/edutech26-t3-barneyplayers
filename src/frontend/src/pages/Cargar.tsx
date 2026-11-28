@@ -217,6 +217,23 @@ function Result({
   const [error, setError] = useState<unknown>()
   const key = useRef(uuid())
 
+  // El OCR no devolvió nada (por ejemplo, Gemini saturado): se puede volver a leer.
+  const unread = state === 'NEEDS_REVIEW' && Number(analysis.confidence ?? 0) === 0
+
+  async function retry() {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await carga.retryOcr(analysis.receipt.id)
+      onChange(await waitForDecision(analysis.receipt.id))
+      queue.reload()
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function confirm(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
@@ -266,7 +283,17 @@ function Result({
           </p>
         )}
 
-        {state === 'NEEDS_REVIEW' && (
+        {unread && (
+          <div className="note" role="status">
+            <p>La IA no pudo leer el comprobante (el servicio de lectura no respondió). Puedes volver a intentarlo.</p>
+            {error !== undefined && <ErrorNote error={error} />}
+            <button type="button" className="button fit" disabled={busy} onClick={retry}>
+              {busy ? 'Leyendo' : 'Volver a leer con la IA'}
+            </button>
+          </div>
+        )}
+
+        {state === 'NEEDS_REVIEW' && !unread && (
           <div className="note" role="status">
             <p>
               Va a revisión: {analysis.reasons.map(reasonLabel).join(', ') || 'requiere una persona'}. Nada se aplica sin tu
