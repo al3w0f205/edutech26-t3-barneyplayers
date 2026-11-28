@@ -442,7 +442,7 @@ def test_chatbot_representante_no_ve_su_riesgo():
 
 def test_api_chatbot():
     c = TestClient(predict_app())
-    assert len(c.get("/chatbot/herramientas").json()) == 5
+    assert len(c.get("/chatbot/herramientas").json()) == 6
     r = c.post(
         "/chatbot/ejecutar",
         json={
@@ -454,3 +454,56 @@ def test_api_chatbot():
     assert r.status_code == 200 and "pensión" in r.json()["respuesta"]
     r = c.post("/chatbot/ejecutar", json={"nombre": "riesgo_de_retiro", "perfil": "representante", "argumentos": {}})
     assert r.status_code == 403
+
+
+def test_patron_y_plan_recomendado():
+    from src.scoring import prescripcion as px
+
+    p = predict.params()
+
+    def m(mm, t=False, v=False, dia=None):
+        return riesgo.MesFamilia(mm, v, t, Decimal("185"), 1, dia_pago_max=dia)
+
+    fijo = [m("2025-09", t=True, dia=18), m("2025-10"), m("2025-11", t=True, dia=19), m("2025-12", t=True, dia=17)]
+    assert px.patron_pago(fijo)[0] == "ATRASO_FIJO"
+    plan = px.plan_recomendado(riesgo.evaluar(fijo, p), fijo, "2026-01", 5)
+    d = px.plan_como_dict(plan)
+    assert plan.tipo == "PAGO_DIVIDIDO" and all(Decimal(v) == Decimal("185.00") for v in d["total_por_mes"].values())
+    assert {x["fecha"][8:] for x in d["calendario"]} == {"10", "18"}
+    acumula = [m("2025-09"), m("2025-10", v=True), m("2025-11", v=True), m("2025-12")]
+    pa = px.plan_recomendado(riesgo.evaluar(acumula, p), acumula, "2026-01", 5)
+    assert pa.patron == "ACUMULA" and pa.tipo == "REGULARIZACION" and pa.requiere_aprobacion
+    cuotas = sum(x.monto for x in pa.calendario if "cuota" in x.concepto)
+    assert cuotas == Decimal("370.00")  # la deuda se cubre exacta
+    alt = [m("2025-09", t=True, dia=15), m("2025-10"), m("2025-11", t=True, dia=25), m("2025-12")]
+    assert px.patron_pago(alt)[0] == "ALTERNADO"
+    assert px.patron_pago([m("2025-09"), m("2025-10")])[0] == "PUNTUAL"
+
+
+def test_chatbot_padre_util_y_guion():
+    from src.scoring import chatbot
+
+    r = chatbot.mi_estado_de_pago("REP-067")
+    assert len(r["opciones_para_ponerse_al_dia"]) >= 2 and r["consejos"] and r["ahorro_sugerido_matricula_usd"]
+    assert "SOLICITAR_PLAN_A" in r["acciones_disponibles"]
+    assert not any(w in r["respuesta"].lower() for w in ("riesgo", "rojo", "score", "patrón", "moroso"))
+    g = chatbot.guion_llamada("REP-067")
+    assert g["ofrecer_en_orden"] and any("LOEI" in x for x in g["no_decir"])
+    assert chatbot.ejecutar("guion_llamada", "colecturia", {"representante_codigo": "REP-067"})["apertura"]
+
+
+def test_panel_rector():
+    from src.scoring import panel
+
+    p = panel.panel_rector(simulaciones=50)
+    assert set(p) >= {
+        "a_como_estamos",
+        "b_cierre_del_anio",
+        "c_riesgo_de_retiro",
+        "d_que_hago",
+        "e_esta_semana",
+        "f_confianza",
+    }
+    esc = p["d_que_hago"]["escenarios"]
+    assert esc["whatsapp_todos"]["conviene"] and p["d_que_hago"]["recomendado"] in esc
+    assert len(p["b_cierre_del_anio"]["meses"]) == 5 and p["e_esta_semana"]["contactar"]
