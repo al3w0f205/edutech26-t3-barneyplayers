@@ -39,7 +39,10 @@ def _pct(valores: list[float], pct: float) -> float:
     return v[min(len(v) - 1, max(0, int(round(pct * (len(v) - 1)))))]
 
 
-def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7) -> dict:
+def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7, politica: dict | None = None) -> dict:
+    """`politica` (opcional) = {"cobertura": niveles contactados, "efecto": fracción de atrasos y
+    no pagos evitados entre los contactados, "costo_contacto": USD por contacto, "descuento":
+    fracción de la pensión descontada a quien paga a tiempo y fue contactado}."""
     p, e = cargar_csv()
     fm = familia_mes(preparar(p, e))
     params = predict.params()
@@ -52,8 +55,14 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7)
     rng = random.Random(semilla)
     # resultados[mes] = lista (por simulación) de (facturado, a_tiempo, no_cobrado)
     resultados: dict[str, list[tuple[float, float, float]]] = {m: [] for m in meses}
+    costos: list[float] = []
+    cobertura = set((politica or {}).get("cobertura", ()))
+    efecto = float((politica or {}).get("efecto", 0.0))
+    costo_contacto = float((politica or {}).get("costo_contacto", 0.0))
+    descuento = float((politica or {}).get("descuento", 0.0))
     for _ in range(simulaciones):
         hist = {k: list(v) for k, v in base_hist.items()}
+        costo_sim = 0.0
         for mes in meses:
             fact = a_tiempo = no_cob = 0.0
             for h in hist.values():
@@ -61,13 +70,21 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7)
                 ult = h[-1]
                 valor = float(ult.valor_total)
                 u = rng.random()
-                vencido = u < (ev.prob_no_pago or 0.0)
-                tardio = not vencido and u < ev.prob_mora
+                p_np, p_m = ev.prob_no_pago or 0.0, ev.prob_mora
+                contactada = ev.nivel in cobertura
+                if contactada:
+                    p_np, p_m = p_np * (1 - efecto), p_m * (1 - efecto)
+                    costo_sim += costo_contacto
+                vencido = u < p_np
+                tardio = not vencido and u < p_m
+                if contactada and not (vencido or tardio):
+                    costo_sim += valor * descuento
                 fact += valor
                 no_cob += valor if vencido else 0.0
                 a_tiempo += 0.0 if (vencido or tardio) else valor
                 h.append(riesgo.MesFamilia(mes, vencido, tardio, ult.valor_total, ult.hijos))
             resultados[mes].append((fact, a_tiempo, no_cob))
+        costos.append(costo_sim)
     salida = []
     for mes in meses:
         fact = resultados[mes][0][0]
@@ -93,6 +110,7 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7)
             "no_cobrado_usd": _usd(total_nc),
             "pct_cobrado": float(((1 - total_nc / total_fact) * 100).quantize(Decimal("0.1"))),
         },
+        "costo_politica_usd": _usd(sum(costos) / len(costos)) if politica else "0.00",
         "supuestos": (
             f"{simulaciones} simulaciones Monte Carlo; pensiones constantes; sin intervención de "
             "colecturía (escenario base). El riesgo de cada familia se recalcula mes a mes."
@@ -146,6 +164,50 @@ def simular_roi(
 # llamada: minutos de colecturía × costo hora (SBU 2026 USD 482 + cargas ≈ USD 2.7/h).
 COSTO_HORA_COLECTURIA_USD = 2.7
 COSTO_CANAL_USD = {"whatsapp": 0.0113, "sms": 0.046}
+
+
+def simular_politica(
+    cobertura: tuple[str, ...] = ("AMARILLO", "ROJO"),
+    canal: str = "whatsapp",
+    descuento: float = 0.0,
+    efectividad: float = EFECTIVIDAD_CENTRAL,
+    n_meses: int = 5,
+    simulaciones: int = 200,
+) -> dict:
+    """¿Qué pasa si...? Compara el resto del año sin acción vs con una política de cobranza.
+
+    Misma semilla en ambos escenarios (comparación pareada). Con descuento por pronto pago se
+    suma el efecto del incentivo (Cadena & Schoar 2011: comparable al del recordatorio).
+    """
+    if canal not in ("llamada", *COSTO_CANAL_USD) or not 0 <= descuento <= 0.2 or not 0 <= efectividad <= 1:
+        raise ValueError("PARAMETROS_INVALIDOS")
+    costo = COSTO_HORA_COLECTURIA_USD * 10 / 60 if canal == "llamada" else COSTO_CANAL_USD[canal]
+    efecto = efectividad + (EFECTO_DESCUENTO if descuento > 0 else 0.0)
+    pol = {"cobertura": cobertura, "efecto": min(efecto, 0.9), "costo_contacto": costo, "descuento": descuento}
+    base = proyectar_meses(n_meses, simulaciones)
+    con = proyectar_meses(n_meses, simulaciones, politica=pol)
+    nc_b, nc_p = Decimal(base["total"]["no_cobrado_usd"]), Decimal(con["total"]["no_cobrado_usd"])
+    costo_p = Decimal(con["costo_politica_usd"])
+    return {
+        "politica": {**pol, "canal": canal, "cobertura": list(cobertura)},
+        "sin_accion": base["total"],
+        "con_politica": con["total"],
+        "usd_recuperados": _usd(nc_b - nc_p),
+        "costo_usd": _usd(costo_p),
+        "beneficio_neto_usd": _usd(nc_b - nc_p - costo_p),
+        "meses": [
+            {
+                "mes": a["mes"],
+                "no_cobrado_sin_accion": a["no_cobrado_usd"],
+                "no_cobrado_con_politica": b["no_cobrado_usd"],
+            }
+            for a, b in zip(base["meses"], con["meses"], strict=True)
+        ],
+        "nota": "Efectos según investigacion.md §2 (supuestos); medir el real con el grupo de control.",
+    }
+
+
+EFECTO_DESCUENTO = 0.03  # efecto adicional del incentivo por pronto pago (supuesto conservador)
 
 
 def capacidad_optima(
