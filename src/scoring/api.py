@@ -11,6 +11,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   POST /recalcular                     recalcula con el historial conciliado que envía el backend
   POST /entrenar                       reentrena con el CSV oficial y devuelve métricas
 """
+
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -23,9 +24,9 @@ app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
 
 class Pension(BaseModel):
     codigo_estudiante: str
-    mes: str                      # AAAA-MM
+    mes: str  # AAAA-MM
     valor: float
-    estado: str                   # pagado | vencido | por_vencer
+    estado: str  # pagado | vencido | por_vencer
     fecha_pago: str | None = None  # AAAA-MM-DD
 
 
@@ -82,7 +83,7 @@ def recalcular(h: Historial):
     try:
         s = predict.scorear(pensiones, estudiantes, h.mes_objetivo)
     except ValueError as e:
-        raise HTTPException(422, str(e))
+        raise HTTPException(422, str(e)) from e
     return {"proyeccion": predict.proyeccion_recaudo(s), "scores": _registros(s)}
 
 

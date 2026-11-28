@@ -6,6 +6,7 @@ familia quedó vencida o se pagó después del día límite.
 Variables usadas: solo comportamiento de pago (historial, valor total, nº de hijos).
 No se usan variables sensibles (género, necesidad educativa, curso, beca, notas, asistencia).
 """
+
 from pathlib import Path
 
 import pandas as pd
@@ -24,8 +25,9 @@ def cargar_csv(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def preparar(pensiones: pd.DataFrame, estudiantes: pd.DataFrame) -> pd.DataFrame:
     """Normaliza el historial de pensiones (CSV oficial o el historial conciliado de la BD)."""
-    p = pensiones.merge(estudiantes[["codigo", "representante_codigo"]],
-                        left_on="codigo_estudiante", right_on="codigo", how="left")
+    p = pensiones.merge(
+        estudiantes[["codigo", "representante_codigo"]], left_on="codigo_estudiante", right_on="codigo", how="left"
+    )
     p["dia_pago"] = pd.to_datetime(p["fecha_pago"], errors="coerce").dt.day
     p["vencido"] = (p["estado"] == "vencido").astype(int)
     p["tardio"] = (p["dia_pago"] > DIA_LIMITE).astype(int)
@@ -38,8 +40,13 @@ def familia_mes(p: pd.DataFrame) -> pd.DataFrame:
     cerrados = p[p["estado"] != "por_vencer"]
     return (
         cerrados.groupby(["representante_codigo", "mes"])
-        .agg(malo=("malo", "max"), vencido=("vencido", "max"), tardio=("tardio", "max"),
-             valor_total=("valor", "sum"), hijos=("codigo_estudiante", "nunique"))
+        .agg(
+            malo=("malo", "max"),
+            vencido=("vencido", "max"),
+            tardio=("tardio", "max"),
+            valor_total=("valor", "sum"),
+            hijos=("codigo_estudiante", "nunique"),
+        )
         .reset_index()
     )
 
@@ -53,14 +60,16 @@ def features_al_corte(fm: pd.DataFrame, mes_objetivo: str, tasa_base: float | No
         tasa_base = float(pasado["malo"].mean())
     ultimo_mes = pasado["mes"].max()
     g = pasado.groupby("representante_codigo")
-    f = pd.DataFrame({
-        "meses_obs": g.size(),
-        "meses_malos": g["malo"].sum(),
-        "meses_vencidos": g["vencido"].sum(),
-        "meses_tardios": g["tardio"].sum(),
-        "valor_total": g["valor_total"].last(),
-        "hijos": g["hijos"].last(),
-    })
+    f = pd.DataFrame(
+        {
+            "meses_obs": g.size(),
+            "meses_malos": g["malo"].sum(),
+            "meses_vencidos": g["vencido"].sum(),
+            "meses_tardios": g["tardio"].sum(),
+            "valor_total": g["valor_total"].last(),
+            "hijos": g["hijos"].last(),
+        }
+    )
     ult = pasado[pasado["mes"] == ultimo_mes].set_index("representante_codigo")["malo"]
     f["malo_ult"] = ult.reindex(f.index).fillna(0)
     # Beta-Binomial: prior Beta(k·base, k·(1−base)) actualizado con el historial de la familia

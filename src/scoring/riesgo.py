@@ -8,12 +8,14 @@ historial mensual de una familia y los parámetros del modelo (el JSON que gener
 Los montos entran como `Decimal` (regla 2). La probabilidad es un número real
 (no es dinero) y se redondea a 3 decimales.
 """
+
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 DIA_LIMITE = 10
 
@@ -33,10 +35,10 @@ ACCION_POR_NIVEL = {
 class MesFamilia:
     """Situación de una familia en un mes ya cerrado (todas sus pensiones agregadas)."""
 
-    mes: str                 # AAAA-MM
-    vencido: bool            # alguna pensión del mes quedó sin pagar
-    tardio: bool             # alguna pensión se pagó después del día límite
-    valor_total: Decimal     # suma de pensiones del mes (con beca aplicada)
+    mes: str  # AAAA-MM
+    vencido: bool  # alguna pensión del mes quedó sin pagar
+    tardio: bool  # alguna pensión se pagó después del día límite
+    valor_total: Decimal  # suma de pensiones del mes (con beca aplicada)
     hijos: int
 
     @property
@@ -53,8 +55,8 @@ class Factor:
 @dataclass(frozen=True)
 class Evaluacion:
     prob_mora: float
-    score: int               # 0..100
-    nivel: str               # VERDE | AMARILLO | ROJO
+    score: int  # 0..100
+    nivel: str  # VERDE | AMARILLO | ROJO
     accion_sugerida: str
     factores: tuple[Factor, ...] = field(default_factory=tuple)
     modelo_version: str = ""
@@ -78,7 +80,7 @@ def features(historial: Sequence[MesFamilia], tasa_base: float, k_prior: float) 
 def probabilidad(x: Mapping[str, float], params: Mapping[str, Any]) -> float:
     """Regresión logística estandarizada: sigmoid(b + Σ w·(x−μ)/σ)."""
     z = float(params["intercept"])
-    for nombre, w, mu, sd in zip(params["features"], params["coef"], params["mean"], params["scale"]):
+    for nombre, w, mu, sd in zip(params["features"], params["coef"], params["mean"], params["scale"], strict=True):
         z += float(w) * (x[nombre] - float(mu)) / float(sd)
     return 1.0 / (1.0 + math.exp(-z))
 
@@ -112,9 +114,7 @@ def factores(historial: Sequence[MesFamilia]) -> tuple[Factor, ...]:
     return tuple(out) or (Factor("HISTORIAL_PUNTUAL", "historial de pago puntual"),)
 
 
-def evaluar(
-    historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_base: float | None = None
-) -> Evaluacion:
+def evaluar(historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_base: float | None = None) -> Evaluacion:
     """Evalúa una familia con su historial de meses cerrados.
 
     `tasa_base` es la tasa de meses malos del colegio al corte; si no se pasa, se usa la

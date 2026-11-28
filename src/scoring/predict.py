@@ -5,6 +5,7 @@ así que este servicio y `app/domain` dan exactamente el mismo resultado.
 
 Uso (desde la raíz del repo):  python -m src.scoring.predict
 """
+
 import json
 from decimal import Decimal
 
@@ -38,10 +39,15 @@ def historiales(fm: pd.DataFrame, mes_objetivo: str) -> dict[str, list[riesgo.Me
     pasado = fm[fm["mes"] < mes_objetivo]
     out: dict[str, list[riesgo.MesFamilia]] = {}
     for r in pasado.itertuples(index=False):
-        out.setdefault(r.representante_codigo, []).append(riesgo.MesFamilia(
-            mes=r.mes, vencido=bool(r.vencido), tardio=bool(r.tardio),
-            valor_total=Decimal(str(r.valor_total)), hijos=int(r.hijos),
-        ))
+        out.setdefault(r.representante_codigo, []).append(
+            riesgo.MesFamilia(
+                mes=r.mes,
+                vencido=bool(r.vencido),
+                tardio=bool(r.tardio),
+                valor_total=Decimal(str(r.valor_total)),
+                hijos=int(r.hijos),
+            )
+        )
     return out
 
 
@@ -62,29 +68,36 @@ def scorear(pensiones=None, estudiantes=None, mes_objetivo: str | None = None) -
     for rep, hist in historiales(fm, mes_objetivo).items():
         ev = riesgo.evaluar(hist, p, tasa_base=tasa)
         ult = max(hist, key=lambda m: m.mes)
-        filas.append({
-            "representante_codigo": rep,
-            "mes_objetivo": mes_objetivo,
-            "prob_mora": ev.prob_mora,
-            "score": ev.score,
-            "semaforo": ev.nivel.lower(),
-            "nivel": ev.nivel,
-            "accion_sugerida": ev.accion_sugerida,
-            "factores": [{"code": f.code, "texto": f.texto} for f in ev.factores],
-            "explicacion": _frase(f.texto for f in ev.factores),
-            "meses_obs": len(hist),
-            "hijos": ult.hijos,
-            "valor_total": float(ult.valor_total),
-            "modelo_version": ev.modelo_version,
-        })
-    return pd.DataFrame(filas).sort_values(["prob_mora", "representante_codigo"],
-                                           ascending=[False, True]).reset_index(drop=True)
+        filas.append(
+            {
+                "representante_codigo": rep,
+                "mes_objetivo": mes_objetivo,
+                "prob_mora": ev.prob_mora,
+                "score": ev.score,
+                "semaforo": ev.nivel.lower(),
+                "nivel": ev.nivel,
+                "accion_sugerida": ev.accion_sugerida,
+                "factores": [{"code": f.code, "texto": f.texto} for f in ev.factores],
+                "explicacion": _frase(f.texto for f in ev.factores),
+                "meses_obs": len(hist),
+                "hijos": ult.hijos,
+                "valor_total": float(ult.valor_total),
+                "modelo_version": ev.modelo_version,
+            }
+        )
+    return (
+        pd.DataFrame(filas)
+        .sort_values(["prob_mora", "representante_codigo"], ascending=[False, True])
+        .reset_index(drop=True)
+    )
 
 
 def proyeccion_recaudo(scores: pd.DataFrame) -> dict:
     """Recaudo esperado a tiempo del mes objetivo (para la dirección)."""
     total = sum(Decimal(str(v)) for v in scores["valor_total"])
-    riesgo_usd = sum(Decimal(str(v)) * Decimal(str(p)) for v, p in zip(scores["valor_total"], scores["prob_mora"]))
+    riesgo_usd = sum(
+        Decimal(str(v)) * Decimal(str(p)) for v, p in zip(scores["valor_total"], scores["prob_mora"], strict=True)
+    )
     q = Decimal("0.01")
     a_tiempo = (total - riesgo_usd).quantize(q, rounding="ROUND_HALF_UP")
     return {
@@ -101,4 +114,8 @@ def proyeccion_recaudo(scores: pd.DataFrame) -> dict:
 if __name__ == "__main__":
     s = scorear()
     print(proyeccion_recaudo(s))
-    print(s.head(10)[["representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion"]].to_string(index=False))
+    print(
+        s.head(10)[["representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion"]].to_string(
+            index=False
+        )
+    )

@@ -5,6 +5,7 @@ sin class_weight (probabilidades calibradas, interpretables como % reales).
 
 Uso (desde la raíz del repo):  python -m src.scoring.train
 """
+
 import json
 from pathlib import Path
 
@@ -37,7 +38,7 @@ def metricas(ys, ps, grupos):
     rng = np.random.RandomState(0)
     boots = [roc_auc_score(ys[i], ps[i]) for i in (rng.randint(0, len(ys), len(ys)) for _ in range(1000))]
     # recall@top-k se calcula mes a mes (así opera colecturía) y se promedia
-    rec, prec = zip(*(recall_precision_top(ys[grupos == g], ps[grupos == g]) for g in np.unique(grupos)))
+    rec, prec = zip(*(recall_precision_top(ys[grupos == g], ps[grupos == g]) for g in np.unique(grupos)), strict=True)
     return {
         "auc": round(roc_auc_score(ys, ps), 3),
         "auc_ic95": [round(float(np.percentile(boots, 2.5)), 3), round(float(np.percentile(boots, 97.5)), 3)],
@@ -54,8 +55,10 @@ def validacion_temporal(ds, meses_test):
     for t in meses_test:
         tr, te = ds[ds.mes_objetivo < t], ds[ds.mes_objetivo == t]
         m = nuevo_modelo().fit(tr[FEATURES], tr.y)
-        ys += list(te.y); gr += [t] * len(te)
-        pm += list(m.predict_proba(te[FEATURES])[:, 1]); pb += list(te.score_bayes)
+        ys += list(te.y)
+        gr += [t] * len(te)
+        pm += list(m.predict_proba(te[FEATURES])[:, 1])
+        pb += list(te.score_bayes)
     ys, pm, pb, gr = map(np.array, (ys, pm, pb, gr))
     return {
         "modelo": metricas(ys, pm, gr),
@@ -73,7 +76,7 @@ def entrenar(pensiones=None, estudiantes=None):
     meses = sorted(ds.mes_objetivo.unique())
     reporte = validacion_temporal(ds, meses[1:])
     modelo = nuevo_modelo().fit(ds[FEATURES], ds.y)
-    reporte["coeficientes"] = {k: round(float(v), 3) for k, v in zip(FEATURES, modelo[-1].coef_[0])}
+    reporte["coeficientes"] = {k: round(float(v), 3) for k, v in zip(FEATURES, modelo[-1].coef_[0], strict=True)}
     MODELS_DIR.mkdir(exist_ok=True)
     params = exportar_params(modelo, ds, reporte)
     (MODELS_DIR / "modelo_mora.json").write_text(json.dumps(params, indent=2, ensure_ascii=False))
