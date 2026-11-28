@@ -6,6 +6,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.image_quality import sharpness
 from app.adapters.scoring import scoring_request
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -88,6 +89,19 @@ async def _apply_match(
     )
 
 
+def image_is_blurry(receipt: Receipt) -> bool:
+    """True si la foto está borrosa. Los PDF y lo que no se pueda leer no cuentan como borrosos."""
+    minimum = get_settings().ocr_min_sharpness
+    if minimum <= 0 or not receipt.mime_type.startswith("image/"):
+        return False
+    try:
+        data = Path(receipt.file_path).read_bytes()
+    except OSError:
+        return False
+    value = sharpness(data)
+    return value is not None and value < minimum
+
+
 def receipt_image_b64(receipt: Receipt) -> str | None:
     """Imagen del comprobante para el análisis forense (solo imágenes de hasta 2 MB)."""
     if not receipt.mime_type.startswith("image/"):
@@ -162,6 +176,7 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
             open_charge_balance=charge_for_auto[1] if charge_for_auto else Decimal("0.00"),
             student_count=len(await store.student_codes(receipt.family_id)),
             family_code=family.code,
+            blurry_image=image_is_blurry(receipt),
         )
         detector: dict[str, object] = {}
         if get_settings().scoring_url:

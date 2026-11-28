@@ -17,6 +17,7 @@ const REASONS: Record<string, string> = {
   AMOUNT_OR_DATE_MISMATCH: 'El monto o la fecha no coinciden',
   SENDER_MISMATCH: 'El ordenante no corresponde a la familia',
   LOW_CONFIDENCE: 'Lectura con baja confianza',
+  BLURRY_IMAGE: 'Foto borrosa',
   AMBIGUOUS_MATCH: 'Hay más de un movimiento posible',
   FUTURE_DATE_INVALID: 'La fecha es posterior a hoy',
   NO_BANK_MOVEMENT: 'No hay un movimiento en el extracto',

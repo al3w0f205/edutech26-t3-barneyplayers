@@ -48,7 +48,11 @@ def decide_match(
     open_charge_balance: Decimal,
     student_count: int,
     family_code: str | None = None,
+    blurry_image: bool = False,
 ) -> MatchDecision:
+    # Una foto borrosa se revisa aunque el OCR diga que leyó bien: puede haber leído mal un dígito.
+    if blurry_image:
+        return MatchDecision("NEEDS_REVIEW", ("BLURRY_IMAGE",))
     if (
         extraction.confidence < confidence_threshold
         or extraction.bank is None
