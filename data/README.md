@@ -11,3 +11,14 @@
    - `EST-015` / `REP-013` (`Banco Pichincha`, `TRX-20260190`, `2026-01-27`, `$185.00`) para probar **coincidencia exacta** y **bloqueo de duplicado**.
    - `REP-006` (`Produbanco`, `TRX-20260195`, `2026-01-27`, `$370.00`) para probar **pago consolidado de hermanos** (`EST-006` + `EST-007`).
 3. **`extracto_bancario_dia2.csv`** (sintético): 2 movimientos adicionales para demostrar en vivo la **re-conciliación automática diferida** (`EST-023` / `REP-020`, `Banco Guayaquil`, `TRX-20260199`, `$166.50`) y un **abono parcial** (`EST-024` / `REP-021`, `Banco Pichincha`, `TRX-20260200`, `$100.00`).
+
+## Esquema pendiente en extractos sintéticos
+* **Columna `ordenante` (pendiente de implementación):** Los extractos sintéticos (`extracto_bancario_dia1.csv` y `extracto_bancario_dia2.csv`) deberán incluir la columna `ordenante` con el código `REP-###` o nombre ficticio del titular de la cuenta origen, necesaria para validar el paso 5 del motor determinista (mitigación de referencias ajenas).
+
+## Catálogo planeado: `data/comprobantes/`
+Especificación de los comprobantes sintéticos a generar para pruebas de OCR y conciliación (sin datos reales):
+1. **Captura nítida:** Comprobante de banca móvil en alta resolución (PNG/JPG) con campos claros.
+2. **Foto inclinada:** Fotografía rotada o con perspectiva/iluminación irregular para probar robustez y umbral de confianza del OCR.
+3. **PDF:** Comprobante descargado directamente desde banca web en formato PDF.
+4. **Formato de otro banco:** Plantilla visual distinta (ej. Banco Pichincha, Produbanco, Banco Guayaquil, Banco del Pacífico) para validar normalización de banco y referencia.
+5. **Comprobante con monto alterado:** Comprobante sintético cuyo monto visible difiere del movimiento real en el extracto CSV para verificar derivación obligatoria a `revision_humana`.
