@@ -2,7 +2,8 @@ from datetime import datetime
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import Integer, case, cast, func, select
+from sqlalchemy import Integer, case, func, select
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.tables import AuditEvent, Match, Receipt
@@ -13,7 +14,7 @@ async def worklist(
     session: AsyncSession, school: UUID, limit: int, offset: int
 ) -> list[dict[str, object]]:
     score = (
-        select(cast(AuditEvent.payload["score"].astext, Integer))
+        select(sql_cast(AuditEvent.payload["score"].astext, Integer))
         .where(
             AuditEvent.school_id == school,
             AuditEvent.entity == "receipt",
