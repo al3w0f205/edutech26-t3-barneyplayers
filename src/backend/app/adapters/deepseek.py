@@ -36,7 +36,8 @@ class DeepSeekProvider:
                         continue
                     response.raise_for_status()
                     payload = response.json()
-                    text = payload["choices"][0]["message"]["content"]
+                    choice = payload["choices"][0]
+                    text = choice["message"]["content"]
                     usage = payload.get("usage", {})
                     if not isinstance(text, str) or not text.strip():
                         raise ValueError("Respuesta vacía")
@@ -44,6 +45,7 @@ class DeepSeekProvider:
                         text=text.strip(),
                         input_tokens=int(usage.get("prompt_tokens", 0)),
                         output_tokens=int(usage.get("completion_tokens", 0)),
+                        truncated=choice.get("finish_reason") == "length",
                     )
                 except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
                     if attempt == 2:

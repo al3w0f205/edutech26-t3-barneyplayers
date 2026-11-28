@@ -1,20 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { cobranza, findFamily } from '../api/cobranza'
 import { Shell } from '../components/Shell'
 import { DemoOnlyNote } from '../components/cobranza'
 import { ErrorNote } from '../components/ui'
+import { ChatMessage } from '../components/ChatMessage'
+import { ApiError } from '../api/http'
 import { useSession } from '../session'
 
 interface Turn {
   who: 'yo' | 'edumatch'
   text: string
-  model?: string
 }
 
 const SUGGESTIONS = [
   '¿Qué familias debemos contactar esta semana?',
   '¿Cuántos comprobantes esperan revisión?',
-  '¿Cómo cerraremos el año?',
+  '¿Cuánto esperamos cobrar?',
 ]
 
 export function Chat() {
@@ -24,6 +25,7 @@ export function Chat() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
 
   if (session?.mode === 'demo') {
     return (
@@ -34,19 +36,26 @@ export function Chat() {
   }
 
   async function send(text: string) {
-    if (!text.trim()) return
+    const question = text.trim()
+    if (!question || inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(undefined)
-    setTurns((t) => [...t, { who: 'yo', text }])
     setMessage('')
     try {
       const family = familyCode.trim() ? await findFamily(familyCode) : undefined
-      const reply = await cobranza.chat(text, family?.id)
-      setTurns((t) => [...t, { who: 'edumatch', text: reply.answer, model: reply.model }])
+      if (familyCode.trim() && family?.code !== familyCode.trim().toUpperCase()) {
+        throw new ApiError('FAMILY_NOT_FOUND', 404)
+      }
+      setTurns((t) => [...t, { who: 'yo', text: question }])
+      const reply = await cobranza.chat(question, family?.id)
+      setTurns((t) => [...t, { who: 'edumatch', text: reply.answer }])
     } catch (reason) {
       setError(reason)
+      setMessage(question)
     } finally {
       setBusy(false)
+      inFlight.current = false
     }
   }
 
@@ -58,16 +67,15 @@ export function Chat() {
   return (
     <Shell title="Asistente">
       <section className="card">
-        <div className="card-body stack chat">
+        <div className="card-body stack chat" role="log" aria-label="Conversación con EduMatch">
           {turns.length === 0 && (
             <div className="stack">
               <p className="muted">
-                Pregunta por la cartera, la cola de revisión o una familia. Las cifras salen del sistema; el asistente
-                solo las explica.
+                Elige una pregunta o escribe la tuya. Si necesitas consultar el saldo de una familia, escribe su código.
               </p>
               <div className="input-group">
                 {SUGGESTIONS.map((s) => (
-                  <button key={s} type="button" className="button button-secondary" onClick={() => send(s)}>
+                  <button key={s} type="button" className="button button-secondary" disabled={busy} onClick={() => send(s)}>
                     {s}
                   </button>
                 ))}
@@ -75,21 +83,19 @@ export function Chat() {
             </div>
           )}
           {turns.map((turn, i) => (
-            <div key={i} className={`chat-turn chat-${turn.who}`}>
-              <p>{turn.text}</p>
-              {turn.model && <span className="muted">{turn.model === 'determinista' ? 'Respuesta del sistema' : turn.model}</span>}
-            </div>
+            <ChatMessage key={i} who={turn.who} text={turn.text} />
           ))}
+          {busy && <p className="muted" role="status">Consultando los datos…</p>}
           {error !== undefined && <ErrorNote error={error} />}
         </div>
         <form className="card-foot input-group" onSubmit={submit}>
           <label className="field">
-            Familia (opcional)
+            Código de familia (opcional)
             <input value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} placeholder="REP-013" />
           </label>
           <label className="field grow">
-            Pregunta
-            <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} />
+            Tu pregunta
+            <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder="Escribe tu pregunta" />
           </label>
           <button className="button fit" disabled={busy || !message.trim()}>
             {busy ? 'Pensando' : 'Enviar'}
