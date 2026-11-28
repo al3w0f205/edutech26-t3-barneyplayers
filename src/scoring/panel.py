@@ -55,7 +55,7 @@ def _calcular(version: str, simulaciones: int) -> dict[str, Any]:
     top = top[top["contactar"]].sort_values("prioridad")
     semana = [
         {
-            "prioridad": int(str(r.prioridad)),
+            "prioridad": int(float(str(r.prioridad))),
             "representante_codigo": r.representante_codigo,
             "nivel": r.nivel,
             "accion_sugerida": r.accion_sugerida,
