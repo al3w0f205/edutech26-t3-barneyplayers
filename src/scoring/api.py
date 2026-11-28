@@ -8,7 +8,8 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores/{representante}         una familia (REP-###)
   GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
   GET  /proyeccion/meses               proyección feb–jun con rango (Monte Carlo)
-  GET  /roi?capacidad=25&efectividad=0.3  dinero evitado vs. contactar al azar
+  GET  /roi?capacidad=25&efectividad=0.15  dinero evitado vs. contactar al azar
+  GET  /capacidad-optima               cuántas familias conviene contactar (costo vs beneficio)
   GET  /equidad                       auditoría de equidad (género, NEE, beca)
   GET  /proyeccion                     proyección de recaudo del mes
   POST /recalcular                     recalcula con el historial conciliado que envía el backend
@@ -89,11 +90,22 @@ def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200):
 
 
 @app.get("/roi")
-def roi(capacidad: int = 25, efectividad: float = 0.30):
+def roi(capacidad: int = 25, efectividad: float = proy.EFECTIVIDAD_CENTRAL):
     """USD de no pago evitados contactando a las familias priorizadas vs. al azar."""
     if capacidad < 0 or not 0 <= efectividad <= 1:
         raise HTTPException(422, "capacidad >= 0 y efectividad entre 0 y 1")
     return proy.simular_roi(capacidad, efectividad)
+
+
+@app.get("/capacidad-optima")
+def capacidad_optima(
+    efectividad: float = proy.EFECTIVIDAD_CENTRAL, minutos_por_contacto: float = 10.0, costo_hora_usd: float = 3.5
+):
+    """Cuántas familias conviene contactar este mes según costo y efectividad del contacto."""
+    try:
+        return proy.capacidad_optima(efectividad, minutos_por_contacto, costo_hora_usd)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @app.get("/equidad")

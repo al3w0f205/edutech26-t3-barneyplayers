@@ -86,6 +86,7 @@ def scorear(
                 "prob_mora": ev.prob_mora,
                 "prob_no_pago": ev.prob_no_pago,
                 "confianza": ev.confianza,
+                "revision_humana": ev.revision_humana,
                 "score": ev.score,
                 "semaforo": ev.nivel.lower(),
                 "nivel": ev.nivel,
@@ -99,6 +100,11 @@ def scorear(
                 "ajuste_regla": ev.ajuste_regla,
                 "prioridad": prioridad.get(rep),
                 "contactar": rep in prioridad,
+                "meta_para_bajar": (
+                    None
+                    if ev.nivel == riesgo.NIVEL_VERDE
+                    else riesgo.meta_para_bajar(ev, riesgo.contrafactual(hist, p, tasa, tasa_v, max_meses=6))
+                ),
             }
         )
     return (

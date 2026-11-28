@@ -23,6 +23,11 @@ from .features import cargar_csv, familia_mes, preparar, siguiente_mes
 
 Q = Decimal("0.01")
 
+# Efectividad de un contacto preventivo (fracción de no pagos evitados). Rango defendible según
+# experimentos de recordatorios de pago (docs/ml/investigacion.md): 5 % pesimista, 15 % central,
+# 25 % optimista (≈ contacto personal posterior al vencimiento). Reemplaza el 30 % inicial.
+EFECTIVIDAD_PESIMISTA, EFECTIVIDAD_CENTRAL, EFECTIVIDAD_OPTIMISTA = 0.05, 0.15, 0.25
+
 
 def _usd(x: float | Decimal) -> str:
     return str(Decimal(str(x)).quantize(Q, rounding=ROUND_HALF_UP))
@@ -94,7 +99,9 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7)
     }
 
 
-def simular_roi(capacidad: int = 25, efectividad: float = 0.30, scores: pd.DataFrame | None = None) -> dict:
+def simular_roi(
+    capacidad: int = 25, efectividad: float = EFECTIVIDAD_CENTRAL, scores: pd.DataFrame | None = None
+) -> dict:
     """USD de no pago evitados contactando a las familias priorizadas vs. al azar (mes objetivo).
 
     `efectividad`: fracción de familias contactadas que, gracias al contacto, sí pagan.
@@ -121,7 +128,57 @@ def simular_roi(capacidad: int = 25, efectividad: float = 0.30, scores: pd.DataF
         "usd_evitados_contactando_al_azar": _usd(evitado_azar),
         "mejora_vs_azar": float((evitado_modelo / evitado_azar).quantize(Decimal("0.1"))) if evitado_azar else None,
         "usd_evitados_anual_estimado": _usd(evitado_modelo * 10),  # 10 pensiones por año lectivo
-        "nota": "La efectividad es un supuesto; ajústala con la entrevista a colecturía o el piloto.",
+        "sensibilidad_usd_evitados_mes": {
+            f"{int(e * 100)}%": _usd(sum((perdida[i] for i in elegidas), Decimal(0)) * Decimal(str(e)))
+            for e in (EFECTIVIDAD_PESIMISTA, EFECTIVIDAD_CENTRAL, EFECTIVIDAD_OPTIMISTA)
+        },
+        "nota": (
+            "Efectividad 5-25 % según experimentos de recordatorios de pago (docs/ml/investigacion.md); "
+            "medir la real con el grupo de control aleatorio del piloto."
+        ),
+    }
+
+
+def capacidad_optima(
+    efectividad: float = EFECTIVIDAD_CENTRAL,
+    minutos_por_contacto: float = 10.0,
+    costo_hora_usd: float = 3.5,
+    scores: pd.DataFrame | None = None,
+) -> dict:
+    """¿A cuántas familias conviene contactar este mes?
+
+    Beneficio de contactar a una familia = valor mensual × P(no pago) × efectividad.
+    Costo = minutos de colecturía × costo por hora. Se contacta en orden de prioridad
+    (rojo → amarillo, por probabilidad) mientras el beneficio marginal supere el costo.
+    `costo_hora_usd` por defecto ≈ salario básico 2026 + cargas / 160 h (supuesto).
+    """
+    if not 0 <= efectividad <= 1 or minutos_por_contacto < 0 or costo_hora_usd < 0:
+        raise ValueError("PARAMETROS_INVALIDOS")
+    s = predict.scorear() if scores is None else scores
+    s = s[s["semaforo"] != "verde"].sort_values(["prob_mora", "representante_codigo"], ascending=[False, True])
+    costo = Decimal(str(minutos_por_contacto)) / 60 * Decimal(str(costo_hora_usd))
+    ef = Decimal(str(efectividad))
+    beneficios = [
+        Decimal(str(v)) * Decimal(str(p)) * ef for v, p in zip(s["valor_total"], s["prob_no_pago"], strict=True)
+    ]
+    neto, mejor_n, mejor_neto, curva = Decimal(0), 0, Decimal(0), []
+    for n, b in enumerate(beneficios, start=1):
+        neto += b - costo
+        if neto > mejor_neto:
+            mejor_n, mejor_neto = n, neto
+        if n in (5, 10, 15, 20, 25, 30, 40, 50) or n == len(beneficios):
+            curva.append({"contactos": n, "ahorro_neto_usd": _usd(neto)})
+    return {
+        "contactos_recomendados": mejor_n,
+        "ahorro_neto_mensual_usd": _usd(mejor_neto),
+        "costo_por_contacto_usd": _usd(costo),
+        "candidatas_amarillo_rojo": len(beneficios),
+        "curva": curva,
+        "supuestos": {
+            "efectividad": efectividad,
+            "minutos_por_contacto": minutos_por_contacto,
+            "costo_hora_usd": costo_hora_usd,
+        },
     }
 
 
@@ -129,4 +186,5 @@ if __name__ == "__main__":
     import json
 
     print(json.dumps(simular_roi(), indent=2, ensure_ascii=False))
+    print(json.dumps(capacidad_optima(), indent=2, ensure_ascii=False))
     print(json.dumps(proyectar_meses(), indent=2, ensure_ascii=False))
