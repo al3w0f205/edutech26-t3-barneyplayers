@@ -6,9 +6,9 @@
 |---|---|---|---|
 | Infraestructura (Docker Compose, Caddy, PostgreSQL, despliegue de n8n) | `infra` | `docs/infra/` | `docker-compose.yml`, `infra/` |
 | Frontend (panel financiero) | `frontend` | `docs/frontend/` | `src/frontend/` |
-| Backend (API, conciliación, planes de pago) | `backend` | `docs/backend/` | `src/backend/` |
+| Backend (API, conciliación, planes de pago, notificaciones, chatbot) | `backend` | `docs/backend/` | `src/backend/` |
 | Datos (dataset sintético, extractos, comprobantes) | `data` | `docs/data/` | `data/` |
-| n8n (workflows, webhooks, notificaciones, chatbot) | `n8n` | `docs/n8n/` | `n8n/` |
+| n8n (solo OCR de comprobantes) | `n8n` | `docs/n8n/` | `n8n/` |
 | ML (scoring de mora) | `ml` | `docs/ml/` | `src/scoring/` |
 
 Notas:
