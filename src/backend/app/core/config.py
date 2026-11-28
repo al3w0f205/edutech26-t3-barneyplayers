@@ -21,6 +21,16 @@ class Settings(BaseSettings):
     ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
     max_upload_bytes: int = Field(default=10_485_760, gt=0)
     jwt_minutes: int = 30
+    auth_ip_per_minute: int = Field(default=30, gt=0)
+    auth_global_per_minute: int = Field(default=120, gt=0)
+    auth_account_failures: int = Field(default=5, gt=0)
+    auth_pause_minutes: int = Field(default=15, gt=0)
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+    google_workspace_domain: str = ""
+    staff_mfa_required: bool = False
+    staff_mfa_encryption_key: str = ""
     cors_origins: str = "http://localhost:5173"
     smtp_host: str = ""
     smtp_port: int = 587
@@ -36,6 +46,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.app_env == "production":
+            if "*" in {origin.strip() for origin in self.cors_origins.split(",")}:
+                raise ValueError("Configure orígenes explícitos para las sesiones web")
             for name in ("jwt_secret", "service_api_key", "webhook_hmac_secret"):
                 value = getattr(self, name)
                 if len(value) < 32 or value.startswith("development-only"):

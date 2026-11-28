@@ -236,6 +236,7 @@ class AppUser(ScopedMixin, Base):
     email: Mapped[str] = mapped_column(String(250))
     password_hash: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(String(20))
+    disabled: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class GuardianAccessToken(ScopedMixin, Base):
