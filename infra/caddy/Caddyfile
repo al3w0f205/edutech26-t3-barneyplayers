@@ -1,14 +1,16 @@
 # EduMatch · Proxy inverso
-#   :80   → frontend (/) · backend (/api/*) · scoring (/scoring/*, solo GET) · webhooks n8n
-#   :5678 → editor de n8n
+#   :80   → frontend (/) · backend (/api/*)
+#   :5678 → editor de n8n (sus webhooks de producción no se publican: el backend llama a
+#           n8n por la red interna y n8n responde al backend también por la red interna)
 # Si un servicio de perfil no está levantado, su ruta responde 503 con un mensaje claro.
 
 {
 	admin off
 	auto_https off
 	servers {
-		# cloudflared/LAN: conservar X-Forwarded-Proto=https y la IP real del cliente
-		trusted_proxies static private_ranges
+		# Solo el conector de Cloudflare (LXC cloudflared) puede declarar la IP real del cliente
+		# y el protocolo https. Un cliente de la LAN que mande Cf-Connecting-Ip se ignora.
+		trusted_proxies static {$TRUSTED_PROXIES:192.168.100.24/32}
 		client_ip_headers Cf-Connecting-Ip X-Forwarded-For
 	}
 }
@@ -17,6 +19,15 @@
 	handle_errors 502 503 {
 		header Content-Type "application/json; charset=utf-8"
 		respond `{"code":"UPSTREAM_UNAVAILABLE","detail":"Servicio no levantado: revisa el perfil en docker compose."}` 503
+	}
+}
+
+# Hacia el backend: X-Forwarded-For lleva SOLO la IP real ya resuelta por Caddy, para que
+# uvicorn (FORWARDED_ALLOW_IPS = IP fija de Caddy) aplique límites por cliente y no por proxy.
+(to_backend) {
+	reverse_proxy backend:8000 {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
 	}
 }
 
@@ -35,12 +46,12 @@
 		respond `{"ok":true}` 200
 	}
 
-	# Webhooks de n8n (producción y prueba)
-	handle /webhook/* {
-		reverse_proxy n8n:5678
-	}
-	handle /webhook-test/* {
-		reverse_proxy n8n:5678
+	# Autenticación: cuerpos pequeños
+	handle /api/v1/auth/* {
+		request_body {
+			max_size 16KB
+		}
+		import to_backend
 	}
 
 	handle /api/v1/auth/* {
@@ -52,9 +63,10 @@
 
 	# API del backend (la ruta /api se conserva)
 	handle /api/* {
-		reverse_proxy backend:8000
+		import to_backend
 	}
 
+	# Scoring solo por la red interna; dirección lo consulta a través del backend
 	handle_path /scoring/* {
 		respond 404
 	}
@@ -68,5 +80,11 @@
 
 :5678 {
 	encode zstd gzip
-	reverse_proxy n8n:5678
+	# Webhooks de producción cerrados al público; los de prueba quedan para depurar en el editor
+	handle /webhook/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy n8n:5678
+	}
 }
