@@ -67,6 +67,8 @@ Registros anonimizados conforme a la LOPDP:
   Excel/CSV y métricas de ahorro       "en revisión" (sin causa interna)
 ```
 
+> *Diagrama fuente en Mermaid disponible en [`docs/arquitectura.mmd`](docs/arquitectura.mmd); debe exportarse a `docs/arquitectura.png` para la entrega.*
+
 ### Reglas técnicas clave y orden de decisión
 1. **Re-conciliación automática cuando llega el extracto:** Si el padre sube el comprobante antes de que colecturía cargue el CSV del banco, el comprobante queda en estado `pendiente_extracto`. Apenas colecturía carga el siguiente CSV, el webhook de ingesta de n8n re-evalúa automáticamente todos los pendientes.
 2. **Búsqueda normalizada vs. hash de reenvío:** La búsqueda en el extracto bancario se realiza por **`banco` y `referencia` normalizados** (fecha en un solo formato ISO `YYYY-MM-DD`, referencia sin ceros a la izquierda, texto en mayúsculas), **nunca por el hash**. El hash compuesto `hash(banco + referencia + fecha + monto)` se usa únicamente para detectar el mismo comprobante enviado dos veces (reenvío idéntico), sin impedir detectar diferencias de monto sobre una misma referencia.
@@ -152,4 +154,24 @@ horas_ahorradas_mes = comprobantes_mes × minutos_manual × tasa_automática ÷ 
 * Conector bidireccional con Runachay / sistemas contables escolares y envío de confirmación por WhatsApp Business API.
 
 ## 9. Cómo ejecutarlo
-*(Se completará con comandos exactos de arranque para `src/` y `n8n/` antes del Checkpoint 2 del sábado 12:30).*
+
+### 1. Requisitos previos
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
+
+### 2. Levantar n8n con Docker
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
+
+### 3. Importar el flujo
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
+
+### 4. Configurar credenciales
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
+
+### 5. Ejecutar el frontend
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
+
+### 6. Probar con los archivos de muestra
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
+
+### 7. Resultados esperados
+`[COMPLETAR CUANDO EXISTA EL CÓDIGO]`
