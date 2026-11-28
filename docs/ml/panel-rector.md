@@ -27,7 +27,10 @@ Sugerencia para `d_que_hago`: mostrar los 4 escenarios como tarjetas con
 y ese es el mensaje fuerte de la demo: "EduMatch evita una mala decisión".
 
 Nombres de escenarios: `whatsapp_amarillo_rojo`, `whatsapp_todos`, `llamada_rojos`,
-`descuento_3pct_amarillo_rojo`.
+`descuento_3pct_amarillo_rojo` y **`planes_top20`** (agregado: ofrecer planes de pago al 20 % con más
+riesgo). En `planes_top20`, `politica.canal` es `"plan_de_pagos"` y trae además `aceptacion` y
+`familias_ofrecidas`. Son campos **agregados**: los existentes no cambian. Hoy es el escenario
+recomendado (+USD 3,167), porque también recupera deuda vencida.
 
 ## Interfaz TypeScript (para `src/frontend/src/api/live.ts`)
 ```ts

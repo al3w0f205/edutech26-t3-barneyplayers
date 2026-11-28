@@ -20,6 +20,8 @@ Documentos:
 - [`src/scoring/README.md`](../../src/scoring/README.md): detalle técnico e integración.
 - [`investigacion.md`](investigacion.md): investigación de soporte (Ecuador, tesis, regulación, literatura verificada, simulaciones).
 - [`pitch.md`](pitch.md): números y respuestas para el pitch.
+- [`pedidos-al-equipo.md`](pedidos-al-equipo.md): **qué tiene que hacer cada persona del equipo**
+  para que todo funcione, y cómo integrar esta rama en `main`.
 - [`panel-rector.md`](panel-rector.md): contrato estable de `/panel-rector` para el frontend, con
   interfaz TypeScript y ejemplo real.
 
@@ -43,6 +45,9 @@ Documentos:
 | `experimentos.py` | Curva de aprendizaje, robustez de modelos, señal previa y A/B del piloto | — |
 | `comprobantes_sinteticos.py` | Set de comprobantes legítimos y alterados para medir el detector | — |
 | `demo.py` | Demo en vivo: llega el pago de REP-131 y el riesgo se recalcula | — |
+| `politica_planes.py` | ¿Qué pasa si ofrecemos planes de pago al X % con más riesgo? Más la sensibilidad por aceptación | — |
+| `simular.py` | Comando para correr simulaciones a mano, con resultados en `models/simulaciones/` (JSON y CSV) | — |
+| `api_simulaciones.py` | Router de `/simular-planes` | — |
 | `api.py` | API FastAPI (puerto 8000) | — |
 
 ## Cómo se ejecuta
@@ -156,6 +161,33 @@ referencia inventada, fecha imposible, fecha futura y formato de referencia inv�
 - **El panel del rector** se precalcula al arrancar (~11 s) porque el backend usa un timeout de 5 s.
   Después responde al instante desde la caché.
 
+## Simulaciones para correr a mano
+```bash
+python -m src.scoring.simular                      # todo (~50 s)
+python -m src.scoring.simular planes               # planes al 10/20/30 % × aceptación 30/50/70 %
+python -m src.scoring.simular planes --pct 0.25 --aceptacion 0.6
+python -m src.scoring.simular recordatorios        # WhatsApp / SMS / llamada / descuentos
+python -m src.scoring.simular combinado            # planes al 20 % + WhatsApp a todos
+python -m src.scoring.simular colegios             # colegios simulados de 100 a 2.000 familias
+python -m src.scoring.simular caja                 # caja feb–jun sin acción, con rango
+```
+Imprime tablas comparativas y guarda `src/scoring/models/simulaciones/<escenario>.json` y `.csv`.
+Los resultados no se versionan, y las celdas se escapan contra la inyección de fórmulas.
+
+**¿Qué pasa si ofrecemos planes al 20 % con más riesgo?** (`politica_planes.py`, `/simular-planes`)
+- De las 41 familias de mayor riesgo, **37 reciben un plan**: 22 de regularización, 7 de pago
+  dividido y 8 quincenales. Las otras 4 no lo necesitan.
+- Con 50 % de aceptación se recuperan **USD 3,209 hasta junio** por USD 42 de gestión, es decir
+  **+USD 3,167 netos**. Casi todo sale de la deuda vencida.
+- Sensibilidad: de +USD 1,033 (10 % de familias, 30 % de aceptación) a +USD 5,527 (30 %, 70 %).
+- **Supuestos explícitos** (validarlos en el piloto): aceptación del 50 %; sin plan se recupera el
+  25 % de la deuda antes de junio; el plan evita el 9 % de los no pagos futuros; 25 minutos de
+  gestión por oferta.
+- Combinado con WhatsApp a todos: **~+USD 4,870** como techo optimista (puede haber solapamiento).
+- **Cambio en el plan por patrón:** si la familia tiene deuda vencida, el plan **siempre** suma las
+  cuotas para ponerse al día, también cuando su patrón es atraso fijo o alternado. Antes, una familia
+  con atraso fijo y deuda recibía solo el pago dividido.
+
 ## Qué expone
 | Método | Ruta | Para quién |
 |---|---|---|
@@ -167,6 +199,7 @@ referencia inventada, fecha imposible, fecha futura y formato de referencia inv�
 | GET | `/equidad` | auditoría |
 | GET | `/scores/{REP}/accion` | colecturía: mejor acción, plan, fecha de contacto, borrador de mensaje, riesgo de retiro |
 | GET | `/panel-rector` | dirección: panel completo (secciones A–F) en una sola llamada |
+| GET | `/simular-planes?pct=0.2&aceptacion=0.5` · `/simular-planes/sensibilidad` | dirección: ¿qué pasa si ofrecemos planes al X % con más riesgo? |
 | POST | `/comprobantes/evaluar` · GET `/comprobantes/reporte` | backend: score del comprobante · medición del detector |
 | GET | `/retiro` | dirección: familias en riesgo de retiro y pensiones en juego |
 | GET | `/simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0` | dirección: ¿qué pasa si...? |
