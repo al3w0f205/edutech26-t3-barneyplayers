@@ -81,7 +81,7 @@ claves JWT, de servicio y HMAC; no genera credenciales de proveedores externos.
 git clone https://github.com/al3w0f205/edutech26-t3-barneyplayers.git edumatch && cd edumatch
 git checkout infra
 infra/scripts/gen-env.sh          # crea .env con contraseñas, claves de backend y seed aleatorias
-# editar .env: N8N_EDITOR_BASE_URL, PUBLIC_WEBHOOK_URL, claves de IA
+# editar .env: N8N_EDITOR_BASE_URL, PUBLIC_WEBHOOK_URL, GEMINI_API_KEYS, DEEPSEEK_API_KEY
 docker compose up -d              # base: postgres + n8n + caddy
 docker compose --profile backend --profile frontend --profile scoring up -d --build   # todo
 ```
@@ -97,13 +97,44 @@ docker compose exec postgres psql -U edumatch -d edumatch
 infra/scripts/backup.sh           # pg_dump de edumatch y n8n + export de workflows a backups/
 ```
 
-### Importar workflows de n8n desde el repo
+### Workflow OCR de n8n
 
-`./n8n` se monta como solo lectura en `/workflows` dentro del contenedor:
+`n8n/workflows/edumatch-ocr.json` (id fijo `EduMatchOcrV1000`) implementa el contrato de
+`docs/backend/CONTRACT.md`:
+
+1. **Webhook** `POST /webhook/edumatch-ocr`, solo por la red interna. Lo llama `backend-worker`.
+2. **Verificar firma y duplicados**: valida `X-Signature` sobre el cuerpo exacto y que `X-Timestamp` esté dentro de ±5 min. Deduplica por `event_id` (lo recuerda 7 días). Responde `401` si la firma no sirve, y el worker reintenta.
+3. **Responder al backend**: responde `200` de inmediato, porque el worker corta a los 10 s.
+4. **Descargar, OCR con Gemini y devolver extracción**:
+   - Hace `GET /api/v1/receipts/{id}/file` firmado.
+   - Envía el archivo a Gemini y rota `GEMINI_API_KEYS` ante `429`, `5xx` o una clave inválida. Da dos vueltas como máximo, con 5 s de pausa entre vueltas.
+   - Normaliza la respuesta: monto `0.00` y fecha `YYYY-MM-DD`; lo que no cumple el formato queda en `null`.
+   - Hace `POST /api/v1/receipts/{id}/extraction` firmado. Si el backend falla, reintenta 3 veces.
+
+**Sin claves, o si Gemini falla en todos los intentos**, envía todos los campos en `null` con
+`confidence: 0` y `model: "sin-ocr"`. El comprobante pasa a `NEEDS_REVIEW`, nunca se inventa un
+dato. Como el backend conserva la primera extracción, esos comprobantes no se vuelven a leer
+cuando se agregan las claves: se revisan a mano.
+
+| Variable (`.env`) | Uso |
+|---|---|
+| `WEBHOOK_HMAC_SECRET`, `SERVICE_API_KEY` | Los mismos valores del backend (los genera `gen-env.sh`) |
+| `GEMINI_API_KEYS` | Claves separadas por coma. Las de un mismo proyecto de Google comparten cuota: usar proyectos distintos |
+| `GEMINI_MODEL` | Por defecto `gemini-2.5-flash` |
+| `OCR_BANK_NAMES` | Opcional: nombres exactos de banco como vienen en los extractos, para que la conciliación coincida |
+
+Los nodos Code usan `$env` y `crypto`. Por eso el compose fija `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`
+y `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. Cualquier usuario del editor de n8n puede leer esas
+variables, así que solo se invita al equipo.
+
+Importar o actualizar los workflows, publicarlos y reiniciar n8n (idempotente):
 
 ```bash
-docker compose exec n8n n8n import:workflow --separate --input=/workflows
+infra/scripts/n8n-import.sh
 ```
+
+Si se edita el workflow en el editor, exportarlo de nuevo al repo:
+`docker compose exec n8n n8n export:workflow --id=EduMatchOcrV1000 --pretty --output=/tmp/ocr.json && docker compose cp n8n:/tmp/ocr.json n8n/workflows/edumatch-ocr.json`.
 
 ## Exposición pública (Cloudflare Tunnel)
 
@@ -166,6 +197,7 @@ git checkout -B deploy origin/infra-deploy      # o origin/main cuando infra-dep
 git merge --no-edit origin/frontend             # mientras frontend no esté en main
 docker compose build && docker compose up -d    # perfiles desde COMPOSE_PROFILES
 docker compose --profile backend --profile seed run --rm backend-seed   # solo la primera vez (idempotente)
+infra/scripts/n8n-import.sh                     # importa y publica el workflow OCR
 docker compose ps   # backend, scoring y frontend deben verse (healthy)
 ```
 
@@ -173,7 +205,7 @@ docker compose ps   # backend, scoring y frontend deben verse (healthy)
 
 | # | Pendiente | Dueño | Estado |
 |---|---|---|---|
-| 1 | **Workflow OCR** en n8n según `docs/backend/CONTRACT.md` (HMAC, descarga del archivo, callback de extracción). Sin él, un comprobante subido se queda en `RECIBIDO` | n8n (infra) | siguiente paso |
+| 1 | **Workflow OCR** en n8n: hecho (`n8n/workflows/edumatch-ocr.json`). Falta desplegarlo en la LXC (`docker compose up -d n8n` + `infra/scripts/n8n-import.sh`) y cargar `GEMINI_API_KEYS`; sin claves, los comprobantes van a revisión manual | Emilio | listo para desplegar |
 | 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | pendiente |
 | 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | pendiente |
 | 4 | **Recalcular el riesgo a diario**: `POST /api/v1/risk/recompute` necesita un token `ADMIN`; falta un script o un token de servicio para meterlo en `daily.sh` | back | pendiente |
