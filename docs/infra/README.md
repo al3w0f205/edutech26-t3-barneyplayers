@@ -205,14 +205,16 @@ docker compose ps   # backend, scoring y frontend deben verse (healthy)
 
 ## Pendientes
 
+Los pendientes de producto y entrega están en [`docs/PENDIENTES.md`](../PENDIENTES.md).
+
 | # | Pendiente | Dueño | Estado |
 |---|---|---|---|
-| 1 | **Workflow OCR** en n8n: hecho (`n8n/workflows/edumatch-ocr.json`). Falta desplegarlo en la LXC (`docker compose up -d n8n` + `infra/scripts/n8n-import.sh`) y cargar `GEMINI_API_KEYS`; sin claves, los comprobantes van a revisión manual | Emilio | listo para desplegar |
+| 1 | **Workflow OCR** en n8n (`n8n/workflows/edumatch-ocr.json`), publicado y probado con Gemini | Emilio | **hecho** |
 | 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | pendiente |
 | 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | pendiente |
 | 4 | **Recalcular el riesgo a diario** | back + infra | **hecho**: `scripts.recompute_risk` en `daily.sh` y `scripts.run_collections` L-V 08:15 |
 | 5 | **Límite de login del backend** (5 intentos cada 15 min por IP, contando los correctos) fijo en el código de `main`. `feat/staff-auth-hardening` lo hace configurable (`AUTH_*`). Tras unirla, revisar el compose y el Caddyfile (ya incluyen el límite de 16 KB) | back | pendiente |
-| 6 | **Frontend en `main`**: hoy se despliega uniendo `origin/frontend` en la LXC | front | pendiente |
+| 6 | **Frontend en `main`**: la LXC despliega `main` directamente | front | **hecho** |
 | 7 | **DeepSeek**: falta `DEEPSEEK_API_KEY` (el chat responde de forma determinista sin ella). SMTP de demo: Mailpit (perfil `mail`) | Emilio | parcial |
 | 8 | **Cloudflare Access** para `edumatch-n8n.rondira.com` (opcional, además del login de n8n) | infra | opcional |
 | 9 | **Activar el cron diario** en la LXC: `infra/scripts/install-cron.sh` (no se activó automáticamente). `backup.sh` ya se probó a mano | Emilio | pendiente |
