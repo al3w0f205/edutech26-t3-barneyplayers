@@ -9,7 +9,7 @@ Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, lapt
 | Servicio | Imagen / build | Perfil | Expuesto | Dueño |
 |---|---|---|---|---|
 | `postgres` | `pgvector/pgvector:0.8.7-pg16` | base | **no** (solo red interna) | infra |
-| `n8n` | `n8nio/n8n:2.49.8` | base | vía Caddy `:5678` (editor) y `:80/webhook/*` | infra (servicio) · n8n (workflows) |
+| `n8n` | `n8nio/n8n:2.49.8` | base | vía Caddy `:5678` (editor) y `:80/webhook/*` | infra (servicio) · n8n (workflow de OCR) |
 | `caddy` | `caddy:2.11.9-alpine` | base | `:80`, `:5678` | infra |
 | `backend` | `./src/backend` (Dockerfile) | `backend` | `:80/api/*` | back |
 | `frontend` | `./src/frontend` (Dockerfile) | `frontend` | `:80/` | front |
@@ -34,7 +34,7 @@ Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code"
 - **back:** `src/backend/Dockerfile` que escuche en `0.0.0.0:8000` y sirva bajo `/api/...` (p. ej. `/api/v1/...`). Recibe `DATABASE_URL` (`postgresql+psycopg://…@postgres:5432/edumatch`), `SCORING_URL`, `N8N_INTERNAL_URL` y todo `.env`. `./data` se monta como solo lectura en `/data`.
 - **front:** `src/frontend/Dockerfile` que escuche en `0.0.0.0:3000`. Llama al backend con rutas relativas (`/api/...`), así no hay CORS.
 - **ML:** `src/scoring/Dockerfile` en el puerto `8000` (ya funciona con la rama `beltranfuego`, probado).
-- **n8n:** los workflows van en `n8n/*.json`. Dentro de n8n usar las URLs internas `http://backend:8000` y `http://scoring:8000` (también disponibles como variables `EDUMATCH_BACKEND_URL` y `EDUMATCH_SCORING_URL`).
+- **n8n:** solo hace el **OCR** de comprobantes; notificaciones, chatbot y conciliación los maneja el backend. Lo previsto es que el backend llame por la red interna a `http://n8n:5678/webhook/<ocr>` con la imagen y reciba el JSON extraído (monto, fecha, banco, referencia, confianza). El workflow exportado va en `n8n/*.json`. Si n8n necesita llamar al backend, la URL interna está en la variable `EDUMATCH_BACKEND_URL`.
 - **data:** `data/` se monta como solo lectura en el backend (`/data`).
 - La base de la app es `edumatch` (con las extensiones `vector` y `pgcrypto`). n8n usa **otra** base (`n8n`) con su propio usuario.
 
