@@ -196,8 +196,7 @@ async def recommended(session: AsyncSession, school_id: UUID, family_id: UUID) -
             shape,
             description=(
                 f"La deuda vencida de USD {overdue} en {len(installments)} cuota(s) de "
-                f"USD {amounts[-1]}, junto a la pensión del mes. "
-                f"Patrón de pago: {shape.description}"
+                f"USD {amounts[-1]}, junto a la pensión del mes, según su forma de pagar."
             ),
         )
         rationale: dict[str, str] = {
