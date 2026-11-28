@@ -217,3 +217,30 @@ docker compose ps   # backend, scoring y frontend deben verse (healthy)
 | 8 | **Cloudflare Access** para `edumatch-n8n.rondira.com` (opcional, además del login de n8n) | infra | opcional |
 | 9 | **Activar el cron diario** en la LXC: `infra/scripts/install-cron.sh` (no se activó automáticamente). `backup.sh` ya se probó a mano | Emilio | pendiente |
 
+
+## Demo en vivo
+
+Con `BUSINESS_DATE=2026-01-28` en `.env`, el reproductor hace llegar los datos del dataset como en un día real. Usa el OCR real (n8n con Gemini), la conciliación, el detector, los correos y la cobranza:
+
+```bash
+docker compose exec -T backend python -m scripts.demo_en_vivo --intervalo 45
+```
+
+Orden:
+1. El extracto del día 1 llega en 6 partes.
+2. Llegan los 8 comprobantes de `data/comprobantes/`: exacto, duplicado, monto alterado, hermanos, parcial, pendiente, referencia ajena y borroso.
+3. Llega el extracto del día 2, que re-concilia los pendientes.
+4. Corre la cobranza preventiva.
+
+Usar 15 s o más entre pasos, para que cada OCR termine antes del comprobante siguiente.
+
+Reiniciar a los datos limpios del dataset:
+
+```bash
+infra/scripts/backup.sh
+docker compose stop backend backend-worker
+docker compose --profile backend run --rm --no-deps -T backend-migrate alembic downgrade base
+docker compose --profile backend run --rm --no-deps -T backend-migrate alembic upgrade head
+docker compose --profile backend --profile seed run --rm -T backend-seed
+docker compose up -d
+```
