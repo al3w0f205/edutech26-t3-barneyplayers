@@ -366,3 +366,15 @@ def test_como_risk_assessment_forma_tabla_backend():
     assert ra["traffic_light"] in ("VERDE", "AMARILLO", "ROJO") and isinstance(ra["score"], int)
     assert {"score_bayes", "prob_mora"} <= set(ra["features"]) and ra["reasons"][0]["code"]
     json.dumps(ra)  # serializable a JSONB
+
+
+def test_recalcular_con_eventos_de_comportamiento():
+    p, _ = cargar_csv()
+    p = p.astype(object).where(p.notna(), None)
+    c = TestClient(predict_app())
+    body = {"pensiones": p.to_dict(orient="records")}
+    sin = {r["representante_codigo"]: r for r in c.post("/recalcular", json=body).json()["scores"]}
+    verde = next(k for k, v in sin.items() if v["semaforo"] == "verde")
+    body["eventos"] = [{"representante_codigo": verde, "mes": "2026-01", "promesa_incumplida": True}]
+    con = {r["representante_codigo"]: r for r in c.post("/recalcular", json=body).json()["scores"]}
+    assert con[verde]["semaforo"] == "amarillo" and con[verde]["ajuste_regla"] == "PROMESA_INCUMPLIDA"

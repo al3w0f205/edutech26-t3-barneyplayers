@@ -127,7 +127,7 @@ Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puert
 | GET | `/capacidad-optima` | cuántas familias conviene contactar según costo y efectividad |
 | GET | `/equidad` | auditoría de equidad por género, NEE y beca |
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |
-| POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}]}` |
+| POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}], eventos:[{representante_codigo, mes, promesa_incumplida, abono_parcial}]}` (eventos opcionales) |
 | POST | `/entrenar` | reentrena y devuelve métricas |
 
 ## Límites
