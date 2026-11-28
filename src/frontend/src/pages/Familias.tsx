@@ -115,12 +115,12 @@ export function Familias() {
   return (
     <Shell title="Familias">
       <section className="card">
-        <form className="card-body input-group" onSubmit={submit}>
+        <form className="card-body input-group input-group-end" onSubmit={submit}>
           <label className="field grow">
             Código de la familia
             <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="REP-013" />
           </label>
-          <button className="button fit" disabled={busy}>
+          <button className="button" disabled={busy}>
             {busy ? 'Buscando' : 'Ver ficha'}
           </button>
         </form>
