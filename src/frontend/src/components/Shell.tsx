@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useParams } from 'react-router-dom'
 import { money } from '../lib/format'
 import { reasonLabel } from '../lib/labels'
 import { useSession } from '../session'
+import { PageTransition } from './motion'
 import { ErrorNote, Icon, Logo } from './ui'
 
 const ROLE_NAMES = { ADMIN: 'Administración', COLECTURIA: 'Colecturía', DIRECCION: 'Dirección', GUARDIAN: 'Representante' }
@@ -18,7 +19,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Navegación principal">
-        <Logo />
+        <Logo subtitle="Conciliación escolar" />
         <ul>
           <li>
             <NavLink to="/" end>
@@ -85,7 +86,9 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
             </div>
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          <PageTransition routeKey={pathname}>{children}</PageTransition>
+        </main>
         {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
       </div>
     </div>

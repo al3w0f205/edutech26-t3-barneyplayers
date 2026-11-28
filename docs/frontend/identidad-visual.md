@@ -18,25 +18,47 @@ Una herramienta de colecturía sobria: grafito, blanco y gris claro. El color se
 
 | Rol | Token | Valor |
 |---|---|---|
-| Grafito: texto principal, barra lateral, botón principal | `--em-grafito` | `#22262B` |
-| Fondo de página | `--em-fondo` | `#E8EAED` |
+| Grafito: texto principal, barra lateral, botón principal | `--em-grafito` | `#1E2329` |
+| Fondo de página | `--em-fondo` | `#ECEDF0` |
 | Superficie (tarjetas) | `--em-superficie` | `#FFFFFF` |
-| Encabezado de tabla y fila con hover | `--em-superficie-suave` | `#F6F7F8` |
-| Borde de tarjeta | `--em-borde` | `#D3D7DC` |
+| Encabezado de tabla y fila con hover | `--em-superficie-suave` | `#F6F7F9` |
+| Borde de tarjeta | `--em-borde` | `#D4D8DE` |
 | Divisor | `--em-divisor` | `#D5D8DD` |
 | Borde de control | `--em-borde-control` | `#9AA0A7` |
 | Borde de campo | `--em-borde-campo` | `#7B828A` |
-| Texto secundario | `--em-texto-secundario` | `#5B6168` |
+| Texto secundario | `--em-texto-secundario` | `#5A616A` |
 | Texto deshabilitado | `--em-texto-deshabilitado` | `#6B727B` |
-| Grafito elevado (selección en la barra lateral) | `--em-grafito-elevado` | `#3A4047` |
+| Grafito elevado (selección en la barra lateral) | `--em-grafito-elevado` | `#323942` |
 | Línea sobre grafito | `--em-linea-oscura` | `#454B53` |
 | Texto atenuado sobre grafito | `--em-texto-sobre-oscuro` | `#B4BAC2` |
 | Miel: espera a una persona | `--em-miel` | `#E9A83B` |
-| Texto sobre miel | `--em-miel-tinta` | `#2A1C00` |
+| Texto sobre miel | `--em-miel-tinta` | `#1E2329` |
 | Texto miel sobre claro | `--em-miel-texto` | `#8A5300` |
 | Tinte miel | `--em-miel-tinte` | `#FBF1DE` |
 | Miel sobre grafito | `--em-miel-sobre-oscuro` | `#F2C46D` |
-| Rechazar | `--em-rechazo` | `#A1312B` |
+| Salvia: conciliado / éxito | `--em-exito` | `#1D6F42` |
+| Tinte salvia | `--em-exito-tinte` | `#E6F4EC` |
+| Rechazar | `--em-rechazo` | `#B4342D` |
+| Tinte rechazo | `--em-rechazo-tinte` | `#FDECEB` |
+
+## Sistema de logos (SVG)
+
+El isotipo es un **Sello de Conciliación**: dos flujos opuestos con nodos de verificación que representan el cruce determinista entre comprobante y extracto bancario dentro de un squircle miel (`#E9A83B`).
+
+| Variante | Archivo | Uso |
+|---|---|---|
+| Favicon | `src/frontend/public/favicon.svg` | Pestaña del navegador |
+| Isotipo principal | `src/frontend/public/brand/edumatch-isotipo.svg` | Avatares, íconos de app, marca compacta |
+| Isotipo oscuro | `src/frontend/public/brand/edumatch-isotipo-oscuro.svg` | Fondos claros donde se busque sobriedad |
+| Imagotipo claro | `src/frontend/public/brand/edumatch-logo-claro.svg` | Documentos, login, pantallas claras y pitch |
+| Imagotipo oscuro | `src/frontend/public/brand/edumatch-logo-oscuro.svg` | Barra lateral grafito y láminas oscuras |
+
+## Movimiento y micro-interacciones
+
+- **Curva estándar:** `cubic-bezier(0.22, 1, 0.36, 1)` (`--em-curva`) con duraciones cortas (`140ms` en controles, `220ms` en paneles y `300ms` en transiciones de pantalla).
+- **Botones:** elevación sutil en `:hover` (`-1px`), compresión táctil en `:active` (`scale(0.98)`) y estado de carga suave.
+- **Pantallas y listas:** entrada escalonada con `motion` (`fade + 8px`), contadores animados (`CountUp`) en métricas y revelación tipográfica (`BlurText`) en el panel de acceso.
+- **Accesibilidad:** todo movimiento respeta `@media (prefers-reduced-motion: reduce)`.
 
 Todo texto cumple un contraste de al menos 4.5:1. El miel `#E9A83B` no se usa nunca como color de texto sobre blanco; para eso está `#8A5300`.
 

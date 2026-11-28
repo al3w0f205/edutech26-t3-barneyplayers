@@ -61,20 +61,39 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
 
 export function Loading() {
   return (
-    <p className="muted" role="status">
+    <p className="muted loading-bar" role="status">
+      <span className="loading-dot" aria-hidden="true" />
       Cargando
     </p>
   )
 }
 
-export function Logo() {
+export function Logo({ subtitle }: { subtitle?: string } = {}) {
   return (
     <span className="logo">
-      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="10" fill="var(--em-miel)" />
-        <path d="M8 12h12M16 8l4 4-4 4M24 21H12M16 17l-4 4 4 4" fill="none" stroke="var(--em-miel-tinta)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <svg className="logo-mark" width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="var(--em-miel)" />
+        <path
+          d="M10 15.5H24.5M20.5 11.5L24.5 15.5L20.5 19.5"
+          stroke="var(--em-miel-tinta)"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M30 24.5H15.5M19.5 20.5L15.5 24.5L19.5 28.5"
+          stroke="var(--em-miel-tinta)"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="29.5" cy="15.5" r="2.2" fill="var(--em-miel-tinta)" />
+        <circle cx="10.5" cy="24.5" r="2.2" fill="var(--em-miel-tinta)" />
       </svg>
-      <span>EduMatch</span>
+      <span className="logo-text">
+        <span>EduMatch</span>
+        {subtitle && <span className="logo-sub">{subtitle}</span>}
+      </span>
     </span>
   )
 }

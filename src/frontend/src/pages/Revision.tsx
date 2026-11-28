@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Resolution, ReviewCase } from '../api/types'
+import { RevealPanel } from '../components/motion'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
 import { dateTime, money, monthName } from '../lib/format'
@@ -186,7 +187,7 @@ function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: 
         </button>
         <p>{item.candidates.length === 0 ? 'No hay un movimiento del banco para aplicar.' : 'Eliges a qué pensiones se aplica el movimiento.'}</p>
       </div>
-      {panel === 'approve' && (
+      <RevealPanel open={panel === 'approve'}>
         <form className="stack panel" onSubmit={approve}>
           {item.candidates.length > 1 && (
             <label className="field">
@@ -217,7 +218,7 @@ function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: 
             Confirmar aprobación
           </button>
         </form>
-      )}
+      </RevealPanel>
 
       <div className="option">
         <button type="button" className="button button-secondary" disabled={busy} onClick={() => void send({ action: 'REQUEST_RESUBMIT' })}>
@@ -232,7 +233,7 @@ function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: 
         </button>
         <p>No se aplica ningún monto.</p>
       </div>
-      {panel === 'reject' && (
+      <RevealPanel open={panel === 'reject'}>
         <form
           className="stack panel"
           onSubmit={(event) => {
@@ -248,7 +249,7 @@ function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: 
             Confirmar rechazo
           </button>
         </form>
-      )}
+      </RevealPanel>
       <p className="card-foot">Nada se aplica sin tu decisión. Queda en el historial.</p>
     </section>
   )

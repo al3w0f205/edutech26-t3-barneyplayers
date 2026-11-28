@@ -1,43 +1,47 @@
 /*
- * EduMatch: tokens de diseño.
+ * EduMatch: tokens de diseño (Grafito & Miel — Evolución Fintech Editorial).
  * Fuente de verdad de la identidad visual (ver identidad-visual.md).
- * Pensado para copiarse en src/frontend cuando se inicialice el proyecto React.
  */
 
 :root {
   /* Color base */
-  --em-grafito: #22262b;
-  --em-grafito-elevado: #3a4047;
+  --em-grafito: #1e2329;
+  --em-grafito-elevado: #323942;
   --em-linea-oscura: #454b53;
-  --em-fondo: #e8eaed;
+  --em-fondo: #ecedf0;
   --em-superficie: #ffffff;
-  --em-superficie-suave: #f6f7f8;
-  --em-borde: #d3d7dc;
+  --em-superficie-suave: #f6f7f9;
+  --em-borde: #d4d8de;
   --em-divisor: #d5d8dd;
   --em-borde-control: #9aa0a7;
   --em-borde-campo: #7b828a;
 
   /* Texto */
-  --em-texto: #22262b;
-  --em-texto-secundario: #5b6168;
+  --em-texto: #1e2329;
+  --em-texto-secundario: #5a616a;
   --em-texto-deshabilitado: #6b727b;
   --em-texto-sobre-oscuro: #b4bac2;
 
   /* Acento: espera a una persona */
   --em-miel: #e9a83b;
-  --em-miel-tinta: #2a1c00;
+  --em-miel-tinta: #1e2329;
   --em-miel-texto: #8a5300;
   --em-miel-tinte: #fbf1de;
   --em-miel-sobre-oscuro: #f2c46d;
 
+  /* Éxito: pago conciliado / al día */
+  --em-exito: #1d6f42;
+  --em-exito-tinte: #e6f4ec;
+
   /* Acción destructiva */
-  --em-rechazo: #a1312b;
+  --em-rechazo: #b4342d;
+  --em-rechazo-tinte: #fdeceb;
 
   /* Chips de estado */
   --em-chip-neutro: #edeff1;
 
   /* Tipografía */
-  --em-fuente: "Hanken Grotesk", "Segoe UI", Arial, sans-serif;
+  --em-fuente: "Hanken Grotesk Variable", "Hanken Grotesk", "Segoe UI", Arial, sans-serif;
   --em-texto-13: 0.8125rem;
   --em-texto-14: 0.875rem;
   --em-texto-15: 0.9375rem;
@@ -66,8 +70,16 @@
   --em-alto-barra-superior: 64px;
 
   /* Sombras (muy suaves) */
-  --em-sombra-tarjeta: 0 1px 2px rgba(34, 38, 43, 0.06), 0 2px 8px rgba(34, 38, 43, 0.05);
-  --em-sombra-barra: 0 1px 3px rgba(34, 38, 43, 0.06);
+  --em-sombra-tarjeta: 0 1px 2px rgba(30, 35, 41, 0.06), 0 2px 8px rgba(30, 35, 41, 0.05);
+  --em-sombra-tarjeta-hover: 0 4px 12px rgba(30, 35, 41, 0.08), 0 1px 3px rgba(30, 35, 41, 0.06);
+  --em-sombra-boton: 0 2px 6px rgba(30, 35, 41, 0.16);
+  --em-sombra-barra: 0 1px 3px rgba(30, 35, 41, 0.06);
+
+  /* Movimiento */
+  --em-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --em-t-rapido: 140ms;
+  --em-t-base: 220ms;
+  --em-t-lento: 320ms;
 
   /* Foco */
   --em-foco: 3px solid var(--em-grafito);

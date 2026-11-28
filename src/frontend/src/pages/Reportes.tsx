@@ -1,11 +1,10 @@
 import { BarChart } from '../components/BarChart'
+import { AnimatedMetricValue, MotionCard } from '../components/motion'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading } from '../components/ui'
 import { capitalize, money, monthName } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
 import { useSession } from '../session'
-
-const isAmount = (value: string) => /^\d+\.\d+$/.test(value)
 
 export function Reportes() {
   const { source } = useSession()
@@ -22,15 +21,17 @@ export function Reportes() {
               <strong>{capitalize(monthName(data.month))}</strong>
             </p>
           </div>
-          <section className="card metrics" aria-label="Cifras del mes">
+          <MotionCard className="card metrics" ariaLabel="Cifras del mes" delay={0.02}>
             {data.metrics.map((metric) => (
               <div key={metric.label} className="metric">
                 <h2>{metric.label}</h2>
-                <strong>{isAmount(metric.value) ? money(metric.value) : metric.value}</strong>
+                <strong>
+                  <AnimatedMetricValue value={metric.value} />
+                </strong>
                 {metric.note && <span>{capitalize(metric.note)}</span>}
               </div>
             ))}
-          </section>
+          </MotionCard>
           {data.series && (
             <section className="card">
               <h2 className="card-title">{data.series.title}</h2>

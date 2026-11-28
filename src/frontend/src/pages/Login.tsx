@@ -1,7 +1,9 @@
+import { motion } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/http'
 import { GOOGLE_LOGIN_ENABLED } from '../api/staff-auth'
+import BlurText from '../components/react-bits/BlurText'
 import { ErrorNote, Loading, Logo } from '../components/ui'
 import { useSession } from '../session'
 
@@ -68,8 +70,13 @@ export function Login() {
 
   return (
     <div className="login">
-      <main className="login-form">
-        <Logo />
+      <motion.main
+        className="login-form"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <Logo subtitle="Conciliación escolar inteligente" />
         <div>
           <h1>{needsMfa ? 'Verifica tu acceso' : 'Iniciar sesión'}</h1>
           {needsMfa && <p className="muted">Introduce el código de tu app autenticadora y el que enviamos a tu correo institucional.</p>}
@@ -143,10 +150,26 @@ export function Login() {
             </p>
           </>
         )}
-      </main>
+      </motion.main>
       <aside className="login-panel">
-        <p className="login-claim">Cada transferencia se compara con el extracto del banco antes de aplicarse.</p>
-        <p>Los casos dudosos los decide una persona.</p>
+        <BlurText
+          text="Cada transferencia se compara con el extracto del banco antes de aplicarse."
+          className="login-claim"
+          animateBy="words"
+          direction="bottom"
+          delay={45}
+          stepDuration={0.28}
+          blur={6}
+          distance={14}
+          trigger="load"
+        />
+        <motion.p
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        >
+          Los casos dudosos los decide una persona.
+        </motion.p>
       </aside>
     </div>
   )

@@ -85,9 +85,21 @@ small {
   border: 1px solid var(--em-grafito);
   border-radius: var(--em-radio-control);
   cursor: pointer;
+  transition:
+    transform var(--em-t-rapido) var(--em-curva),
+    background-color var(--em-t-base) ease,
+    border-color var(--em-t-base) ease,
+    box-shadow var(--em-t-base) ease,
+    color var(--em-t-base) ease;
 }
 .button:hover:not(:disabled) {
   background: var(--em-grafito-elevado);
+  box-shadow: var(--em-sombra-boton);
+  transform: translateY(-1px);
+}
+.button:active:not(:disabled) {
+  transform: scale(0.98) translateY(0);
+  box-shadow: none;
 }
 .button-secondary {
   color: var(--em-texto);
@@ -97,6 +109,8 @@ small {
 }
 .button-secondary:hover:not(:disabled) {
   background: var(--em-superficie-suave);
+  border-color: var(--em-grafito);
+  box-shadow: 0 2px 6px rgba(30, 35, 41, 0.08);
 }
 .button-danger {
   color: var(--em-rechazo);
@@ -104,7 +118,8 @@ small {
   border-color: var(--em-rechazo);
 }
 .button-danger:hover:not(:disabled) {
-  background: var(--em-superficie-suave);
+  background: var(--em-rechazo-tinte);
+  box-shadow: 0 2px 6px rgba(180, 52, 45, 0.14);
 }
 .button:disabled {
   color: var(--em-texto-deshabilitado);
@@ -133,6 +148,13 @@ textarea {
   background: var(--em-superficie);
   border: 1px solid var(--em-borde-campo);
   border-radius: var(--em-radio-control);
+  transition: border-color var(--em-t-rapido) ease, box-shadow var(--em-t-rapido) ease, background-color var(--em-t-rapido) ease;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--em-grafito);
+  box-shadow: 0 0 0 3px rgba(30, 35, 41, 0.1);
 }
 textarea {
   min-height: 88px;
@@ -183,10 +205,16 @@ textarea {
   border: 0;
   border-radius: var(--em-radio-control);
   cursor: pointer;
+  transition: background-color var(--em-t-rapido) ease, transform var(--em-t-rapido) var(--em-curva), color var(--em-t-rapido) ease;
 }
 .sidebar a:hover,
 .sidebar-exit:hover {
   background: var(--em-grafito-elevado);
+  transform: translateX(2px);
+}
+.sidebar a:active,
+.sidebar-exit:active {
+  transform: scale(0.98);
 }
 .sidebar > ul > li > a.active {
   background: var(--em-grafito-elevado);
@@ -246,6 +274,25 @@ textarea {
   padding: 0 4px;
   font-size: var(--em-texto-18);
   font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.logo-mark {
+  flex-shrink: 0;
+  transition: transform var(--em-t-base) var(--em-curva);
+}
+.logo:hover .logo-mark {
+  transform: scale(1.05);
+}
+.logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.logo-sub {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  opacity: 0.72;
+  letter-spacing: 0;
 }
 .main {
   display: flex;
@@ -339,6 +386,10 @@ textarea {
   border-radius: var(--em-radio-contenedor);
   box-shadow: var(--em-sombra-tarjeta);
   overflow: hidden;
+  transition: box-shadow var(--em-t-base) var(--em-curva), border-color var(--em-t-base) ease;
+}
+.card:hover {
+  box-shadow: var(--em-sombra-tarjeta-hover);
 }
 .card-title {
   padding: 20px var(--em-esp-3) 12px;
@@ -423,6 +474,9 @@ thead th {
 tbody th {
   font-weight: 600;
 }
+tbody tr {
+  transition: background-color var(--em-t-rapido) ease;
+}
 tbody tr:hover {
   background: var(--em-superficie-suave);
 }
@@ -442,12 +496,16 @@ tbody tr:hover {
   font-size: var(--em-texto-13);
   font-weight: 600;
   white-space: nowrap;
+  transition: background-color var(--em-t-base) ease, color var(--em-t-base) ease, border-color var(--em-t-base) ease;
 }
 .chip-attention {
   background: var(--em-miel-tinte);
   color: var(--em-miel-texto);
 }
-.chip-done,
+.chip-done {
+  background: var(--em-exito-tinte);
+  color: var(--em-exito);
+}
 .chip-neutral {
   background: var(--em-chip-neutro);
 }
@@ -466,9 +524,32 @@ tbody tr:hover {
   border-radius: var(--em-radio-control);
   background: var(--em-superficie);
 }
+.note-done {
+  border-color: var(--em-exito);
+  background: var(--em-exito-tinte);
+  color: var(--em-exito);
+  font-weight: 600;
+}
 .note-error {
   border-color: var(--em-rechazo);
+  background: var(--em-rechazo-tinte);
   color: var(--em-rechazo);
+}
+.loading-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--em-radio-pildora);
+  background: var(--em-miel);
+  animation: emPulse 1s ease-in-out infinite;
+}
+@keyframes emPulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
 }
 .card > .note,
 .decision > .note {
@@ -489,6 +570,12 @@ tbody tr:hover {
   padding: var(--em-esp-2);
   border: 1px solid var(--em-borde);
   border-radius: var(--em-radio-control);
+  transition: transform var(--em-t-rapido) var(--em-curva), border-color var(--em-t-base) ease, box-shadow var(--em-t-base) ease;
+}
+.families li:hover {
+  transform: translateY(-2px);
+  border-color: var(--em-borde-control);
+  box-shadow: var(--em-sombra-tarjeta);
 }
 .families strong {
   font-size: var(--em-texto-20);
@@ -576,6 +663,12 @@ tbody tr:hover {
 .bar {
   width: 36%;
   max-width: 36px;
+  border-radius: 4px 4px 0 0;
+  transform-origin: bottom;
+  transition: opacity var(--em-t-rapido) ease, transform var(--em-t-base) var(--em-curva);
+}
+.bar:hover {
+  opacity: 0.86;
 }
 .bar-main {
   background: var(--em-grafito);
@@ -715,5 +808,16 @@ tbody tr:hover {
   }
   .queue-table td:last-child .button {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

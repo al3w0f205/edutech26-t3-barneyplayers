@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom'
+import { AnimatedMetricValue, MotionCard } from '../components/motion'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
 import { capitalize, money, monthName } from '../lib/format'
 import { reasonLabel } from '../lib/labels'
 import { useLoad } from '../lib/useLoad'
 import { useSession } from '../session'
-
-const isAmount = (value: string) => /^\d+\.\d+$/.test(value)
 
 export function Inicio() {
   const { source, session, queue } = useSession()
@@ -27,18 +26,20 @@ export function Inicio() {
       {error !== undefined && <ErrorNote error={error} />}
       {data && (
         <>
-          <section className="card metrics" aria-label="Resumen del mes">
+          <MotionCard className="card metrics" ariaLabel="Resumen del mes" delay={0.02}>
             {data.metrics.map((metric) => (
               <div key={metric.label} className={metric.highlight ? 'metric metric-highlight' : 'metric'}>
                 <h2>{metric.label}</h2>
-                <strong>{isAmount(metric.value) ? money(metric.value) : metric.value}</strong>
+                <strong>
+                  <AnimatedMetricValue value={metric.value} />
+                </strong>
                 {metric.note && <span>{metric.note}</span>}
               </div>
             ))}
-          </section>
+          </MotionCard>
 
           {session?.role !== 'DIRECCION' && (
-            <section className="card">
+            <MotionCard delay={0.07}>
               <h2 className="card-title">Esperan tu decisión</h2>
               {queue.error !== undefined && <ErrorNote error={queue.error} retry={queue.reload} />}
               {!queue.loading && queue.error === undefined && pending === 0 && (
@@ -78,10 +79,10 @@ export function Inicio() {
                   </table>
                 </div>
               )}
-            </section>
+            </MotionCard>
           )}
 
-          <section className="card">
+          <MotionCard delay={0.12}>
             <h2 className="card-title">{data.familiesTitle}</h2>
             {data.families.length === 0 ? (
               <p className="empty">Todavía no hay evaluaciones de riesgo.</p>
@@ -98,7 +99,7 @@ export function Inicio() {
               </ul>
             )}
             <p className="card-foot">El contacto con cada familia lo decide colecturía.</p>
-          </section>
+          </MotionCard>
         </>
       )}
     </Shell>
