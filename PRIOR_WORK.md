@@ -8,3 +8,7 @@ Todo el código fuente, flujos de n8n y diseño de **EduMatch** se escriben dent
 * **Licencia base:** MIT.
 
 *(Este archivo se actualizará con cualquier librería adicional instalada durante el desarrollo).*
+
+## Servicio de scoring de mora (`src/scoring/`)
+* **Metodología previa de un integrante (Arthur Beltrán):** un notebook de predicción de mora para una cooperativa de ahorro y crédito, hecho para otra competencia. De ese trabajo solo reutilizamos *ideas*: target de mora futura con corte temporal, regresión logística con imputer + scaler, niveles de riesgo y explicación del riesgo en texto. **No se reutilizó ni su código ni sus datos.** El pipeline de `src/scoring/` se escribió durante el evento, sobre el dataset sintético oficial.
+* **Librerías:** pandas, scikit-learn, joblib, FastAPI, uvicorn (open source).
