@@ -8,7 +8,7 @@ Rama: `frontend` · Código previsto: `src/frontend/` · Documentación: `docs/f
 - **Dos modos:** con sesión usa el backend real; "Ver demostración" usa datos derivados de `data/` y marcados como simulados.
 - **Probada el 28 de noviembre** contra el backend y el scoring de `main` en local: inicio de sesión, importación de `dia2`, aprobación de un abono parcial y rechazo de un duplicado.
 - **Sin probar:** acceso de representante con código, otros roles y el despliegue detrás de Caddy.
-- **Identidad visual:** [`identidad-visual.md`](identidad-visual.md) y [`tokens.css`](tokens.css).
+- **Identidad visual y logos:** [`identidad-visual.md`](identidad-visual.md), [`tokens.css`](tokens.css) y suite SVG en `src/frontend/public/brand/` (`edumatch-isotipo.svg`, `edumatch-isotipo-oscuro.svg`, `edumatch-logo-claro.svg`, `edumatch-logo-oscuro.svg`).
 - **Qué falta:** [`pendientes.md`](pendientes.md) y [`pedidos-al-equipo.md`](pedidos-al-equipo.md).
 
 ## Inicio de sesión con el backend real

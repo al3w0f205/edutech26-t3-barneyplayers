@@ -1,3 +1,11 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/frontend/public/brand/edumatch-logo-oscuro.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="src/frontend/public/brand/edumatch-logo-claro.svg" />
+    <img alt="EduMatch — Conciliación escolar inteligente" src="src/frontend/public/brand/edumatch-logo-claro.svg" width="240" />
+  </picture>
+</p>
+
 # EduMatch — Conciliación inteligente de pagos y prevención de mora escolar (Track 3)
 
 **Equipo:** BarneyPlayers (Categoría Open · Track T3 · Soluciones comerciales y administrativas para instituciones)

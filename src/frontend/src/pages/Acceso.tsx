@@ -28,12 +28,12 @@ export function Acceso() {
   return (
     <div className="mobile">
       <header>
-        <Logo />
+        <Logo subtitle="Acceso institucional" />
       </header>
       <main className="stack">
         <h1>Activar o recuperar acceso</h1>
         {done ? (
-          <p className="note" role="status">
+          <p className="note note-done" role="status">
             Contraseña guardada. Ya puedes iniciar sesión.
           </p>
         ) : (
