@@ -11,6 +11,7 @@ Los montos entran como `Decimal` (regla 2). La probabilidad es un número real
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -28,6 +29,22 @@ NIVEL_VERDE = "VERDE"
 NIVEL_AMARILLO = "AMARILLO"
 NIVEL_ROJO = "ROJO"
 _ORDEN = {NIVEL_VERDE: 0, NIVEL_AMARILLO: 1, NIVEL_ROJO: 2}
+
+# Acción adicional cuando la mora acumulada supera 3 meses (Memorando MINEDUC-VGE-2022-00081-M):
+# primero convenio de pago; cualquier gestión posterior (cobro legal, solicitud al Distrito)
+# la decide una persona. Nunca se restringen clases, exámenes ni documentos (Reglamento LOEI).
+MESES_MORA_REVISION = 3
+ACCION_MORA_ACUMULADA = "CONVENIO_PAGO_Y_REVISION_HUMANA"
+
+# Política de contacto que el backend debe respetar (LODC art. 49, reforma 2022).
+POLITICA_CONTACTO = {
+    "max_contactos_por_dia_por_canal": 1,
+    "dias": "lunes a viernes, sin feriados nacionales",
+    "horario": "07:00-20:00 America/Guayaquil",
+    "destinatario": "solo el representante legal (nunca el estudiante ni terceros)",
+    "remitente": "identificado, con nombre de una persona del colegio",
+    "prohibido": "amenazas, exposición pública de la deuda, mensajes a grupos o docentes",
+}
 
 ACCION_POR_NIVEL = {
     NIVEL_VERDE: "RECORDATORIO_ESTANDAR",
@@ -73,6 +90,7 @@ class Evaluacion:
     prob_no_pago: float | None = None  # P(deja la pensión vencida el próximo mes); None si el JSON no trae el modelo
     confianza: str = CONFIANZA_ALTA
     meses_historial: int = 0
+    revision_humana: bool = False  # mora acumulada ≥ 3 meses: gestión la decide una persona
 
 
 def features(
@@ -140,6 +158,8 @@ def factores(historial: Sequence[MesFamilia]) -> tuple[Factor, ...]:
         out.append(Factor("PROMESA_INCUMPLIDA", "no cumplió una promesa de pago"))
     if any(m.abono_parcial for m in meses[-2:]):
         out.append(Factor("ABONO_PARCIAL", "hizo abonos parciales recientemente"))
+    if vencidos >= MESES_MORA_REVISION:
+        out.append(Factor("MORA_ACUMULADA", f"acumula {vencidos} pensiones vencidas: ofrecer convenio de pago"))
     if n <= 2:
         out.append(Factor("HISTORIAL_CORTO", f"solo {n} mes(es) de historial: el score es orientativo"))
     if ultimo.hijos > 1:
@@ -206,17 +226,19 @@ def evaluar(
     p_np = min(probabilidad(x, np_params), p) if np_params else None
     reglas = {**REGLAS_POR_DEFECTO, **params.get("reglas", {})}
     nv, regla = _ajustar_por_reglas(nivel(p, params["umbrales"]), historial, reglas)
+    mora_acumulada = sum(m.vencido for m in historial) >= MESES_MORA_REVISION
     return Evaluacion(
         prob_mora=round(p, 3),
         score=int(Decimal(p * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
         nivel=nv,
-        accion_sugerida=ACCION_POR_NIVEL[nv],
+        accion_sugerida=ACCION_MORA_ACUMULADA if mora_acumulada else ACCION_POR_NIVEL[nv],
         factores=factores(historial),
         modelo_version=str(params.get("version", "")),
         ajuste_regla=regla,
         prob_no_pago=None if p_np is None else round(p_np, 3),
         confianza=confianza(len(historial)),
         meses_historial=len(historial),
+        revision_humana=mora_acumulada,
     )
 
 
@@ -231,6 +253,68 @@ def priorizar(evaluaciones: Mapping[str, Evaluacion], capacidad: int) -> list[st
     candidatas = [(k, ev) for k, ev in evaluaciones.items() if ev.nivel != NIVEL_VERDE]
     candidatas.sort(key=lambda kv: (-_ORDEN[kv[1].nivel], -kv[1].prob_mora, kv[0]))
     return [k for k, _ in candidatas[:capacidad]]
+
+
+@dataclass(frozen=True)
+class Escenario:
+    meses_a_tiempo: int
+    score: int
+    nivel: str
+    prob_mora: float
+
+
+def contrafactual(
+    historial: Sequence[MesFamilia],
+    params: Mapping[str, Any],
+    tasa_base: float | None = None,
+    tasa_base_v: float | None = None,
+    max_meses: int = 3,
+) -> tuple[Escenario, ...]:
+    """¿Cómo cambia el riesgo si la familia paga a tiempo los próximos 1..max_meses meses?
+
+    Es una meta concreta para colecturía y el chatbot ("si paga este mes, baja a AMARILLO").
+    Simula meses puntuales con la misma pensión y hermanos del último mes.
+    """
+    meses = sorted(historial, key=lambda m: m.mes)
+    if not meses:
+        raise ValueError("HISTORIAL_VACIO")
+    ultimo = meses[-1]
+    out: list[Escenario] = []
+    h = list(meses)
+    for i in range(1, max_meses + 1):
+        anio, mes = map(int, h[-1].mes.split("-"))
+        anio, mes = (anio + 1, 1) if mes == 12 else (anio, mes + 1)
+        h.append(MesFamilia(f"{anio:04d}-{mes:02d}", False, False, ultimo.valor_total, ultimo.hijos))
+        ev = evaluar(h, params, tasa_base, tasa_base_v)
+        out.append(Escenario(i, ev.score, ev.nivel, ev.prob_mora))
+    return tuple(out)
+
+
+def meta_para_bajar(actual: Evaluacion, escenarios: Sequence[Escenario]) -> str | None:
+    """Frase para colecturía/chatbot: avance inmediato y cuántos meses puntuales bajan el nivel."""
+    if not escenarios:
+        return None
+    primero = escenarios[0]
+    texto = f"Si paga a tiempo este mes, su score baja de {actual.score} a {primero.score}"
+    for e in escenarios:
+        if _ORDEN[e.nivel] < _ORDEN[actual.nivel]:
+            if e.meses_a_tiempo == 1:
+                return f"{texto} y pasa de {actual.nivel} a {e.nivel}."
+            return f"{texto}; con {e.meses_a_tiempo} meses puntuales pasa de {actual.nivel} a {e.nivel} ({e.score})."
+    return f"{texto}."
+
+
+def en_grupo_control(representante: str, pct: float = 0.20, semilla: str = "edumatch-piloto-1") -> bool:
+    """Asignación aleatoria y estable al grupo de control (no se contacta preventivamente).
+
+    Sirve para medir el efecto REAL de los contactos en el piloto (A/B): se compara la mora de
+    familias en riesgo contactadas vs. no contactadas. Determinista (hash), sin estado ni I/O.
+    El backend debe excluir del control a quien pida ayuda o un plan: nunca se niega atención.
+    """
+    if not 0 <= pct <= 1:
+        raise ValueError("PCT_INVALIDO")
+    h = hashlib.sha256(f"{semilla}:{representante}".encode()).digest()
+    return int.from_bytes(h[:8], "big") / 2**64 < pct
 
 
 def debe_alertar(nivel_anterior: str | None, nivel_nuevo: str) -> bool:
