@@ -122,3 +122,59 @@ def predict_app():
     from src.scoring.api import app
 
     return app
+
+
+def test_pago_al_limite_es_factor_y_solo_sube_si_se_activa():
+    h = [
+        riesgo.MesFamilia("2025-09", False, False, Decimal("185"), 1, dia_pago_max=2),
+        riesgo.MesFamilia("2025-10", False, False, Decimal("185"), 1, dia_pago_max=3),
+        riesgo.MesFamilia("2025-11", False, False, Decimal("185"), 1, dia_pago_max=9),
+    ]
+    ev = riesgo.evaluar(h, predict.params())
+    assert "PAGO_AL_LIMITE" in {f.code for f in ev.factores}
+    assert ev.nivel == riesgo.NIVEL_VERDE and ev.ajuste_regla is None  # apagada por defecto
+    activa = {**predict.params(), "reglas": {"pago_al_limite_sube_nivel": True}}
+    ev2 = riesgo.evaluar(h, activa)
+    assert ev2.nivel == riesgo.NIVEL_AMARILLO and ev2.ajuste_regla == "PAGO_AL_LIMITE"
+
+
+def test_promesa_incumplida_nunca_queda_verde():
+    h = [
+        mes("2025-09"),
+        mes("2025-10"),
+        riesgo.MesFamilia("2025-11", False, False, Decimal("185"), 1, promesa_incumplida=True),
+    ]
+    ev = riesgo.evaluar(h, predict.params())
+    assert ev.nivel != riesgo.NIVEL_VERDE and ev.ajuste_regla == "PROMESA_INCUMPLIDA"
+
+
+def test_reglas_no_bajan_el_nivel():
+    morosa = [mes(f"2025-{m:02d}", vencido=True, hijos=2, valor="370") for m in range(9, 13)]
+    ev = riesgo.evaluar(morosa, predict.params())
+    assert ev.nivel == riesgo.NIVEL_ROJO and ev.ajuste_regla is None
+
+
+def test_priorizar_respeta_capacidad_y_orden():
+    p = predict.params()
+    evs = {
+        "REP-A": riesgo.evaluar([mes("2025-09", vencido=True), mes("2025-10", vencido=True)], p),
+        "REP-B": riesgo.evaluar([mes("2025-09"), mes("2025-10")], p),
+        "REP-C": riesgo.evaluar([mes("2025-09", tardio=True), mes("2025-10")], p),
+    }
+    orden = riesgo.priorizar(evs, 5)
+    assert "REP-B" not in orden  # verde no se prioriza
+    assert orden == sorted(orden, key=lambda k: (-riesgo._ORDEN[evs[k].nivel], -evs[k].prob_mora, k))
+    assert riesgo.priorizar(evs, 1) == orden[:1]
+    with pytest.raises(ValueError):
+        riesgo.priorizar(evs, -1)
+
+
+def test_api_top_por_capacidad_y_equidad():
+    from src.scoring import equidad
+
+    rep = equidad.auditar()
+    assert rep["global"]["n"] == 408 and {"genero", "nee", "beca"} <= set(rep["grupos"])
+    c = TestClient(predict_app())
+    top = c.get("/riesgo/top?n=7").json()
+    assert [r["prioridad"] for r in top] == list(range(1, 8))
+    assert all(r["semaforo"] in ("rojo", "amarillo") for r in top)
