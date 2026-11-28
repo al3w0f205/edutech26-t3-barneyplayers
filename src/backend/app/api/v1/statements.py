@@ -22,6 +22,8 @@ async def list_statements(
         {
             "id": str(statement.id),
             "bank": statement.bank,
+            "parser_name": statement.parser_name,
+            "parser_version": statement.parser_version,
             "date_from": statement.date_from.isoformat() if statement.date_from else None,
             "date_to": statement.date_to.isoformat() if statement.date_to else None,
             "created_at": statement.created_at.isoformat(),

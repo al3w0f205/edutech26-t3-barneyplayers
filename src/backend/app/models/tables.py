@@ -100,6 +100,8 @@ class BankStatement(ScopedMixin, Base):
     __table_args__ = (UniqueConstraint("school_id", "file_sha256", name="uq_statement_file"),)
     bank: Mapped[str] = mapped_column(String(100), default="MIXED")
     file_sha256: Mapped[str] = mapped_column(String(64))
+    parser_name: Mapped[str | None] = mapped_column(String(30))
+    parser_version: Mapped[str | None] = mapped_column(String(30))
     date_from: Mapped[date | None] = mapped_column(Date)
     date_to: Mapped[date | None] = mapped_column(Date)
 

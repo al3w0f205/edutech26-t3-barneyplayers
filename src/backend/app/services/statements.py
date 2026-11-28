@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bank_parsers.csv_parser import parse_csv
+from app.bank_parsers.registry import UnknownStatementFormat, parse_statement
 from app.core.errors import AppError
 from app.models.tables import BankMovement, BankStatement
 from app.repositories.store import Store
@@ -19,13 +19,18 @@ async def import_statement(
     if len(data) > 10_485_760:
         raise AppError(413, "FILE_SIZE_INVALID", "Extracto demasiado grande")
     try:
-        movements, invalid = parse_csv(data)
+        parsed = parse_statement(data)
+        movements, invalid = parsed.movements, parsed.invalid
+    except UnknownStatementFormat as exc:
+        raise AppError(
+            400, "EXTRACTO_FORMATO_DESCONOCIDO", str(exc), received_columns=exc.columns
+        ) from exc
     except ValueError as exc:
         raise AppError(400, "STATEMENT_INVALID", str(exc)) from exc
     file_hash = hashlib.sha256(data).hexdigest()
     store = Store(session, school_id)
     async with session.begin():
-        await store.lock("statement-file", file_hash)
+        await store.lock("statement-import", "bank-movements")
         if idempotency_key:
             saved = await store.idempotency("import_statement", idempotency_key)
             if saved:
@@ -37,6 +42,8 @@ async def import_statement(
                 "inserted": 0,
                 "duplicates_ignored": len(movements),
                 "invalid_rows": invalid,
+                "parser_name": existing.parser_name,
+                "parser_version": existing.parser_version,
             }
             if idempotency_key:
                 store.record_idempotency("import_statement", idempotency_key, summary)
@@ -44,7 +51,9 @@ async def import_statement(
         statement = BankStatement(
             school_id=school_id,
             file_sha256=file_hash,
-            bank="MIXED",
+            bank=parsed.bank,
+            parser_name=parsed.name,
+            parser_version=parsed.version,
             date_from=min((m.date for m in movements), default=None),
             date_to=max((m.date for m in movements), default=None),
         )
@@ -72,7 +81,13 @@ async def import_statement(
                 )
             )
             inserted += 1
-        store.audit("bank_statement", statement.id, "imported", actor)
+        store.audit(
+            "bank_statement",
+            statement.id,
+            "imported",
+            actor,
+            payload={"parser": parsed.name, "version": parsed.version},
+        )
         store.event(
             "statement.imported", {"school_id": str(school_id), "statement_id": str(statement.id)}
         )
@@ -81,6 +96,8 @@ async def import_statement(
             "inserted": inserted,
             "duplicates_ignored": duplicates,
             "invalid_rows": invalid,
+            "parser_name": parsed.name,
+            "parser_version": parsed.version,
         }
         if idempotency_key:
             store.record_idempotency("import_statement", idempotency_key, summary)
