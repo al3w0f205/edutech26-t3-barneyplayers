@@ -303,3 +303,12 @@ def test_curva_calibracion_y_monitoreo():
     mal = monitoreo.monitorear(pred, {r: int(i % 2) for i, r in enumerate(reps)})
     assert mal["estado"] == "DEGRADADO" and "REENTRENAR" in mal["acciones"]
     assert monitoreo.monitorear({"REP-1": 0.1}, {"REP-1": 0})["estado"] == "INSUFICIENTE"
+
+
+def test_api_accion_familia():
+    c = TestClient(predict_app())
+    r = c.get("/scores/REP-067/accion?nombre_contacto=Ana&colegio=UE").json()
+    assert r["nivel"] in ("ROJO", "AMARILLO") and r["fecha_contacto"] and "Ana" in r["borrador_mensaje"]
+    assert len(r["escenarios_pagando_a_tiempo"]) == 6
+    assert c.get("/scores/REP-001/accion").json()["borrador_mensaje"] is None  # verde: sin preventivo
+    assert c.get("/scores/REP-999/accion").status_code == 404
