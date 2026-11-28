@@ -119,7 +119,7 @@ flowchart TB
     BOT["Chatbot<br/>Telegram"]
 
     subgraph Orquestacion["Orquestación (autohospedado)"]
-        N8N["n8n<br/>flujos, recordatorios,<br/>notificaciones, chatbot"]
+        N8N["n8n<br/>OCR de comprobantes"]
     end
 
     subgraph Backend["Backend · FastAPI (autohospedado)"]
@@ -131,7 +131,7 @@ flowchart TB
 
     DB[("PostgreSQL 16")]
     FS[("Almacenamiento<br/>de comprobantes")]
-    AI["API de IA externa<br/>OCR multimodal + LLM"]
+    AI["Gemini OCR en n8n<br/>DeepSeek chat en backend"]
 
     P --> FE
     C --> FE
@@ -140,18 +140,18 @@ flowchart TB
     C --> BOT
     FE --> API
     BOT --> N8N
-    N8N -->|"herramientas del chatbot<br/>y flujos"| API
+    N8N -->|"extracción OCR firmada"| API
     API --> SVC
     SVC --> DOM
     SVC --> DB
     SVC --> FS
-    SVC -->|"extrae campos<br/>redacta texto"| AI
+    SVC -->|"redacta chat"| AI
     WK --> DB
-    WK -->|"eventos firmados HMAC"| N8N
-    N8N -->|"WhatsApp / Telegram / correo"| P
+    WK -->|"evento OCR firmado HMAC"| N8N
+    WK -->|"correo SMTP"| P
 ```
 
-**Principio central:** el backend decide y n8n orquesta. La conciliación, los planes de pago y el score se calculan en el backend con código determinista y probado. n8n recibe eventos, programa recordatorios, conversa por el chatbot y envía notificaciones. La IA solo extrae datos del comprobante y redacta mensajes; nunca decide dinero.
+**Principio central:** n8n solo hace OCR. El backend concilia, gestiona planes, calcula un score de reglas, responde por chat con DeepSeek y envía avisos por SMTP. La IA extrae campos o redacta texto; nunca decide dinero.
 
 #### Flujo principal: del comprobante a la acción preventiva
 
@@ -218,7 +218,7 @@ stateDiagram-v2
 |---|---|---|
 | Predicción de mora | **Modelo estadístico simple, sin LLM** | Costo cero, explicable y auditable; adecuado al volumen de datos de un colegio. |
 | Extracción del comprobante (OCR) | **Modelo multimodal por API** (familia Gemini Flash, configurable) | Calidad suficiente a bajo costo; no consume recursos locales. |
-| Chatbot y redacción de mensajes | **LLM por API** (Gemini Flash / DeepSeek, intercambiable en n8n) | Lenguaje natural sin infraestructura propia. |
+| Chatbot y redacción de mensajes | **DeepSeek Flash desde el backend** (configurable por entorno) | Lenguaje natural sin infraestructura propia. |
 | Montos, fechas y planes de pago | **Código determinista** | La IA nunca calcula ni aprueba dinero. |
 
 Control de costo y riesgo: caché por hash del archivo (nunca se procesa dos veces el mismo comprobante), salida JSON estructurada con temperatura 0, y proveedor intercambiable mediante credenciales de n8n. **Si el OCR devuelve baja confianza o falla, el comprobante pasa a revisión humana.**
@@ -259,14 +259,14 @@ flowchart LR
 | `repositories` | Único lugar con SQL. Todas las consultas filtran por `school_id`. |
 | `ports` / `adapters` | Cada dependencia externa (OCR, LLM, almacenamiento, notificaciones) detrás de una interfaz. Cambiar de proveedor toca un archivo. |
 | `bank_parsers` | Un parser por banco que normaliza cada extracto a un formato canónico. |
-| `workers` | Trabajos en segundo plano (OCR asíncrono, re-conciliación) y entrega confiable de eventos a n8n. |
+| `workers` | Entrega confiable de eventos OCR a n8n y avisos por SMTP; la reconciliación se dispara al importar extractos. |
 
 **Decisiones que evitan reescrituras al crecer:**
 
 - **Multi-colegio desde el inicio:** `school_id` en todas las tablas y en toda consulta; el identificador sale del token, nunca del cliente.
 - **Dinero exacto:** `NUMERIC(12,2)` en base de datos y `Decimal` en código; nunca `float`.
 - **Idempotencia en la base de datos:** restricciones `UNIQUE` sobre la clave `banco + referencia + fecha + monto` y sobre el hash del archivo. Los reintentos no duplican nada.
-- **Entrega confiable de eventos (patrón outbox):** el evento se escribe en la misma transacción que el cambio de estado y un worker lo entrega a n8n con firma HMAC y reintentos.
+- **Entrega confiable de eventos (patrón outbox):** el evento se escribe en la misma transacción que el cambio de estado. El worker envía solicitudes OCR a n8n con HMAC y avisos por SMTP, ambos con reintentos.
 - **Auditoría completa:** toda transición de estado queda en una tabla de solo-inserción.
 
 ### 4.6 Modelo de datos
@@ -294,6 +294,38 @@ erDiagram
 ```
 
 Tablas de soporte: `school_settings` (reglas por colegio), `audit_event` (solo-inserción), `outbox_event`, `app_user`, `guardian_access_token`, `chat_identity`.
+
+#### Guía de PostgreSQL y entidades para el equipo de base de datos
+
+El esquema ejecutable está en la rama `feat/backend`: `src/backend/app/models/tables.py`
+y las migraciones `src/backend/alembic/versions/`. PostgreSQL 16 se inicializa con
+`alembic upgrade head`; cualquier cambio posterior exige una migración nueva. La API y
+el worker comparten la misma base. Cada entidad tiene `id` UUID, `created_at` y
+`updated_at` con zona horaria. Todas salvo `school` tienen `school_id` FK a `school.id`.
+
+| Grupo | Entidades y campos principales | Relaciones y operaciones |
+|---|---|---|
+| Colegio y acceso | `school` (nombre); `school_settings` (cuotas, abono mínimo, vencimiento, tolerancias, umbral OCR); `app_user` (email, hash Argon2, rol); `guardian_access_token` (hash, caducidad, uso); `chat_identity` (canal, chat, identidad) | Colegio 1:N usuarios; crear/leer configuración; emitir y canjear enlaces de representante una sola vez. |
+| Personas y obligaciones | `family` (código REP); `guardian` (familia, código, nombre, email); `student` (familia, código EST, nombre); `charge` (estudiante, concepto, periodo, fecha límite, monto) | Familia 1:N representantes y estudiantes; estudiante 1:N cargos. Crear/leer; saldo derivado, nunca almacenado. |
+| Banco | `bank_statement` (banco, SHA-256 del CSV, rango de fechas); `bank_movement` (lote, banco, referencia, fecha, monto, ordenante, descripción, JSON original) | Lote 1:N movimientos. Importar de forma idempotente y consultar lotes; no editar movimientos usados. |
+| Comprobantes | `receipt` (familia, SHA-256, ruta, MIME, estado, origen, estudiantes); `receipt_extraction` (comprobante, proveedor, modelo, versión, campos JSON, confianza, costo, latencia); `match` (comprobante, movimiento opcional, estado, razones) | Familia 1:N comprobantes; comprobante 1:N extracciones. Subir, recibir OCR firmado de n8n, consultar y resolver revisión. |
+| Pagos | `payment` (movimiento, familia, monto); `payment_allocation` (pago, cargo, monto) | Movimiento 0:1 pago; pago 1:N asignaciones; cargo 1:N asignaciones. Crear solo con movimiento real; asignaciones ≤ pago. Corregir con registros compensatorios. |
+| Cobranza | `payment_plan` (familia, estado, total); `installment` (plan, fecha, monto, estado); `promise` (familia, fecha, monto, estado) | Familia 1:N planes y promesas; plan 1:N cuotas. Simular, proponer, aprobar/rechazar, consultar y actualizar estados. |
+| Analítica | `risk_assessment` (familia, score, semáforo, versión, factores, razones, fecha); `api_usage` (día, reserva USD, llamadas) | Snapshots de riesgo y límite diario del chatbot; reportes calculados de cargos y pagos. |
+| Operación | `audit_event` (entidad, acción, estados, actor, JSON); `outbox_event` (evento, tipo, payload, estado, intentos); `idempotency_record` (ruta, clave, respuesta) | Auditoría append-only; outbox con reintentos; escrituras repetidas devuelven respuesta previa. |
+
+Restricciones: `UNIQUE(school_id, file_sha256)` en comprobantes y lotes;
+`UNIQUE(school_id, bank, reference, date, amount)` en movimientos;
+`UNIQUE(bank_movement_id)` en pagos. Los montos son `NUMERIC(12,2)` y `Decimal` en Python.
+Las vistas `v_charge_balance` y `v_family_balance` derivan saldo y mora. Un trigger impide
+`UPDATE` y `DELETE` de `audit_event`. Las FK y columnas de consulta tienen índices.
+
+Para probar: `docker compose -f src/backend/compose.dev.yml up -d`; desde
+`src/backend/`, `uv run alembic upgrade head` y `uv run python -m scripts.seed` con
+`SEED_ADMIN_PASSWORD` configurada. El seed es sintético e idempotente. El CRUD externo
+está en `docs/backend/frontend-api.md` y `docs/backend/openapi.json`. Pagos, movimientos
+usados y auditoría no tienen edición genérica: sus escrituras pasan por servicios que
+validan la conciliación y registran eventos en una transacción.
 
 ### 4.7 Stack tecnológico
 

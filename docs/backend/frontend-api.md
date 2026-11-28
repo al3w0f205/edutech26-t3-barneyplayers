@@ -1,6 +1,6 @@
 # Contrato del frontend · EduMatch API v1
 
-**Base:** `/api/v1` · **OpenAPI:** [`openapi.json`](openapi.json) · **Fecha:** 27 de noviembre de 2026.
+**Base:** `/api/v1` · **OpenAPI:** [`openapi.json`](openapi.json) · **Fecha:** 28 de noviembre de 2026.
 
 Este contrato documenta las rutas ya implementadas en `feat/backend` para que el frontend
 pueda generar tipos y comenzar la integración. El OCR se realiza en n8n; el navegador no
@@ -39,8 +39,30 @@ con `{"token":"<código>"}` y recibe el mismo formato de JWT. El código vence e
 | GET | `/receipts/{receipt_id}` | Personal o representante de la familia | Estado del comprobante |
 | GET | `/receipts/{receipt_id}/history` | Personal o representante de la familia | Historial de estados |
 | POST | `/statements` | Colecturía o admin | Importar extracto CSV |
+| GET | `/statements` | Personal | Listar lotes importados |
 | GET | `/review-queue` | Colecturía o admin | Casos pendientes de revisión |
+| GET | `/review-queue/{receipt_id}` | Colecturía o admin | Detalle de revisión |
 | POST | `/review-queue/{receipt_id}/resolve` | Colecturía o admin | Resolver un caso |
+| GET | `/families` | Personal | Buscar familias |
+| GET | `/families/{family_id}/students` | Personal o representante de la familia | Estudiantes |
+| GET | `/receipts/{receipt_id}/download` | Personal o representante de la familia | Descargar archivo |
+| POST | `/payment-plans/simulate` | Autenticado | Simular cuotas |
+| POST | `/payment-plans` | Autenticado | Proponer plan |
+| POST | `/payment-plans/{plan_id}/approve` | Dirección o admin | Aprobar plan |
+| POST | `/payment-plans/{plan_id}/reject` | Dirección o admin | Rechazar plan |
+| GET | `/families/{family_id}/payment-plans` | Personal o representante de la familia | Listar planes |
+| POST | `/promises` | Autenticado | Crear promesa de pago |
+| GET | `/promises?family_id={uuid}` | Personal o representante de la familia | Listar promesas |
+| GET | `/risk/top` | Personal | Familias de mayor riesgo |
+| GET | `/families/{family_id}/risk` | Personal o representante de la familia | Riesgo actual |
+| POST | `/risk/recompute` | Admin | Recalcular score de reglas |
+| GET | `/reports/summary` | Personal | Resumen financiero |
+| GET | `/reports/collection-projection` | Personal | Proyección de cobro |
+| GET | `/reports/delinquency-aging` | Personal | Antigüedad de mora |
+| GET | `/reports/export?type=csv\|xlsx` | Personal | Exportar reporte |
+| POST | `/chat` | Autenticado | Consultar chatbot DeepSeek |
+| GET | `/ops/outbox` | Admin | Estado del outbox |
+| POST | `/ops/outbox/{event_id}/retry` | Admin | Reintentar evento fallido |
 
 `GET /health` y `GET /ready` están fuera de `/api/v1`. El primero comprueba el proceso; el
 segundo verifica PostgreSQL. `GET /docs` muestra Swagger UI.
@@ -106,8 +128,17 @@ El frontend debe basarse en `code`, no en `detail`. Códigos actuales: `AUTH_REQ
 `ALLOCATION_INVALID`, `VALIDATION_ERROR`, `FILE_SIZE_INVALID`, `FILE_TYPE_INVALID`,
 `DATABASE_UNAVAILABLE`.
 
-## Pendiente en el backend
+## Integración interna de OCR
 
-Las rutas de riesgo, planes de pago, promesas, reportes y herramientas del chatbot se
-añadirán al contrato cuando estén implementadas y probadas. No deben asumirse disponibles
-por aparecer en el README o en los prompts de planificación.
+`GET /receipts/{receipt_id}/file` y `POST /receipts/{receipt_id}/extraction` son solo para
+n8n. Requieren `X-API-Key`, `X-School-Id`, `X-Timestamp` y `X-Signature` HMAC. El navegador
+no debe llamarlas. El backend envía `receipt.received` al webhook de n8n; n8n solo extrae
+campos y devuelve el resultado firmado. La conciliación ocurre en el backend.
+
+## Nuevas escrituras
+
+`POST /payment-plans`, las decisiones de planes y `POST /promises` requieren
+`Idempotency-Key`. Los cuerpos, tipos, respuestas y códigos de error exactos están en
+[`openapi.json`](openapi.json). El frontend debe generar tipos desde ese archivo. Los
+importes son cadenas decimales. El chat usa DeepSeek en el servidor y requiere que el
+equipo configure `DEEPSEEK_API_KEY`; el frontend nunca recibe esa clave.
