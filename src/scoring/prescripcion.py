@@ -208,46 +208,54 @@ def plan_recomendado(
     codigo, desc, dia = patron_pago(meses)
     calendario_meses = _siguientes(mes_objetivo, max(1, min(meses_restantes, 5)))
     pagos: list[Pago] = []
-    if codigo in ("ACUMULA", "DETERIORO") and deuda_vencida(meses) > 0:
-        deuda = deuda_vencida(meses)
-        opciones = opciones_plan(deuda, pension, float(ev.prob_no_pago or ev.prob_mora), len(calendario_meses))
-        plan = opciones[0]
-        restante = deuda
-        for i, m in enumerate(calendario_meses):
-            pagos.append(Pago(f"{m}-{dia_limite:02d}", pension, "pensión del mes"))
-            if i < plan.cuotas and restante > 0:
-                cuota = restante if i == plan.cuotas - 1 else min(plan.valor_cuota, restante)
-                pagos.append(Pago(f"{m}-{dia_limite:02d}", cuota, f"cuota {i + 1}/{plan.cuotas} de la deuda"))
-                restante -= cuota
-        tipo = "REGULARIZACION"
-        descripcion = f"Pensión al día más {plan.cuotas} cuota(s) de USD {plan.valor_cuota} para ponerse al día."
-        justif = (
-            f"Deuda de USD {deuda}; cuota extra no mayor a una pensión. P(cumplir) estimada "
-            f"{plan.prob_cumplimiento:.0%}."
-        )
-    elif codigo == "ATRASO_FIJO" and dia is not None:
+    # 1) Cómo paga la pensión del mes, según su patrón
+    if codigo == "ATRASO_FIJO" and dia is not None:
         dia2 = min(dia, 28)
         mitad = _usd(pension / 2)
-        for m in calendario_meses:
-            pagos.append(Pago(f"{m}-{dia_limite:02d}", mitad, "primera parte de la pensión"))
-            pagos.append(Pago(f"{m}-{dia2:02d}", pension - mitad, "segunda parte de la pensión"))
+        base = [
+            ((dia_limite, mitad, "primera parte de la pensión")),
+            (dia2, pension - mitad, "segunda parte de la pensión"),
+        ]
         tipo = "PAGO_DIVIDIDO"
         descripcion = f"Pensión en dos partes: día {dia_limite} y día {dia2} (cuando suele tener liquidez)."
         justif = f"Paga habitualmente cerca del día {dia}: dividir el pago alinea la fecha con su ingreso."
     elif codigo in ("ALTERNADO", "DETERIORO"):
         mitad = _usd(pension / 2)
-        for m in calendario_meses:
-            pagos.append(Pago(f"{m}-{dia_limite:02d}", mitad, "pago quincenal 1/2"))
-            pagos.append(Pago(f"{m}-25", pension - mitad, "pago quincenal 2/2"))
+        base = [(dia_limite, mitad, "pago quincenal 1/2"), (25, pension - mitad, "pago quincenal 2/2")]
         tipo = "QUINCENAL"
         descripcion = "Pensión en dos pagos quincenales (días 10 y 25) para no acumular."
         justif = "Su patrón sugiere que le cuesta reunir la pensión completa de una vez."
     else:
-        for m in calendario_meses:
-            pagos.append(Pago(f"{m}-{dia_limite:02d}", pension, "pensión del mes"))
+        base = [(dia_limite, pension, "pensión del mes")]
         tipo = "ESTANDAR"
         descripcion = f"Pago normal el día {dia_limite} con recordatorio previo."
         justif = "No necesita un plan especial."
+    # 2) Si tiene deuda vencida, siempre se suman cuotas para ponerse al día (cuota extra ≤ una pensión)
+    deuda = deuda_vencida(meses)
+    plan = None
+    if deuda > 0:
+        opciones = opciones_plan(deuda, pension, float(ev.prob_no_pago or ev.prob_mora), len(calendario_meses))
+        plan = opciones[0] if opciones else None
+    restante = deuda
+    for i, m in enumerate(calendario_meses):
+        for d, monto, concepto in base:
+            pagos.append(Pago(f"{m}-{d:02d}", monto, concepto))
+        if plan is not None and i < plan.cuotas and restante > 0:
+            cuota = restante if i == plan.cuotas - 1 else min(plan.valor_cuota, restante)
+            pagos.append(Pago(f"{m}-{dia_limite:02d}", cuota, f"cuota {i + 1}/{plan.cuotas} de la deuda"))
+            restante -= cuota
+    if plan is not None:
+        palabra = "cuota" if plan.cuotas == 1 else "cuotas"
+        extra = f"{plan.cuotas} {palabra} de USD {plan.valor_cuota} para ponerse al día"
+        if tipo == "ESTANDAR":
+            tipo = "REGULARIZACION"
+            descripcion = f"Pensión al día más {extra}."
+        else:
+            descripcion = f"{descripcion} Además, {extra}."
+        justif = (
+            f"{justif} Deuda de USD {deuda}; cuota extra no mayor a una pensión. "
+            f"P(cumplir) estimada {plan.prob_cumplimiento:.0%}."
+        )
     return PlanPagos(
         patron=codigo,
         patron_descripcion=desc,

@@ -22,6 +22,12 @@ temporal: el modelo predice meses que no vio.
   misma plantilla. Lo que protege de verdad es **cruzar contra el extracto del banco** y que cada
   referencia se use una sola vez.
 
+## Planes de pago (si preguntan "¿y qué hacen con los que ya deben?")
+- Ofrecer un plan ajustado a cómo paga cada familia al 20 % con más riesgo: 37 familias, y **+USD 3,167
+  netos hasta junio** si acepta la mitad (de +USD 1,884 a +USD 4,451 según la aceptación).
+- Junto con el WhatsApp a todos: hasta ~+USD 4,870 (techo optimista).
+- Supuestos explícitos en `/simular-planes`, a validar en el piloto.
+
 ## Una frase
 > "Llamando solo al 20 % de las familias encontramos a la mitad de los morosos, proyectamos la caja
 > con 91 % de cobro y auditamos que el modelo no discrimine. Además, nunca decide solo: sugiere un
