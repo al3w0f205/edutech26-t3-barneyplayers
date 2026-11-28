@@ -120,6 +120,16 @@ services:
       # URLs internas de los servicios del equipo, para usarlas en los nodos HTTP.
       EDUMATCH_BACKEND_URL: http://backend:8000
       EDUMATCH_SCORING_URL: http://scoring:8000
+      # Workflow OCR (n8n/workflows/edumatch-ocr.json): firma HMAC y credencial de servicio
+      # compartidas con el backend, y claves de Gemini solo en n8n (ver docs/backend/CONTRACT.md).
+      WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-}
+      SERVICE_API_KEY: ${SERVICE_API_KEY:-}
+      GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      OCR_BANK_NAMES: ${OCR_BANK_NAMES:-}
+      # Los nodos Code del workflow leen esas variables ($env) y firman con crypto.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
     volumes:
       - n8n_data:/home/node/.n8n
       # Workflows exportados del repo, montados para importarlos por CLI (ver docs/infra).
