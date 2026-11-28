@@ -1,6 +1,6 @@
 # Lo que el frontend todavía necesita del backend
 
-Actualizado el 28 de noviembre de 2026, a las 11:20, sobre `main` (`ef6e125`).
+Actualizado el 28 de noviembre de 2026, sobre `main` (`983bd91`) y la rama de integración del frontend.
 
 El frontend se construye con lo que el backend ya ofrece. Esta lista solo incluye lo que hace falta para mostrar algo que hoy no se puede.
 
@@ -11,3 +11,5 @@ El frontend se construye con lo que el backend ya ofrece. Esta lista solo incluy
 | 3 | **Lista de comprobantes:** `GET /api/v1/receipts` con estado, fecha, monto y código de familia | Actividad reciente y una pantalla de comprobantes | Conteos por estado |
 
 Contrato del panel de dirección: `docs/ml/panel-rector.md`.
+
+Para conectar la pantalla de bitácora, el frontend espera `GET /api/v1/audit` con `page` (desde 1), `page_size` (25) y filtros opcionales `entity`, `entity_id`, `actor`, `action`, `from`, `to`. La respuesta esperada es `{ "items": [...], "total": 0, "page": 1, "page_size": 25 }`. Cada evento incluye `id`, `created_at` (UTC), `entity`, `entity_id`, `action`, `old_state`, `new_state` y `actor`. El backend debe tomar el colegio de la sesión y limitar el acceso a `DIRECCION` y `ADMIN`.

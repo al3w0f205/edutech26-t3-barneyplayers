@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { StaffLayout } from './components/Shell'
 import { Acceso } from './pages/Acceso'
+import { Auditoria } from './pages/Auditoria'
 import { Chat } from './pages/Chat'
 import { Cobranza } from './pages/Cobranza'
 import { Direccion } from './pages/Direccion'
@@ -44,6 +45,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/extractos" element={<Extractos />} />
               <Route path="/reportes" element={<Reportes />} />
               <Route path="/direccion" element={<Direccion />} />
+              <Route path="/auditoria" element={<Auditoria />} />
               <Route path="/familias" element={<Familias />} />
               <Route path="/planes" element={<Planes />} />
               <Route path="/cobranza" element={<Cobranza />} />

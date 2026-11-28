@@ -102,9 +102,10 @@ export function StaffLayout() {
             </Item>
           </li>
           {(session?.role === 'DIRECCION' || session?.role === 'ADMIN') && (
-            <li>
-              <Item to="/direccion" icon="chart">Panel de dirección</Item>
-            </li>
+            <>
+              <li><Item to="/direccion" icon="chart">Panel de dirección</Item></li>
+              <li><Item to="/auditoria" icon="clock">Bitácora</Item></li>
+            </>
           )}
           <li>
             <Item to="/asistente" icon="chat">
@@ -123,7 +124,7 @@ export function StaffLayout() {
 }
 
 export function Shell({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
-  const { session, logoutError } = useSession()
+  const { session, logout, logoutError } = useSession()
   const { pathname } = useLocation()
   const role = session ? ROLE_NAMES[session.role] : ''
 
