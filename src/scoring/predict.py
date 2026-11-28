@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pandas as pd
 
-from . import riesgo
+from . import prescripcion, riesgo
 from .features import cargar_csv, familia_mes, preparar, siguiente_mes
 from .train import MODELS_DIR
 
@@ -166,6 +166,44 @@ def accion_familia(
         if fecha is None
         else riesgo.plantilla_mensaje(ev, ult.valor_total, nombre_contacto, colegio, limite, meta),
         "politica_contacto": riesgo.POLITICA_CONTACTO,
+        "mejor_accion": prescripcion.como_dict(
+            prescripcion.mejor_accion(ev, hist, meses_restantes=_restantes(mes_objetivo))
+        ),
+        "riesgo_retiro": prescripcion.como_dict(prescripcion.riesgo_retiro(ev, hist, _restantes(mes_objetivo))),
+    }
+
+
+def _restantes(mes_objetivo: str) -> int:
+    """Pensiones que quedan en el año lectivo (régimen Sierra: septiembre–junio), incluido el mes objetivo."""
+    m = int(mes_objetivo[5:])
+    return (6 - m + 1) if m <= 6 else (12 - m + 1) + 6
+
+
+def riesgo_retiro_colegio(min_nivel: str = "MEDIO") -> dict:
+    """Familias en riesgo de retiro, con pensiones en juego (indicador heurístico, sin validar)."""
+    pensiones, estudiantes = cargar_csv()
+    fm = familia_mes(preparar(pensiones, estudiantes))
+    mes_objetivo = siguiente_mes(fm["mes"].max())
+    pasado = fm[fm["mes"] < mes_objetivo]
+    tasa, tasa_v = float(pasado["malo"].mean()), float(pasado["vencido"].mean())
+    p = params()
+    orden = {"BAJO": 0, "MEDIO": 1, "ALTO": 2}
+    familias = []
+    for rep, hist in historiales(fm, mes_objetivo).items():
+        r = prescripcion.riesgo_retiro(riesgo.evaluar(hist, p, tasa, tasa_v), hist, _restantes(mes_objetivo))
+        if orden[r.nivel] >= orden[min_nivel]:
+            familias.append({"representante_codigo": rep, **prescripcion.como_dict(r)})
+    familias.sort(key=lambda f: (-orden[f["nivel"]], -f["puntos"], f["representante_codigo"]))
+    return {
+        "mes_objetivo": mes_objetivo,
+        "familias": len(familias),
+        "estudiantes": sum(f["hijos"] for f in familias),
+        "usd_en_juego": str(sum((Decimal(f["valor_en_juego_usd"]) for f in familias), Decimal(0))),
+        "detalle": familias,
+        "nota": (
+            "Indicador heurístico (sin datos de retiros para validar). "
+            "Sirve para priorizar acompañamiento, nunca para sancionar."
+        ),
     }
 
 

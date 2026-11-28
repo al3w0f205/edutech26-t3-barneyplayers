@@ -7,6 +7,9 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
   GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
+  GET  /retiro?min_nivel=MEDIO          familias en riesgo de retiro y pensiones en juego
+  GET  /simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0  ¿qué pasa si...?
+  GET  /chatbot/herramientas · POST /chatbot/ejecutar   herramientas para el chatbot (por perfil)
   GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
   GET  /proyeccion/meses               proyección feb–jun con rango (Monte Carlo)
   GET  /roi?capacidad=25&efectividad=0.09  dinero evitado vs. contactar al azar
@@ -23,7 +26,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from . import predict, train
+from . import chatbot, predict, train
 from . import proyeccion as proy
 from .features import cargar_csv
 
@@ -90,6 +93,57 @@ def accion_familia(representante: str, nombre_contacto: str = "colecturía", col
         return predict.accion_familia(representante, nombre_contacto, colegio)
     except KeyError:
         raise HTTPException(404, "Representante no encontrado") from None
+
+
+@app.get("/retiro")
+def retiro(min_nivel: str = "MEDIO"):
+    """Familias en riesgo de no terminar el año o no re-matricularse, con pensiones en juego."""
+    if min_nivel not in ("BAJO", "MEDIO", "ALTO"):
+        raise HTTPException(422, "min_nivel debe ser BAJO, MEDIO o ALTO")
+    return predict.riesgo_retiro_colegio(min_nivel)
+
+
+@app.get("/simular-politica")
+def simular_politica(
+    cobertura: str = "AMARILLO,ROJO",
+    canal: str = "whatsapp",
+    descuento: float = 0.0,
+    efectividad: float = proy.EFECTIVIDAD_CENTRAL,
+    simulaciones: int = 150,
+):
+    """¿Qué pasa si...? Resto del año sin acción vs con la política (Monte Carlo pareado)."""
+    niveles = tuple(x.strip().upper() for x in cobertura.split(",") if x.strip())
+    if not set(niveles) <= {"VERDE", "AMARILLO", "ROJO"} or not 50 <= simulaciones <= 500:
+        raise HTTPException(422, "cobertura con VERDE/AMARILLO/ROJO y simulaciones entre 50 y 500")
+    try:
+        return proy.simular_politica(niveles, canal, descuento, efectividad, simulaciones=simulaciones)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class LlamadaHerramienta(BaseModel):
+    nombre: str
+    perfil: str  # representante | colecturia (el backend lo toma de la sesión, nunca del usuario)
+    argumentos: dict = {}
+
+
+@app.get("/chatbot/herramientas")
+def chatbot_herramientas():
+    """Definiciones de herramientas (function calling) para registrar en el LLM del backend."""
+    return chatbot.HERRAMIENTAS
+
+
+@app.post("/chatbot/ejecutar")
+def chatbot_ejecutar(llamada: LlamadaHerramienta):
+    """Ejecuta una herramienta de solo lectura respetando el perfil (representante no ve su riesgo)."""
+    try:
+        return chatbot.ejecutar(llamada.nombre, llamada.perfil, llamada.argumentos)
+    except PermissionError:
+        raise HTTPException(403, "PERFIL_NO_AUTORIZADO") from None
+    except KeyError:
+        raise HTTPException(404, "NO_ENCONTRADO") from None
+    except TypeError as e:
+        raise HTTPException(422, f"ARGUMENTOS_INVALIDOS: {e}") from None
 
 
 @app.get("/riesgo/top")
