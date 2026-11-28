@@ -7,6 +7,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
   GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
+  POST /comprobantes/evaluar · GET /comprobantes/reporte   detector de comprobantes sospechosos
   GET  /panel-rector                    panel del rector (A–F) en una llamada
   GET  /retiro?min_nivel=MEDIO          familias en riesgo de retiro y pensiones en juego
   GET  /simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0  ¿qué pasa si...?
@@ -27,7 +28,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from . import chatbot, panel, predict, train
+from . import chatbot, comprobantes, panel, predict, train
 from . import proyeccion as proy
 from .features import cargar_csv
 
@@ -102,6 +103,95 @@ def accion_familia(representante: str, nombre_contacto: str = "colecturía", col
         return predict.accion_familia(representante, nombre_contacto, colegio)
     except KeyError:
         raise HTTPException(404, "Representante no encontrado") from None
+
+
+class MovimientoIn(BaseModel):
+    banco: str
+    referencia: str
+    fecha: str
+    monto: str
+
+
+class EvaluarComprobante(BaseModel):
+    """Campos del OCR (n8n) + contexto que conoce el backend. `imagen_base64` es opcional."""
+
+    banco: str
+    referencia: str
+    fecha: str
+    monto: str
+    subido_en: str
+    hora_transferencia: str | None = None
+    confianza_ocr: float = 1.0
+    imagen_base64: str | None = None
+    hoy: str
+    extracto: list[MovimientoIn] = []
+    extracto_hasta: str | None = None
+    sha_previos: list[str] = []
+    referencias_usadas: list[str] = []
+    pensiones_pendientes: list[str] = []
+    subidas_ultimos_10_min: int = 0
+    rechazos_previos: int = 0
+
+
+@app.post("/comprobantes/evaluar")
+def evaluar_comprobante(e: EvaluarComprobante):
+    """Score 0–100 del comprobante con códigos de razón. Nunca concilia solo: el backend decide."""
+    from decimal import Decimal
+
+    senales: dict = {}
+    if e.imagen_base64:
+        import base64
+
+        from . import forense
+
+        try:
+            senales = forense.analizar(base64.b64decode(e.imagen_base64))
+        except Exception as err:  # noqa: BLE001 - imagen corrupta: se evalúa solo con los campos
+            senales = {"error_imagen": str(err)}
+    c = comprobantes.Comprobante(
+        banco=e.banco,
+        referencia=e.referencia,
+        fecha=e.fecha,
+        monto=e.monto,
+        subido_en=e.subido_en,
+        hora_transferencia=e.hora_transferencia,
+        confianza_ocr=e.confianza_ocr,
+        **{k: v for k, v in senales.items() if k in ("sha256", "dhash", "software", "ela_ratio")},
+    )
+    ctx = comprobantes.Contexto(
+        hoy=e.hoy,
+        extracto=tuple(comprobantes.Movimiento(m.banco, m.referencia, m.fecha, Decimal(m.monto)) for m in e.extracto),
+        extracto_hasta=e.extracto_hasta,
+        sha_previos=frozenset(e.sha_previos),
+        referencias_usadas=frozenset(x.upper() for x in e.referencias_usadas),
+        pensiones_pendientes=tuple(Decimal(x) for x in e.pensiones_pendientes),
+        subidas_ultimos_10_min=e.subidas_ultimos_10_min,
+        rechazos_previos=e.rechazos_previos,
+    )
+    try:
+        r = comprobantes.evaluar(c, ctx)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return {
+        "score": r.score,
+        "nivel": r.nivel,
+        "accion": r.accion,
+        "puede_conciliarse": r.puede_conciliarse,
+        "coincide_extracto": r.coincide_extracto,
+        "razones": [{"code": k, "texto": t} for k, t in r.razones],
+        "detalle": r.detalle,
+        "senales_imagen": {k: v for k, v in senales.items() if k != "sha256"}
+        | ({"sha256": c.sha256} if c.sha256 else {}),
+    }
+
+
+@app.get("/comprobantes/reporte")
+def reporte_detector():
+    """Medición del detector sobre el set sintético (python -m src.scoring.comprobantes_sinteticos)."""
+    ruta = train.MODELS_DIR / "detector_comprobantes.json"
+    if not ruta.exists():
+        raise HTTPException(404, "Reporte no generado")
+    return json.loads(ruta.read_text())
 
 
 @app.get("/panel-rector")
