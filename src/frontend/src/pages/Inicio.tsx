@@ -3,7 +3,7 @@ import { AnimatedMetricValue, MotionCard } from '../components/motion'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
 import { capitalize, money, monthName } from '../lib/format'
-import { reasonLabel } from '../lib/labels'
+import { PRIORITIES, reasonLabel } from '../lib/labels'
 import { useLoad } from '../lib/useLoad'
 import { useSession } from '../session'
 
@@ -62,7 +62,10 @@ export function Inicio() {
                     <tbody>
                       {queue.cases.map((item) => (
                         <tr key={item.id}>
-                          <td>{reasonLabel(item.reasons[0] ?? item.state)}</td>
+                          <td>
+                            {reasonLabel(item.reasons[0] ?? item.state)}
+                            {item.priority && PRIORITIES[item.priority] && <small>{PRIORITIES[item.priority]}</small>}
+                          </td>
                           <td className="nowrap">{[item.familyCode, ...item.studentCodes].filter(Boolean).join(', ')}</td>
                           <td>
                             <StateChip state={item.state} />

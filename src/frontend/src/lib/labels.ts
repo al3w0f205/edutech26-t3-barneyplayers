@@ -28,10 +28,31 @@ export function reasonLabel(code: string): string {
   return REASONS[code] ?? code
 }
 
+export const PRIORITIES: Record<string, string> = { HIGH: 'Prioridad alta', ELEVATED: 'Prioridad media' }
+
+/** Qué pasó en cada evento de la bitácora de un comprobante. */
+export function eventLabel(action: string, oldState?: string | null, newState?: string | null): string {
+  if (action === 'received') return 'Comprobante recibido'
+  if (action === 'detector_evaluated') return 'Revisado por el detector de comprobantes'
+  if (action === 'state_changed') {
+    if (newState === 'RECEIVED' && oldState === 'NEEDS_REVIEW') return 'Se pidió un nuevo envío'
+    const labels: Record<string, string> = {
+      EXTRACTED: 'Datos leídos del comprobante',
+      PENDING_STATEMENT: 'Esperando el movimiento en el extracto',
+      NEEDS_REVIEW: 'Enviado a revisión de una persona',
+      MATCHED: 'Conciliado con el extracto del banco',
+      REJECTED: 'Comprobante rechazado',
+    }
+    if (newState && labels[newState]) return labels[newState]
+  }
+  return newState ? (RECEIPT_STATES[newState]?.label ?? newState) : action
+}
+
 const ERRORS: Record<string, string> = {
   AUTH_REQUIRED: 'Inicia sesión para continuar.',
   INVALID_TOKEN: 'La sesión venció. Vuelve a iniciar sesión.',
   INVALID_CREDENTIALS: 'El correo o la contraseña no son correctos.',
+  PAYMENT_NOT_CONFIRMED: 'El pago todavía no está confirmado.',
   RATE_LIMITED: 'Demasiados intentos. Espera un momento.',
   AUTH_BUSY: 'El servidor está ocupado. Inténtalo en unos segundos.',
   CSRF_REQUIRED: 'No se pudo verificar el origen. Abre la aplicación desde su dirección oficial.',

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { request } from '../api/http'
 import type { ReceiptStatus } from '../api/types'
 import { FamilyChat } from '../components/FamilyChat'
+import { PaymentConfirmation } from '../components/PaymentConfirmation'
 import { ErrorNote, Logo, StateChip } from '../components/ui'
 import { uuid } from '../lib/id'
 import { STAFF, useSession } from '../session'
@@ -141,8 +142,9 @@ function Upload({ staff }: { staff: boolean }) {
   if (sent) {
     return (
       <section className="card card-body stack" role="status">
-        <h2>Comprobante enviado</h2>
+        <h2>{sent.state === 'MATCHED' ? 'Tu pago se aplicó' : 'Comprobante enviado'}</h2>
         <StateChip state={sent.state} />
+        {sent.state === 'MATCHED' && <PaymentConfirmation receiptId={sent.id} />}
         {error !== undefined && <ErrorNote error={error} />}
         <button type="button" className="button" onClick={() => void refresh()}>
           Actualizar estado

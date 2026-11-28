@@ -26,8 +26,28 @@ export interface Charge {
 
 export interface HistoryEvent {
   action: string
+  oldState?: string | null
   newState: string | null
   at: string
+}
+
+/** Prioridad de la cola calculada por el backend (puntaje del detector y antigüedad). */
+export type Priority = 'HIGH' | 'ELEVATED' | 'STANDARD'
+
+export interface Detector {
+  score?: number
+  /** El scoring envía objetos con código y texto; versiones anteriores, solo códigos. */
+  reasons?: (string | { code: string; texto?: string })[]
+  error?: string
+}
+
+/** Pago confirmado: GET /receipts/{id}/confirmation. Montos como texto decimal. */
+export interface Confirmation {
+  paymentDate: string
+  paid: string
+  balance: string
+  overdueBalance: string
+  allocations: { concept: string; period: string; amount: string }[]
 }
 
 export interface ReviewCase {
@@ -40,6 +60,11 @@ export interface ReviewCase {
   candidates: Movement[]
   charges: Charge[]
   history: HistoryEvent[]
+  priority?: Priority
+  reviewSince?: string
+  detector?: Detector | null
+  /** Confianza de la lectura automática (0 a 1, como texto) y modelo que la hizo. */
+  ocr?: { confidence?: string; model?: string }
 }
 
 export interface Metric {
@@ -112,5 +137,7 @@ export interface DataSource {
   uploadStatement(file: File, key: string): Promise<ImportResult>
   uploadReceipt(familyId: string, studentCodes: string, file: File, key: string): Promise<ReceiptStatus>
   receipt(id: string): Promise<ReceiptStatus>
+  /** Solo con backend: el modo demostración no concilia pagos. */
+  confirmation?(id: string): Promise<Confirmation>
   report(): Promise<Report>
 }

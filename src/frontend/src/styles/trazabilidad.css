@@ -1,0 +1,99 @@
+/* Línea de vida del caso, prioridad de la cola y confirmación de pago. */
+.lifeline {
+  margin: 0;
+  padding: 4px var(--em-esp-3) var(--em-esp-2);
+  list-style: none;
+}
+.lifeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 4px 14px;
+  padding-bottom: var(--em-esp-2);
+}
+.lifeline li::before {
+  content: '';
+  grid-row: 1 / span 2;
+  width: 10px;
+  height: 10px;
+  margin: 6px 3px 0;
+  border: 2px solid var(--em-grafito);
+  border-radius: var(--em-radio-pildora);
+  background: var(--em-superficie);
+}
+.lifeline li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: 2px;
+  left: 7px;
+  width: 2px;
+  background: var(--em-divisor);
+}
+.lifeline li.is-attention::before {
+  border-color: var(--em-miel-texto);
+  background: var(--em-miel);
+}
+.lifeline li.is-done::before {
+  background: var(--em-grafito);
+}
+.lifeline-what {
+  font-weight: 600;
+}
+.lifeline-when {
+  grid-column: 2;
+  color: var(--em-texto-secundario);
+  font-size: var(--em-texto-14);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1px;
+  margin: 0;
+  background: var(--em-divisor);
+  border-top: 1px solid var(--em-divisor);
+}
+.facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px var(--em-esp-3);
+  background: var(--em-superficie);
+}
+.facts dt {
+  color: var(--em-texto-secundario);
+  font-size: var(--em-texto-13);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.chip-priority {
+  background: var(--em-miel-tinte);
+  color: var(--em-miel-texto);
+  border-color: var(--em-miel-texto);
+}
+.confirmation dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  margin: 0;
+}
+.confirmation dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.confirmation ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.confirmation li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--em-divisor);
+}
