@@ -46,6 +46,7 @@ def familia_mes(p: pd.DataFrame) -> pd.DataFrame:
             tardio=("tardio", "max"),
             valor_total=("valor", "sum"),
             hijos=("codigo_estudiante", "nunique"),
+            dia_pago_max=("dia_pago", "max"),
         )
         .reset_index()
     )

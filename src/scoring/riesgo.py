@@ -18,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 DIA_LIMITE = 10
+DIA_AL_LIMITE = 8  # pagar del día 8 al 10 cuenta como "al límite"
 
 NIVEL_VERDE = "VERDE"
 NIVEL_AMARILLO = "AMARILLO"
@@ -40,6 +41,10 @@ class MesFamilia:
     tardio: bool  # alguna pensión se pagó después del día límite
     valor_total: Decimal  # suma de pensiones del mes (con beca aplicada)
     hijos: int
+    # Opcionales: los llena el backend cuando tiene el dato (no entran al modelo entrenado)
+    dia_pago_max: int | None = None  # día del mes del último pago de la familia
+    promesa_incumplida: bool = False  # prometió pagar y no lo hizo (tracking de promesas)
+    abono_parcial: bool = False  # pagó solo una parte de lo que debía
 
     @property
     def malo(self) -> bool:
@@ -60,6 +65,7 @@ class Evaluacion:
     accion_sugerida: str
     factores: tuple[Factor, ...] = field(default_factory=tuple)
     modelo_version: str = ""
+    ajuste_regla: str | None = None  # código de la regla de negocio que subió el nivel, si aplica
 
 
 def features(historial: Sequence[MesFamilia], tasa_base: float, k_prior: float) -> dict[str, float]:
@@ -108,10 +114,51 @@ def factores(historial: Sequence[MesFamilia]) -> tuple[Factor, ...]:
         out.append(Factor("TENDENCIA_CRECIENTE", "sus atrasos aumentaron en los meses recientes"))
     if ultimo.malo:
         out.append(Factor("ULTIMO_MES_ATRASADO", "el último mes no pagó a tiempo"))
+    elif _pago_al_limite(meses):
+        out.append(Factor("PAGO_AL_LIMITE", f"antes pagaba temprano y el último mes pagó el día {ultimo.dia_pago_max}"))
+    if any(m.promesa_incumplida for m in meses):
+        out.append(Factor("PROMESA_INCUMPLIDA", "no cumplió una promesa de pago"))
+    if any(m.abono_parcial for m in meses[-2:]):
+        out.append(Factor("ABONO_PARCIAL", "hizo abonos parciales recientemente"))
     if ultimo.hijos > 1:
         valor = ultimo.valor_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         out.append(Factor("VARIOS_HERMANOS", f"{ultimo.hijos} hermanos (USD {valor}/mes)"))
     return tuple(out) or (Factor("HISTORIAL_PUNTUAL", "historial de pago puntual"),)
+
+
+def _pago_al_limite(meses: Sequence[MesFamilia]) -> bool:
+    """Deterioro temprano: pagaba al inicio del mes y ahora paga justo antes del límite."""
+    ultimo = meses[-1]
+    previos = [m.dia_pago_max for m in meses[:-1] if m.dia_pago_max is not None and not m.malo]
+    if ultimo.dia_pago_max is None or len(previos) < 2:
+        return False
+    return DIA_AL_LIMITE <= ultimo.dia_pago_max <= DIA_LIMITE and sum(previos) / len(previos) <= 5
+
+
+REGLAS_POR_DEFECTO = {
+    "promesa_incumplida_sube_nivel": True,
+    "abono_parcial_sube_nivel": True,
+    # Validado con el dataset: con días de pago aleatorios solo genera falsas alarmas
+    # (34 familias subidas, 0 morosas). Activar solo tras validar con datos reales.
+    "pago_al_limite_sube_nivel": False,
+}
+
+
+def _ajustar_por_reglas(nv: str, historial: Sequence[MesFamilia], reglas: Mapping[str, bool]) -> tuple[str, str | None]:
+    """Reglas de negocio sobre señales que el dataset aún no tiene para entrenar.
+
+    Solo suben a AMARILLO una familia que el modelo dejó en VERDE; nunca bajan el nivel.
+    """
+    if nv != NIVEL_VERDE:
+        return nv, None
+    meses = sorted(historial, key=lambda m: m.mes)
+    if reglas.get("promesa_incumplida_sube_nivel") and any(m.promesa_incumplida for m in meses):
+        return NIVEL_AMARILLO, "PROMESA_INCUMPLIDA"
+    if reglas.get("abono_parcial_sube_nivel") and any(m.abono_parcial for m in meses[-2:]):
+        return NIVEL_AMARILLO, "ABONO_PARCIAL"
+    if reglas.get("pago_al_limite_sube_nivel") and _pago_al_limite(meses):
+        return NIVEL_AMARILLO, "PAGO_AL_LIMITE"
+    return nv, None
 
 
 def evaluar(historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_base: float | None = None) -> Evaluacion:
@@ -123,7 +170,8 @@ def evaluar(historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_bas
     base = float(params["tasa_base"]) if tasa_base is None else tasa_base
     x = features(historial, base, float(params["k_prior"]))
     p = probabilidad(x, params)
-    nv = nivel(p, params["umbrales"])
+    reglas = {**REGLAS_POR_DEFECTO, **params.get("reglas", {})}
+    nv, regla = _ajustar_por_reglas(nivel(p, params["umbrales"]), historial, reglas)
     return Evaluacion(
         prob_mora=round(p, 3),
         score=int(Decimal(p * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
@@ -131,7 +179,21 @@ def evaluar(historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_bas
         accion_sugerida=ACCION_POR_NIVEL[nv],
         factores=factores(historial),
         modelo_version=str(params.get("version", "")),
+        ajuste_regla=regla,
     )
+
+
+def priorizar(evaluaciones: Mapping[str, Evaluacion], capacidad: int) -> list[str]:
+    """Las `capacidad` familias a contactar primero según la capacidad real de colecturía.
+
+    Orden: nivel (ROJO > AMARILLO > VERDE), luego probabilidad, luego código (determinista).
+    Solo se priorizan familias AMARILLO o ROJO.
+    """
+    if capacidad < 0:
+        raise ValueError("CAPACIDAD_INVALIDA")
+    candidatas = [(k, ev) for k, ev in evaluaciones.items() if ev.nivel != NIVEL_VERDE]
+    candidatas.sort(key=lambda kv: (-_ORDEN[kv[1].nivel], -kv[1].prob_mora, kv[0]))
+    return [k for k, _ in candidatas[:capacidad]]
 
 
 def debe_alertar(nivel_anterior: str | None, nivel_nuevo: str) -> bool:

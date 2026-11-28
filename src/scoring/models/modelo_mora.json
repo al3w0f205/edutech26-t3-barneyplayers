@@ -31,6 +31,11 @@
     "amarillo": 0.2,
     "rojo": 0.4
   },
+  "reglas": {
+    "promesa_incumplida_sube_nivel": true,
+    "abono_parcial_sube_nivel": true,
+    "pago_al_limite_sube_nivel": false
+  },
   "entrenado_hasta": "2026-01",
   "metricas": {
     "auc": 0.747,

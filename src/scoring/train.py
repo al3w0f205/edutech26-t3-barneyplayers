@@ -17,6 +17,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .features import FEATURES, K_PRIOR, cargar_csv, dataset_entrenamiento, familia_mes, preparar
+from .riesgo import REGLAS_POR_DEFECTO
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 TOP_PCT = 0.20  # colecturía contacta al 20 % de familias con mayor riesgo
@@ -100,6 +101,7 @@ def exportar_params(modelo, ds, reporte) -> dict:
         "k_prior": K_PRIOR,
         "tasa_base": round(float(ds.y.mean()), 6),
         "umbrales": {"amarillo": UMBRAL_AMARILLO, "rojo": UMBRAL_ROJO},
+        "reglas": dict(REGLAS_POR_DEFECTO),
         "entrenado_hasta": ds.mes_objetivo.max(),
         "metricas": reporte["modelo"],
     }
