@@ -7,6 +7,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
   GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
+  GET  /panel-rector                    panel del rector (A–F) en una llamada
   GET  /retiro?min_nivel=MEDIO          familias en riesgo de retiro y pensiones en juego
   GET  /simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0  ¿qué pasa si...?
   GET  /chatbot/herramientas · POST /chatbot/ejecutar   herramientas para el chatbot (por perfil)
@@ -26,11 +27,19 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from . import chatbot, predict, train
+from . import chatbot, panel, predict, train
 from . import proyeccion as proy
 from .features import cargar_csv
 
 app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
+
+
+@app.on_event("startup")
+def _precalentar_panel() -> None:
+    """Calcula el panel del rector en segundo plano al arrancar (las simulaciones tardan ~20 s)."""
+    import threading
+
+    threading.Thread(target=panel.panel_rector, daemon=True).start()
 
 
 class Pension(BaseModel):
@@ -93,6 +102,12 @@ def accion_familia(representante: str, nombre_contacto: str = "colecturía", col
         return predict.accion_familia(representante, nombre_contacto, colegio)
     except KeyError:
         raise HTTPException(404, "Representante no encontrado") from None
+
+
+@app.get("/panel-rector")
+def panel_rector():
+    """Datos del panel de salud financiera del rector (secciones A–F) en una sola llamada."""
+    return panel.panel_rector()
 
 
 @app.get("/retiro")
@@ -218,4 +233,5 @@ def recalcular(h: Historial):
 def entrenar():
     reporte = train.entrenar()
     predict.recargar_modelo()
+    panel.limpiar_cache()
     return reporte

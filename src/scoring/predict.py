@@ -170,6 +170,9 @@ def accion_familia(
             prescripcion.mejor_accion(ev, hist, meses_restantes=_restantes(mes_objetivo))
         ),
         "riesgo_retiro": prescripcion.como_dict(prescripcion.riesgo_retiro(ev, hist, _restantes(mes_objetivo))),
+        "plan_recomendado": prescripcion.plan_como_dict(
+            prescripcion.plan_recomendado(ev, hist, mes_objetivo, _restantes(mes_objetivo))
+        ),
     }
 
 
