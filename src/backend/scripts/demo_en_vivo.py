@@ -30,6 +30,7 @@ from app.services.collections import run_collections
 from app.services.receipts import submit_receipt
 from app.services.reconciliation import reconcile_receipt
 from app.services.statements import import_statement
+from scripts import demo_familia
 
 DATA = Path("/data")
 # Mismo colegio sintético que crea scripts.seed (sin importarlo: calcula rutas al cargar)
@@ -118,6 +119,7 @@ async def collections() -> None:
 async def prepare() -> None:
     """Antes de la demo: el tablero ya tiene datos (primera mitad)."""
     log(f"Preparando · fecha de negocio {today_guayaquil()}")
+    log(await demo_familia.run())
     await statement((DATA / "extracto_bancario_dia1.csv").read_bytes(), "día 1")
     for file, codes, what in RECEIPTS[:4]:
         await receipt(file, codes, what)
@@ -135,11 +137,32 @@ async def live(pause: float) -> None:
     log("Demo completa")
 
 
+async def real_movement(bank: str, reference: str, day: str, amount: str) -> None:
+    """Carga en el extracto la transferencia REAL hecha a la cuenta del colegio.
+
+    Los datos salen de la banca en línea del colegio (fuente de verdad), no del comprobante.
+    El banco debe escribirse igual que en OCR_BANK_NAMES para que el OCR coincida.
+    """
+    row = f'"{bank}","{reference}",{day},{amount},"TRANSFERENCIA REAL DEMO",EST-241\n'
+    data = ("banco,referencia,fecha,monto,descripcion,codigo_sugerido\n" + row).encode()
+    await statement(data, f"real · {bank} {reference} USD {amount}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fase", choices=["preparar", "vivo", "todo"], default="todo")
+    parser.add_argument(
+        "--fase", choices=["preparar", "vivo", "todo", "movimiento"], default="todo"
+    )
+    parser.add_argument("--banco", help="fase movimiento: banco tal como en OCR_BANK_NAMES")
+    parser.add_argument("--referencia", help="fase movimiento: número de referencia")
+    parser.add_argument("--fecha", help="fase movimiento: AAAA-MM-DD")
+    parser.add_argument("--monto", default="0.04", help="fase movimiento: monto")
     parser.add_argument("--pausa", type=float, default=2, help="segundos entre pasos en vivo")
     args = parser.parse_args()
+    if args.fase == "movimiento":
+        if not (args.banco and args.referencia and args.fecha):
+            parser.error("--fase movimiento requiere --banco, --referencia y --fecha")
+        asyncio.run(real_movement(args.banco, args.referencia, args.fecha, args.monto))
     if args.fase in ("preparar", "todo"):
         asyncio.run(prepare())
     if args.fase in ("vivo", "todo"):

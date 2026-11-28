@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.scoring import scoring_request
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.core.time import today_guayaquil
+from app.core.time import real_today, today_guayaquil
 from app.domain.reconciliation import Candidate, Extraction, decide_match
 from app.models.tables import Match, Payment, PaymentAllocation, Receipt
 from app.repositories.store import Store
@@ -173,7 +173,9 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
                         "monto": str(extraction.amount),
                         "subido_en": receipt.created_at.isoformat(),
                         "confianza_ocr": str(extraction.confidence),
-                        "hoy": today_guayaquil().isoformat(),
+                        # Fecha real: un comprobante de hoy no es "futuro" aunque la
+                        # demo fije la fecha de negocio en enero 2026.
+                        "hoy": max(today_guayaquil(), real_today()).isoformat(),
                         "imagen_base64": receipt_image_b64(receipt),
                         "extracto": [
                             {
