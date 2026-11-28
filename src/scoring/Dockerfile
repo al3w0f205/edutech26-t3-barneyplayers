@@ -6,6 +6,6 @@ RUN pip install --no-cache-dir -r src/scoring/requirements.txt
 COPY src/__init__.py src/__init__.py
 COPY src/scoring src/scoring
 COPY data/dataset-ficticio-colegio data/dataset-ficticio-colegio
-RUN python -m src.scoring.train
+RUN python -m src.scoring.train && python -m src.scoring.equidad
 EXPOSE 8000
 CMD ["uvicorn", "src.scoring.api:app", "--host", "0.0.0.0", "--port", "8000"]

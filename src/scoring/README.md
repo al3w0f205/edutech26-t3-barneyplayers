@@ -26,6 +26,42 @@ Resultados en `models/metricas.json` (se regeneran con `train`).
 | PR-AUC | 0.41 | 0.16 |
 | Brier (calibración) | 0.119 | — |
 
+## Equidad (factores sociales)
+El modelo **no recibe** género, necesidad educativa ni beca (scoring responsable, README §6).
+Sí usa nº de hermanos y valor mensual, que son carga económica real de la familia.
+`python -m src.scoring.equidad` audita, sin usarlos en el modelo, si algún grupo queda peor
+tratado de forma indirecta (genera `models/equidad.json`, también en `GET /equidad`).
+
+Resultado actual (validación dic-2025/ene-2026): género y NEE sin diferencias relevantes
+(recall con NEE 48 % vs sin NEE 57 %, misma tasa de falsas alarmas 18 %). Alertas a vigilar,
+**no concluyentes** por tamaño de muestra (≤ 8 morosos por grupo):
+- Familias con beca 50 %: 34 % de falsas alarmas vs 18 % global.
+- Familias con hermanos de distinto género (más hijos, más cuota): 38 % de falsas alarmas,
+  aunque también tienen más mora real (28 % vs 16 %).
+- Género X: 34 casos y 2 morosos; sin muestra suficiente.
+
+Mitigación: el score nunca sanciona; una falsa alarma solo significa un recordatorio
+preventivo o una oferta de plan, y una persona decide. Re-auditar con datos reales del piloto.
+
+## Priorización por capacidad de colecturía
+`GET /riesgo/top?n=25` devuelve las 25 familias a contactar primero (solo amarillo/rojo,
+orden: nivel → probabilidad → código). Así la lista se ajusta a cuántas llamadas puede hacer
+colecturía, en vez de depender solo de un umbral fijo. Puro: `riesgo.priorizar(evaluaciones, n)`.
+
+## Señales de comportamiento (reglas, sin entrenar)
+Campos opcionales de `MesFamilia` que el backend llena cuando tenga el dato:
+
+| Campo | Factor | ¿Sube VERDE → AMARILLO? |
+|---|---|---|
+| `promesa_incumplida` | `PROMESA_INCUMPLIDA` | Sí |
+| `abono_parcial` (últimos 2 meses) | `ABONO_PARCIAL` | Sí |
+| `dia_pago_max` (antes pagaba ≤ día 5, ahora día 8–10) | `PAGO_AL_LIMITE` | **No por defecto** |
+
+`PAGO_AL_LIMITE` se probó con el dataset: subió 34 familias y **ninguna** fue morosa (los días
+de pago del dataset son aleatorios), por eso queda solo como factor explicativo. Se activa con
+`"reglas": {"pago_al_limite_sube_nivel": true}` en `modelo_mora.json` tras validarla con datos
+reales. Las reglas nunca bajan el nivel; `ajuste_regla` indica cuál actuó.
+
 ## Integración con el backend (`app/domain`)
 `riesgo.py` es **puro** (solo biblioteca estándar, montos en `Decimal`) para cumplir `AGENTS.md`;
 un test lo garantiza. El backend no necesita sklearn ni pandas:
@@ -35,16 +71,17 @@ from decimal import Decimal
 import json
 from riesgo import MesFamilia, evaluar, debe_alertar
 
-params = json.load(open("modelo_mora.json"))          # generado por train.py
+params = json.load(open("modelo_mora.json"))  # generado por train.py
 hist = [MesFamilia("2025-12", vencido=False, tardio=True, valor_total=Decimal("370.00"), hijos=2), ...]
-ev = evaluar(hist, params)        # -> prob_mora, score 0-100, nivel VERDE|AMARILLO|ROJO,
-                                  #    accion_sugerida, factores [(code, texto)], modelo_version
-if debe_alertar(nivel_guardado, ev.nivel):   # solo si el riesgo SUBE
+ev = evaluar(hist, params)  # -> prob_mora, score 0-100, nivel VERDE|AMARILLO|ROJO,
+#    accion_sugerida, factores [(code, texto)], modelo_version
+if debe_alertar(nivel_guardado, ev.nivel):  # solo si el riesgo SUBE
     ...  # outbox -> evento risk.alert a n8n
 ```
 
 Códigos de razón estables: `PAGOS_TARDIOS`, `MESES_VENCIDOS`, `TENDENCIA_CRECIENTE`,
-`ULTIMO_MES_ATRASADO`, `VARIOS_HERMANOS`, `HISTORIAL_PUNTUAL`. Guardar `modelo_version`
+`ULTIMO_MES_ATRASADO`, `PAGO_AL_LIMITE`, `PROMESA_INCUMPLIDA`, `ABONO_PARCIAL`,
+`VARIOS_HERMANOS`, `HISTORIAL_PUNTUAL`. Guardar `modelo_version`
 en `RISK_ASSESSMENT` para auditar qué modelo calculó cada score.
 
 Un `MesFamilia` es un mes **cerrado**: `tardio` = alguna pensión pagada después del día 10;
@@ -67,7 +104,8 @@ Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puert
 | GET | `/health` | estado |
 | GET | `/scores?semaforo=rojo` | todas las familias (filtro opcional) |
 | GET | `/scores/{REP-###}` | una familia (chatbot / panel) |
-| GET | `/riesgo/top?n=10` | "¿qué familias están en riesgo esta semana?" |
+| GET | `/riesgo/top?n=10` | "¿qué familias están en riesgo esta semana?" (n = capacidad de colecturía) |
+| GET | `/equidad` | auditoría de equidad por género, NEE y beca |
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |
 | POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}]}` |
 | POST | `/entrenar` | reentrena y devuelve métricas |
