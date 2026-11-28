@@ -1,11 +1,11 @@
 import { motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { money } from '../lib/format'
 import { reasonLabel } from '../lib/labels'
 import { useSession } from '../session'
 import { PageTransition } from './motion'
-import { ErrorNote, Icon, Logo } from './ui'
+import { ErrorNote, Icon, Loading, Logo } from './ui'
 
 const ROLE_NAMES = { ADMIN: 'Administración', COLECTURIA: 'Colecturía', DIRECCION: 'Dirección', GUARDIAN: 'Representante' }
 
@@ -118,7 +118,10 @@ export function StaffLayout() {
         </button>
       </nav>
 
-      <Outlet />
+      {/* Cada pantalla se descarga al abrirla; la barra lateral queda visible mientras tanto. */}
+      <Suspense fallback={<Loading />}>
+        <Outlet />
+      </Suspense>
     </div>
   )
 }

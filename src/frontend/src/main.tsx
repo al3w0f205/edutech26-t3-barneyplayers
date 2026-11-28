@@ -1,25 +1,28 @@
 import '@fontsource-variable/hanken-grotesk'
 import { MotionConfig } from 'motion/react'
-import { StrictMode, type ReactElement } from 'react'
+import { lazy, StrictMode, Suspense, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { StaffLayout } from './components/Shell'
+import { Loading } from './components/ui'
 import { Acceso } from './pages/Acceso'
-import { Auditoria } from './pages/Auditoria'
-import { Chat } from './pages/Chat'
-import { Cobranza } from './pages/Cobranza'
-import { Direccion } from './pages/Direccion'
 import { Enviar } from './pages/Enviar'
-import { Extractos } from './pages/Extractos'
-import { Familias } from './pages/Familias'
-import { Inicio } from './pages/Inicio'
 import { Login } from './pages/Login'
-import { Planes } from './pages/Planes'
-import { Reportes } from './pages/Reportes'
-import { Revision } from './pages/Revision'
 import { prepareStaffAuthReturn, SessionProvider, STAFF, useSession } from './session'
 import './styles/tokens.css'
 import './styles/app.css'
+
+// Las pantallas del personal se cargan al abrirlas: el representante solo descarga /enviar.
+const Auditoria = lazy(() => import('./pages/Auditoria').then((m) => ({ default: m.Auditoria })))
+const Chat = lazy(() => import('./pages/Chat').then((m) => ({ default: m.Chat })))
+const Cobranza = lazy(() => import('./pages/Cobranza').then((m) => ({ default: m.Cobranza })))
+const Direccion = lazy(() => import('./pages/Direccion').then((m) => ({ default: m.Direccion })))
+const Extractos = lazy(() => import('./pages/Extractos').then((m) => ({ default: m.Extractos })))
+const Familias = lazy(() => import('./pages/Familias').then((m) => ({ default: m.Familias })))
+const Inicio = lazy(() => import('./pages/Inicio').then((m) => ({ default: m.Inicio })))
+const Planes = lazy(() => import('./pages/Planes').then((m) => ({ default: m.Planes })))
+const Reportes = lazy(() => import('./pages/Reportes').then((m) => ({ default: m.Reportes })))
+const Revision = lazy(() => import('./pages/Revision').then((m) => ({ default: m.Revision })))
 
 function Staff({ children }: { children: ReactElement }) {
   const { session } = useSession()
@@ -35,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <SessionProvider>
+          <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/acceso" element={<Acceso />} />
@@ -53,6 +57,7 @@ createRoot(document.getElementById('root')!).render(
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </SessionProvider>
       </BrowserRouter>
     </MotionConfig>
