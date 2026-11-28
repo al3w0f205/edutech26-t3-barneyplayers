@@ -1,23 +1,11 @@
-%% Fuente del diagrama de arquitectura de EduMatch
-%% Exportar a docs/arquitectura.png antes del Checkpoint 2 / entrega final.
-
-flowchart TD
-    A["Entrada A: Representante<br/>Sube comprobante (Foto/PDF)<br/>EST-### + REP-### + correo"] --> A1["Webhook n8n: Recibir archivo<br/>(límite de intentos por IP)"]
-    A1 --> A2["IA / OCR<br/>Extrae banco, referencia, fecha,<br/>monto y ordenante<br/>(fallback local: Ollama qwen3.5:4b)"]
-
-    B["Entrada B: Colecturía<br/>Sube extracto bancario (CSV)"] --> B1["Webhook n8n: Ingesta Extracto<br/>Almacena movimientos y dispara<br/>re-conciliación de pendientes"]
-
-    A2 --> M["Motor de Conciliación Determinista (n8n)<br/>Búsqueda: banco + referencia normalizados<br/>Hash: solo reenvío idéntico"]
-    B1 --> M
-
-    M -->|"Coincidencia exacta verificada"| S1["conciliado"]
-    M -->|"Duplicado / Monto / Fecha /<br/>Ordenante / Hermanos / Parcial / Baja confianza"| S2["revision_humana"]
-    M -->|"Movimiento aún no está en extracto"| S3["pendiente_extracto<br/>(se reintenta al subir nuevo CSV)"]
-
-    S1 --> DB["Base de datos (SQLite)<br/>Restricción UNIQUE por movimiento<br/>y auditoría (quién, cuándo, por qué)"]
-    S2 --> DB
-    S3 --> DB
-
-    DB --> P["Panel Financiero<br/>Estados, cola humana (resuelto_manual / rechazado),<br/>exportación Excel/CSV y estimación de ahorro"]
-    DB --> N["Notificación por Correo (n8n / SMTP)<br/>Confirmación de 'conciliado' o<br/>'en revisión' (sin causa interna)"]
-    CRON["Flujo programado n8n<br/>Purga de imágenes crudas<br/>(30 días prod / plazo corto demo)"] --> DB
+flowchart LR
+    U["Representante y colectur?a"] --> A["FastAPI: comprobantes y extractos"]
+    A --> D[("PostgreSQL 16: cargos, pagos, auditor?a y outbox")]
+    A --> F["Volumen de comprobantes"]
+    A --> M["Scoring interno: detector y panel"]
+    A --> R["Conciliado, en revisi?n o pendiente de extracto"]
+    D --> W["Worker FastAPI"]
+    W -. "Evento firmado" .-> N["n8n + Gemini: OCR pendiente de exportar"]
+    N -. "Extracci?n firmada; simulada en la demo" .-> A
+    W --> S["SMTP: avisos"]
+    A --> C["DeepSeek: chat"]

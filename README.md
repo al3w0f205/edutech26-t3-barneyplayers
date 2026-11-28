@@ -105,6 +105,9 @@ EduMatch tiene tres capas que se alimentan entre sí:
 
 ### 4.2 Arquitectura general
 
+La [arquitectura verificable de la demo](docs/arquitectura.png) distingue la
+integración OCR prevista del callback simulado usado en las pruebas.
+
 Todo el stack se **autohospeda** con Docker Compose; lo único externo es el proveedor de IA por API. El backend es un **monolito modular**: una sola aplicación con fronteras internas claras, que puede partirse en servicios cuando el volumen lo justifique.
 
 ```mermaid
@@ -492,19 +495,31 @@ llegue el extracto. Nunca acusa: marca "requiere verificación".
 
 ## 9. Cómo ejecutarlo
 
-> _Se completará con los comandos exactos antes del Checkpoint 2 (sábado 12:30)._
-
-Esquema previsto:
+La demo disponible corre por API. Desde la raíz del repositorio, con Docker
+Compose y Bash disponibles, prepara PostgreSQL, FastAPI y scoring:
 
 ```bash
-git clone https://github.com/al3w0f205/edutech26-t3-barneyplayers.git
-cd edutech26-t3-barneyplayers
-cp .env.example .env        # completar claves de IA y credenciales locales
-docker compose up -d        # n8n + PostgreSQL + scoring + frontend
-# Importar los workflows de n8n/*.json desde la interfaz de n8n
+bash infra/scripts/gen-env.sh
+export SCORING_URL=http://scoring:8000
+export SCORING_DEMO_SCHOOL_ID=900cb965-4e11-55ba-8e09-07281583c7df
+docker compose --profile backend --profile scoring up -d --build backend scoring
+docker compose --profile backend --profile seed run --rm backend-seed
+docker compose --profile backend exec backend python -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8000/ready").read().decode())'
 ```
 
-Variables previstas en `.env.example`: `POSTGRES_*`, `N8N_ENCRYPTION_KEY`, `AI_API_KEY`, `AI_PROVIDER`, `TELEGRAM_BOT_TOKEN`, `PUBLIC_WEBHOOK_URL`.
+El seed crea `demo@example.test` con la contraseña local `SEED_ADMIN_PASSWORD`.
+Si ya existe un `.env` anterior, sigue la [guía de infraestructura](docs/infra/README.md)
+para agregar las variables que falten.
+Consulta el [contrato de API](docs/backend/frontend-api.md), el [panel y detector de
+scoring](docs/backend/scoring-integration.md) y el [contrato OCR](docs/backend/CONTRACT.md).
+El recorrido comprobado importa un extracto, carga un comprobante y entrega una
+extracción sintética firmada. Muestra un pago conciliado y otro en revisión.
+La interfaz web y el workflow OCR importable están pendientes de publicación.
+DeepSeek y SMTP requieren credenciales propias para una prueba real.
+
+El [ensayo de ahorro](https://github.com/al3w0f205/edutech26-t3-barneyplayers/tree/experiment/reconciliation-benchmark)
+está en una rama independiente. La validación técnica de los casos ya se hizo;
+la medición de tiempo activo con una persona de colecturía sigue pendiente.
 
 ---
 
@@ -516,8 +531,8 @@ Variables previstas en `.env.example`: `POSTGRES_*`, `N8N_ENCRYPTION_KEY`, `AI_A
 ├── AI_USAGE.md        # uso de herramientas de IA
 ├── LICENSE            # MIT
 ├── .env.example
-├── docs/              # arquitectura.png y pitch.pdf
-├── n8n/               # workflows exportados (*.json)
+├── docs/              # arquitectura y guías técnicas
+├── n8n/               # carpeta reservada para exportar el workflow OCR
 ├── data/              # README.md con origen de datos sintéticos
 └── src/               # frontend, backend y servicio de scoring
 ```
