@@ -87,9 +87,9 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
           </div>
         </header>
         <main className="content">
+          {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
           <PageTransition routeKey={pathname}>{children}</PageTransition>
         </main>
-        {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
       </div>
     </div>
   )

@@ -22,7 +22,6 @@ interface Options {
   form?: FormData
   idempotencyKey?: string
   signal?: AbortSignal
-  staffCookieOnly?: boolean
   quietAuth?: boolean
 }
 
@@ -30,9 +29,10 @@ interface Options {
 export async function request<T>(path: string, options: Options = {}): Promise<T> {
   const headers: Record<string, string> = {}
   const current = token.get()
-  if (current && !options.staffCookieOnly) headers.Authorization = `Bearer ${current}`
-  if (options.method === 'POST') headers['X-CSRF-Protection'] = '1'
+  if (current) headers.Authorization = `Bearer ${current}`
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+  // El backend la exige en las escrituras hechas con la cookie de sesión.
+  if (options.method === 'POST') headers['X-CSRF-Protection'] = '1'
   if (options.json !== undefined) headers['Content-Type'] = 'application/json'
 
   let response: Response
@@ -52,11 +52,10 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
   if (!response.ok) {
     // Caddy responde UPSTREAM_UNAVAILABLE como application/json; el backend, como problem+json.
     const code = (body as { code?: string } | null)?.code ?? `HTTP_${response.status}`
-    if (response.status === 401 && !options.quietAuth && !path.startsWith('/auth/')) {
+    if (!options.quietAuth && (code === 'INVALID_TOKEN' || code === 'AUTH_REQUIRED')) {
       window.dispatchEvent(new Event('edumatch:expired'))
     }
-    const retry = response.headers.get('Retry-After')
-    throw new ApiError(code, response.status, retry && /^\d+$/.test(retry) ? Number(retry) : undefined)
+    throw new ApiError(code, response.status, Number(response.headers.get('Retry-After')) || undefined)
   }
   if (body === null) throw new ApiError('UPSTREAM_UNAVAILABLE', response.status)
   return body as T

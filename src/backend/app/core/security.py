@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -9,17 +10,22 @@ from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Header, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.database import get_session
 from app.core.errors import AppError
 from app.core.time import now_utc
 from app.models.tables import AppUser, Guardian, GuardianAccessToken
+from app.repositories.auth_state import session_user
 
 password_hasher = PasswordHasher()
+dummy_hash = password_hasher.hash(secrets.token_urlsafe(32))
+password_slots = asyncio.Semaphore(2)
+SESSION_COOKIE = "edumatch_session"
 
 
 @dataclass(frozen=True)
@@ -34,14 +40,25 @@ def hash_password(password: str) -> str:
     return password_hasher.hash(password)
 
 
+async def password_hash_async(password: str) -> str:
+    try:
+        await asyncio.wait_for(password_slots.acquire(), timeout=1)
+    except TimeoutError as exc:
+        raise AppError(503, "AUTH_BUSY", "Intenta de nuevo en unos segundos") from exc
+    try:
+        return await asyncio.to_thread(hash_password, password)
+    finally:
+        password_slots.release()
+
+
 def verify_password(password_hash: str, password: str) -> bool:
     try:
         return password_hasher.verify(password_hash, password)
-    except VerifyMismatchError:
+    except (VerificationError, InvalidHashError):
         return False
 
 
-def create_token(principal: Principal) -> str:
+def create_token(principal: Principal, session_id: str | None = None) -> str:
     now = now_utc()
     payload = {
         "sub": str(principal.id),
@@ -50,6 +67,7 @@ def create_token(principal: Principal) -> str:
         "family_id": str(principal.family_id) if principal.family_id else None,
         "iat": now,
         "exp": now + timedelta(minutes=get_settings().jwt_minutes),
+        "sid": session_id,
     }
     return jwt.encode(payload, get_settings().jwt_secret, algorithm="HS256")
 
@@ -67,10 +85,46 @@ def decode_token(token: str) -> Principal:
         raise AppError(401, "INVALID_TOKEN", "Token inválido o vencido") from exc
 
 
-async def current_principal(authorization: str | None = Header(default=None)) -> Principal:
-    if not authorization or not authorization.startswith("Bearer "):
+def require_csrf(request: Request) -> None:
+    origins = {origin.strip() for origin in get_settings().cors_origins.split(",")}
+    if (
+        request.headers.get("origin") not in origins
+        or request.headers.get("x-csrf-protection") != "1"
+    ):
+        raise AppError(403, "CSRF_REQUIRED", "No se pudo verificar el origen de la solicitud")
+
+
+async def current_principal(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Principal:
+    raw = request.cookies.get(SESSION_COOKIE)
+    if authorization is not None:
+        if not authorization.startswith("Bearer "):
+            raise AppError(401, "AUTH_REQUIRED", "Se requiere autenticación")
+        token = authorization[7:]
+        principal = decode_token(token)
+        sid = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"]).get("sid")
+        if sid is None:
+            if get_settings().staff_mfa_required and principal.role != "GUARDIAN":
+                raise AppError(401, "INVALID_TOKEN", "Inicia sesión de nuevo")
+            return principal
+        if not isinstance(sid, str):
+            raise AppError(401, "INVALID_TOKEN", "Sesión inválida o vencida")
+        raw = sid
+    elif raw:
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            require_csrf(request)
+    else:
         raise AppError(401, "AUTH_REQUIRED", "Se requiere autenticación")
-    return decode_token(authorization[7:])
+    user = await session_user(session, raw)
+    active = Principal(user.id, user.school_id, user.role) if user else None
+    await session.rollback()
+    if active is None:
+        raise AppError(401, "INVALID_TOKEN", "Sesión inválida o vencida")
+    request.state.staff_session = raw
+    return active
 
 
 def require_roles(*roles: str) -> Callable[..., Coroutine[Any, Any, Principal]]:
@@ -124,10 +178,22 @@ async def authenticate_user(
     session: AsyncSession, school_id: UUID, email: str, password: str
 ) -> Principal:
     result = await session.execute(
-        select(AppUser).where(AppUser.school_id == school_id, AppUser.email == email)
+        select(AppUser)
+        .where(AppUser.school_id == school_id, AppUser.email == email)
+        .with_for_update()
     )
     user = result.scalar_one_or_none()
-    if user is None or not verify_password(user.password_hash, password):
+    try:
+        await asyncio.wait_for(password_slots.acquire(), timeout=1)
+    except TimeoutError as exc:
+        raise AppError(503, "AUTH_BUSY", "Intenta de nuevo en unos segundos") from exc
+    try:
+        valid = await asyncio.to_thread(
+            verify_password, user.password_hash if user else dummy_hash, password
+        )
+    finally:
+        password_slots.release()
+    if user is None or user.disabled or not valid:
         raise AppError(401, "INVALID_CREDENTIALS", "Credenciales incorrectas")
     return Principal(user.id, user.school_id, user.role)
 
