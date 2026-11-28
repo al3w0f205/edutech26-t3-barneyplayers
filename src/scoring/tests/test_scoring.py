@@ -30,7 +30,7 @@ def test_riesgo_es_puro():
     tree = ast.parse((AQUI / "riesgo.py").read_text())
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     mods |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert mods <= {"__future__", "collections.abc", "math", "dataclasses", "decimal", "typing"}
+    assert mods <= {"__future__", "collections.abc", "hashlib", "math", "dataclasses", "decimal", "typing"}
 
 
 def test_paridad_scorer_puro_vs_sklearn():
@@ -211,3 +211,63 @@ def test_proyeccion_multimes_y_roi():
     c = TestClient(predict_app())
     assert c.get("/roi?capacidad=10&efectividad=0.5").status_code == 200
     assert c.get("/proyeccion/meses?n_meses=20").status_code == 422
+
+
+def test_contrafactual_y_meta():
+    p = predict.params()
+    h = [mes(f"2025-{m:02d}", tardio=True, hijos=2, valor="370") for m in range(9, 13)]
+    ev = riesgo.evaluar(h, p)
+    esc = riesgo.contrafactual(h, p, max_meses=6)
+    assert [e.meses_a_tiempo for e in esc] == [1, 2, 3, 4, 5, 6]
+    assert all(a.score >= b.score for a, b in zip(esc, esc[1:], strict=False))  # pagar a tiempo nunca sube
+    assert esc[0].score < ev.score
+    meta = riesgo.meta_para_bajar(ev, esc)
+    assert meta and meta.startswith("Si paga a tiempo este mes")
+
+
+def test_mora_acumulada_pide_revision_humana():
+    h = [mes(f"2025-{m:02d}", vencido=True) for m in range(9, 13)]
+    ev = riesgo.evaluar(h, predict.params())
+    assert ev.revision_humana and ev.accion_sugerida == riesgo.ACCION_MORA_ACUMULADA
+    assert "MORA_ACUMULADA" in {f.code for f in ev.factores}
+    assert not riesgo.evaluar([mes("2025-09", vencido=True), mes("2025-10")], predict.params()).revision_humana
+
+
+def test_grupo_control_estable_y_proporcional():
+    reps = [f"REP-{i:03d}" for i in range(1, 2001)]
+    ctrl = [riesgo.en_grupo_control(r) for r in reps]
+    assert ctrl == [riesgo.en_grupo_control(r) for r in reps]  # determinista
+    assert 0.17 < sum(ctrl) / len(ctrl) < 0.23
+    assert not any(riesgo.en_grupo_control(r, pct=0) for r in reps[:50])
+
+
+def test_recalibrar_lleva_a_la_tasa_objetivo():
+    fm = familia_mes(preparar(*cargar_csv()))
+    filas = features_al_corte(fm, "2026-02")[FEATURES + ["score_bayes_v"]].to_dict("records")
+    p2 = train.recalibrar(predict.params(), filas, 0.10)
+    media = sum(riesgo.probabilidad(x, p2) for x in filas) / len(filas)
+    assert abs(media - 0.10) < 0.001 and p2["calibrado_a"] == 0.10
+    with pytest.raises(ValueError):
+        train.recalibrar(predict.params(), filas, 1.5)
+
+
+def test_capacidad_optima_y_sensibilidad_roi():
+    from src.scoring import proyeccion
+
+    r = proyeccion.capacidad_optima(efectividad=0.15)
+    assert 0 < r["contactos_recomendados"] <= r["candidatas_amarillo_rojo"]
+    caro = proyeccion.capacidad_optima(efectividad=0.15, minutos_por_contacto=600, costo_hora_usd=50)
+    assert caro["contactos_recomendados"] < r["contactos_recomendados"]
+    roi = proyeccion.simular_roi(capacidad=25)
+    assert roi["efectividad_supuesta"] == proyeccion.EFECTIVIDAD_CENTRAL
+    assert set(roi["sensibilidad_usd_evitados_mes"]) == {"5%", "15%", "25%"}
+    assert TestClient(predict_app()).get("/capacidad-optima?efectividad=2").status_code == 422
+
+
+def test_demo_pago_a_tiempo_baja_el_score():
+    from src.scoring import demo
+
+    antes, despues = demo.simular_pago("REP-131", dia=5)
+    assert despues["score"] < antes["score"]
+    _, tarde = demo.simular_pago("REP-131", dia=25)
+    assert tarde["score"] >= despues["score"]
