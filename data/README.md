@@ -28,6 +28,12 @@
 
 También `src/scoring/simulador.py` genera colegios sintéticos, calibrados con cifras agregadas públicas de Ecuador, para los experimentos de `docs/ml/investigacion.md` §7.
 
+## Comprobantes reales propios del equipo para prueba de OCR (`data/comprobantes_demo_real/`)
+Capturas reales de transferencias entre cuentas de integrantes del equipo (con su consentimiento explícito, **sin datos de estudiantes ni familias reales**), usadas para probar en vivo el OCR de Gemini sobre comprobantes bancarios reales:
+- `produbanco_real_423649.jpeg` — Produbanco (`$4.20`, ref. `423649`, `2026-11-25`).
+- `pichincha_real_24861857.jpeg` — Banco Pichincha (`$2.50`, ref. `24861857`, `2026-11-26`).
+- `extracto_demo_real.csv` — Extracto bancario CSV emparejado con ambas transferencias para probar la conciliación en vivo.
+
 ## Plantillas de extractos bancarios (`extractos_bancos/`)
 
 `extractos_bancos/` contiene CSV **100 % sintéticos y supuestos** para probar
