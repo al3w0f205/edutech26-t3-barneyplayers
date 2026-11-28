@@ -42,7 +42,7 @@ def _fuente(t: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 def dibujar(banco: str, referencia: str, fecha: str, monto: str, ordenante: str) -> Image.Image:
     img = Image.new("RGB", (ANCHO, ALTO), (250, 250, 252))
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, ANCHO, 120], fill=(20, 60, 140))
+    d.rectangle((0, 0, ANCHO, 120), fill=(20, 60, 140))
     d.text((30, 40), banco, fill="white", font=_fuente(36))
     d.text((30, 170), "Transferencia exitosa", fill=(20, 120, 60), font=_fuente(34))
     filas = [
@@ -74,7 +74,7 @@ def _jpeg(img: Image.Image, software: str | None = None, calidad: int = 92) -> b
 def _editar_monto(datos: bytes, nuevo: str, software: str | None) -> bytes:
     img = Image.open(io.BytesIO(datos)).convert("RGB")
     d = ImageDraw.Draw(img)
-    d.rectangle([255, 255, ANCHO - 20, 300], fill=(250, 250, 252))
+    d.rectangle((255, 255, ANCHO - 20, 300), fill=(250, 250, 252))
     d.text((260, 260), f"$ {nuevo}", fill=(15, 15, 20), font=_fuente(30))
     return _jpeg(img, software, calidad=97)
 
@@ -104,8 +104,10 @@ def _comprobante(row: dict[str, Any], datos: bytes, subido: str, **override: Any
 
 def generar_y_evaluar(semilla: int = 7) -> dict[str, Any]:
     rng = random.Random(semilla)
-    d1: list[dict[str, Any]] = pd.read_csv(ROOT / "data" / "extracto_bancario_dia1.csv").to_dict("records")  # type: ignore[assignment]
-    d2: list[dict[str, Any]] = pd.read_csv(ROOT / "data" / "extracto_bancario_dia2.csv").to_dict("records")  # type: ignore[assignment]
+    r1 = pd.read_csv(ROOT / "data" / "extracto_bancario_dia1.csv").to_dict("records")
+    r2 = pd.read_csv(ROOT / "data" / "extracto_bancario_dia2.csv").to_dict("records")
+    d1 = [{str(k): v for k, v in r.items()} for r in r1]
+    d2 = [{str(k): v for k, v in r.items()} for r in r2]
     extracto = tuple(cp.Movimiento(r["banco"], r["referencia"], r["fecha"], Decimal(f"{r['monto']:.2f}")) for r in d1)
     hasta = max(r["fecha"] for r in d1)
     sha: set[str] = set()

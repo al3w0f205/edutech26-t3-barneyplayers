@@ -28,7 +28,7 @@ def sha256(datos: bytes) -> str:
 
 def dhash(img: Image.Image, lado: int = 8) -> str:
     g = img.convert("L").resize((lado + 1, lado), Image.Resampling.LANCZOS)
-    px = list(g.getdata())
+    px = g.tobytes()
     bits = 0
     for y in range(lado):
         for x in range(lado):

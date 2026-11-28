@@ -121,4 +121,4 @@ def dataset_entrenamiento(fm: pd.DataFrame, desde: int = 2) -> pd.DataFrame:
 
 
 def siguiente_mes(mes: str) -> str:
-    return (pd.Period(mes, "M") + 1).strftime("%Y-%m")
+    return str((pd.Period(mes, "M") + 1).strftime("%Y-%m"))

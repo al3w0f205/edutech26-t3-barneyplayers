@@ -11,7 +11,22 @@ const receipts = new Map<string, string>()
 
 const open = (): ReviewCase[] => (data.cases as ReviewCase[]).filter((c) => !decided.has(c.id))
 
-const statementList: Statement[] = []
+const statementList: Statement[] = [
+  {
+    id: 'demo-extracto-dia1',
+    bank: 'Varios bancos (Extracto día 1 · 46 mov.)',
+    dateFrom: '2026-01-01',
+    dateTo: '2026-01-27',
+    createdAt: '2026-01-27T18:00:00-05:00',
+  },
+  {
+    id: 'demo-extracto-dia2',
+    bank: 'Varios bancos (Extracto día 2 · 4 mov.)',
+    dateFrom: '2026-01-24',
+    dateTo: '2026-01-28',
+    createdAt: '2026-01-28T10:30:00-05:00',
+  },
+]
 
 export const demo: DataSource = {
   async dashboard() {

@@ -23,6 +23,9 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
 """
 
 import json
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pandas as pd
@@ -35,7 +38,15 @@ from . import chatbot, comprobantes, panel, predict, train
 from . import proyeccion as proy
 from .features import cargar_csv, usar_datos
 
-app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Calcula el panel del rector en segundo plano al arrancar (las simulaciones tardan ~20 s)."""
+    threading.Thread(target=panel.panel_rector, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="EduMatch · Scoring de mora", version="1.0", lifespan=_lifespan)
 
 
 def problema(status: int, code: str, detalle: str) -> HTTPException:
@@ -64,14 +75,6 @@ async def _http_error(_: Request, exc: HTTPException) -> JSONResponse:
 async def _validacion(_: Request, exc: RequestValidationError) -> JSONResponse:
     campos = ", ".join(".".join(str(x) for x in e.get("loc", ())) for e in exc.errors()[:5])
     return _problem_json(422, "VALIDACION_INVALIDA", f"Datos inválidos en: {campos}")
-
-
-@app.on_event("startup")
-def _precalentar_panel() -> None:
-    """Calcula el panel del rector en segundo plano al arrancar (las simulaciones tardan ~20 s)."""
-    import threading
-
-    threading.Thread(target=panel.panel_rector, daemon=True).start()
 
 
 # Simulaciones de políticas de planes: router aparte (api_simulaciones.py)
@@ -120,8 +123,7 @@ def _tablas(h: Historial) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def _registros(df: pd.DataFrame) -> list[dict[str, Any]]:
     df = df.drop(columns=["tasa_base"], errors="ignore").astype(object)
-    registros: list[dict[str, Any]] = df.where(df.notna(), None).to_dict(orient="records")  # type: ignore[assignment]
-    return registros
+    return [{str(k): v for k, v in r.items()} for r in df.where(df.notna(), None).to_dict(orient="records")]
 
 
 @app.get("/health")
