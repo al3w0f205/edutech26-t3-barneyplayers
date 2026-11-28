@@ -1,0 +1,147 @@
+# Investigación de soporte · Scoring de mora EduMatch
+
+Investigación hecha el 27-nov-2026 durante el hackathon para calibrar, validar y acotar
+el modelo de riesgo de mora (`src/scoring/`). Marcas: **[L]** = fuente abierta y leída;
+**[S]** = solo se vio un extracto de búsqueda (verificar antes de citar en el pitch).
+
+## 1. Contexto de mora escolar en Ecuador
+
+| Dato | Cifra | Fuente |
+|---|---|---|
+| Padres que no pagan a tiempo | ~10 de cada 100 | El Universo, 31-jul-2025, sobre el estudio regional de Mattilda (173 colegios de Ecuador) [L] <https://www.eluniverso.com/noticias/ecuador/morosidad-escolar-en-ecuador-10-de-cada-100-padres-no-pagan-a-tiempo-segun-estudio-regional-nota/> |
+| Mora mensual promedio (Ecuador, Colombia, México) | 6 % | El mismo artículo [L] |
+| Colegios afectados por mora | 64 %, que cierran cada mes con ~5 % de las pensiones sin cobrar | Primicias, 4-ago-2025 [L] <https://www.primicias.ec/sociedad/desaparece-lista-espera-matricula-alumnos-colegios-particulares-demanda-alumnado-planteles-estudio-101995/> |
+| Pensión menor a USD 100 | La mora llega al 20 % | Ecuavisa, 5-ago-2025 [L] <https://www.ecuavisa.com/ecuador/la-educacion-particular-en-ecuador-que-enfrenta-una-crisis-economica-recibe-cada-vez-menos-alumnos-20250805-0029.html> |
+| Pensión menor a USD 200 | Concentra el 75 % de la "morosidad crítica" (los de más de USD 300, el 11 %) | La Nación, 30-ago-2025 [L] |
+| Atrasos | Hasta 3–4 meses ("hasta ahí lo permite el Ministerio", según un entrevistado; no es una norma) | El Universo y El Diario [L/S] |
+| Retiros de estudiantes por razones económicas | Casi el 50 % | El Universo / Mattilda [L] |
+| Mora de cartera de consumo (sistema financiero) | 5.41 % en dic-2025; microcrédito 9.58 % | Red de Finanzas Rurales (RFD), análisis anual 2025 [L] <https://rfd.org.ec/wp-content/uploads/2026/03/Analisis-anual-del-sistema-financiero-ecuatoriano-2025.pdf> |
+| Tasa máxima del BCE, segmento educativo | 9.50 % (educativo social 7.50 %) | BCE, tasas vigentes [S] |
+| Desempleo | 8.2 % en sep-2025 | INEC ENEMDU [S] |
+
+**No existen microdatos públicos de mora escolar** en Ecuador ni en Latinoamérica: no se encontró
+nada en Kaggle, Zenodo, UCI, datos abiertos del Mineduc ni en repositorios universitarios. Las
+tesis de la UG, UCSG, ULVR y UTB tienen tablas agregadas de un solo colegio (ver sección 5). Además,
+las reglas del hackathon prohíben usar datos personales reales. Por eso **los datos externos se usan
+solo como calibración agregada**, nunca para entrenar.
+
+### Cómo se compara nuestro dataset con estas cifras
+| | Dataset oficial (sintético) | Referencia Ecuador |
+|---|---|---|
+| Familias que pagan tarde o no pagan en un mes | 16 % | ~10 % |
+| Pensiones que no se cobran en el mes | 7.4 % | ~5–6 % |
+
+El dataset es **más pesimista** que el promedio nacional. Es coherente con una pensión de USD 185,
+del tramo "menor a USD 200", que concentra la mora. Para llevar el modelo a un colegio real con
+otra tasa se agregó `train.recalibrar(params, filas, tasa_objetivo)`. Ajusta el intercepto para que
+el riesgo medio coincida con la tasa conocida del colegio, sin cambiar el orden de las familias.
+
+## 2. Efectividad de los recordatorios: supuesto del ROI
+
+El simulador asumía que el 30 % de los contactos evita el no pago. La literatura apunta a menos:
+
+| Estudio | Contexto | Efecto |
+|---|---|---|
+| Bursztyn et al., NBER w21611 (2015) | SMS, tarjetas de crédito, Indonesia (RCT, N=6.364) | El mensaje "moral" sube el pago a tiempo en +4.4 pp; un recordatorio genérico no tiene efecto significativo [S] |
+| Cadena & Schoar (2011) | SMS, microcrédito, Uganda | +9 pp de cuotas pagadas a tiempo (42.8 % vs 33.8 %) [S] |
+| Karlan, Morten & Zinman (2013) | SMS, préstamos, Filipinas | Efecto solo cuando el SMS lleva el nombre del oficial de crédito [S] |
+| OECD/CMF Chile (2023) | Tarjetas de crédito (experimento online) | Mencionar el recargo por atraso: +16 pp en "tomar alguna acción" y +0.6–3.3 pp en pagar [S] |
+| Gillitzer & Sinning, ATO Australia (2018) | Carta después del vencimiento, deuda tributaria | +25 pp de pago [S] |
+| Barboni et al., Review of Finance (2026) | Mensajes conductuales | −4 % relativo de atraso [S] |
+
+**Decisión:** la efectividad pasa a un rango, con análisis de sensibilidad:
+- 5 % pesimista
+- **15 % central** (`EFECTIVIDAD_CENTRAL`)
+- 25 % optimista, comparable a un contacto personal después del vencimiento
+
+**Recomendaciones para el mensaje** (que n8n o el backend redacten con el LLM):
+- mencionar la consecuencia concreta, sin amenazas;
+- firmar con el nombre de una persona del colegio;
+- enviarlo 1–3 días antes del vencimiento;
+- evitar mensajes genéricos.
+
+**Medir el efecto real:** se agregó `riesgo.en_grupo_control(rep)`, que asigna de forma aleatoria
+y estable al 20 % de las familias a no recibir contacto preventivo durante el piloto. Así se mide la
+efectividad real. Quien pida ayuda o un plan nunca queda sin atención.
+
+## 3. Alternativas de modelo probadas (literatura de *behavioral scoring*)
+
+Validación walk-forward en el dataset oficial (408 familia-mes, dic-2025 y ene-2026):
+
+| Modelo | AUC | Brier |
+|---|---|---|
+| **Actual** (Beta-Binomial k=2 + logística) | **0.747** | 0.119 |
+| Solo Beta-Binomial con k = 1, 2, 4, 8 | 0.733 | 0.116–0.121 |
+| Empirical Bayes (prior Beta estimado por máxima verosimilitud: α+β ≈ 3.4–3.8) | 0.733 | 0.117 |
+| Cadena de Markov de primer orden (roll rate del estado del último mes) | 0.616 | 0.127 |
+| Actual + tasa de meses vencidos | 0.749 | 0.118 |
+| Gradient Boosting / Random Forest | 0.70–0.73 | — |
+| Entrenado **solo** con 100k casos sintéticos externos (`validacion_externa.py`) | 0.743 | 0.121 |
+| Mezcla 50/50 del actual con el externo | 0.754 | 0.116 |
+
+**Lectura:**
+- El prior fijo (k=2) es casi igual al que estiman los datos (k≈3.5).
+- Las cadenas de Markov y los modelos complejos rinden peor.
+- Todas las diferencias caen dentro del intervalo de confianza (±0.07), así que **se mantiene el
+  modelo actual**.
+- La validación externa muestra que **el enfoque generaliza**: un modelo que nunca vio el colegio
+  rinde igual en él.
+
+**Morosos primerizos:** ninguna variable de historial los detecta. Con la capacidad de pago
+(ingresos y egresos) del CSV externo, el AUC solo sube de 0.52 a 0.55 entre las familias sin
+atrasos previos. Las señales con evidencia para ellos son de comportamiento: pagar cada vez más
+cerca del límite, abonos parciales y promesas incumplidas. Quedaron como reglas opcionales en
+`riesgo.py`, para activarlas cuando el backend registre esos eventos.
+
+## 4. Regulación ecuatoriana que acota las acciones del sistema
+
+| Norma | Qué implica para el score | Fuente |
+|---|---|---|
+| Reglamento General a la LOEI, art. 140 num. 8 | Prohíbe conculcar el derecho a la educación por atraso en pensiones: no se puede impedir clases ni exámenes, ni retener documentos | El Comercio [S]; Lo Dijeron, 2023 [L] |
+| Memorando MINEDUC-VGE-2022-00081-M (27-jul-2022) | Con más de 3 meses de mora acumulada, el colegio puede pedir al Distrito el traslado a una institución fiscal, **después** de agotar convenios de pago, y sin privar de clases mientras tanto | [L] <https://static.gescolar.ec/media/comil13/archivos/_documentos_upload_/y4e5l_05_mineduc-vge-2022-00081-m_lineamientos_cuando_no_pagan_pensiones.pdf> |
+| Acuerdo MINEDUC-MINEDUC-2025-00030-A (5-ago-2025) | Fija costos de pensiones y matrículas. Deroga el Acuerdo 2021-00061-A, **no** el 0387-13. Una resolución distrital que lo aplica fija 10 pensiones y una matrícula de hasta el 75 % de la pensión. Permite descuentos por pronto pago y por hermanos (fuente secundaria). No se encontró nada sobre recargos por mora | [L] <https://www.primicias.ec/uploads/files/2026/08/14/MINEDUC-MINEDUC-2025-00030-A-COSTOS.pdf> |
+| LOPDP (RO Suplemento 459, 26-may-2021), art. 4 | Un score de mora es "elaboración de perfiles": la ley incluye expresamente la "situación económica". Los datos sensibles son 12 categorías (etnia, salud, religión, orientación sexual, etc.). Los datos económicos **no** son sensibles, pero la salud y la discapacidad sí, y por eso la necesidad educativa no entra al modelo | [L] <https://www.finanzaspopulares.gob.ec/wp-content/uploads/2021/07/ley_organica_de_proteccion_de_datos_personales.pdf> |
+| LOPDP, art. 20 | Derecho a no ser objeto de decisiones basadas "única o parcialmente" en procesos automatizados, incluida la elaboración de perfiles, cuando la decisión tiene efectos jurídicos. Es más estricto que el RGPD europeo | [L] mismo PDF |
+| LOPDP, art. 21 | Los datos de niñas, niños y adolescentes solo pueden tratarse con autorización expresa del representante legal. Por eso el modelo trabaja por familia (representante) y no usa datos del estudiante | [L] mismo PDF |
+| LOPDP, art. 42 | Evaluación de impacto obligatoria antes de perfilar con efectos jurídicos | [L] mismo PDF |
+| Ley Orgánica de Defensa del Consumidor, art. 49 (reforma 2022) | Cobranza: máximo 1 contacto al día por canal, de lunes a viernes de 07h a 20h, sin contactar a terceros | advise.ec [S] |
+
+**Cómo quedó en el código** (`riesgo.py`):
+- Si una familia acumula 3 o más pensiones vencidas, recibe el factor `MORA_ACUMULADA`, la acción
+  `CONVENIO_PAGO_Y_REVISION_HUMANA` y `revision_humana=True`. El score nunca decide traslados ni
+  cobro judicial.
+- `POLITICA_CONTACTO` documenta el horario, la frecuencia y los destinatarios permitidos que el
+  backend debe respetar.
+- No se recomiendan recargos ni intereses, porque no hay una tasa verificada (requiere revisión legal).
+- El score es solo una sugerencia, con factores explicables para atender el derecho a explicación.
+  No debe ser visible para los docentes.
+
+**Pendiente de revisión legal:** disposiciones sobre mora del Acuerdo 2025-00030-A (que parece
+tratar solo de costos), reglamento de la LOPDP, tasa de recargo permitida y sentencias de la Corte
+Constitucional sobre retención de documentos.
+
+**No se encontró ninguna fuente pública con la estacionalidad mensual de la mora escolar** (ni del
+régimen Sierra ni del Costa). En el dataset oficial la tasa de meses malos fue 12.5 % en septiembre,
+10.4 % en octubre, 14.6 % en noviembre, 15.0 % en diciembre y 12.9 % en enero: hay un pico en
+noviembre y diciembre. No se agregó un efecto por mes: con un solo año lectivo no se puede separar
+la estacionalidad del ruido.
+
+## 5. Fuentes para el piloto (no usadas todavía)
+- Datos abiertos del Mineduc (AMIE, registro de matrícula por institución): para dimensionar el
+  mercado de colegios particulares por provincia. <https://www.datosabiertos.gob.ec/dataset/?organization=ministerio-de-educacion> [S]
+- Series mensuales de la Superintendencia de Bancos y tasas del BCE: candidatas a variable macro
+  mensual (estrés de los hogares) cuando haya varios años de historial. [S]
+- Tesis con cifras agregadas de cartera vencida de colegios: UG (Liceo Cristiano de Guayaquil,
+  2016) <http://repositorio.ug.edu.ec/handle/redug/13457>, UCSG, ULVR y UTB. [S]
+
+## 6. Equidad (literatura)
+- Avery et al., Fed FEDS 2010-58: hay impacto dispar cuando una variable predice porque actúa como
+  proxy de un grupo, no por su relación con el pago. [S]
+- Hurlin, Pérignon y Saurin, arXiv 2205.10200: tests de equidad para modelos de crédito. [S]
+- Regla de los 4/5 (EEOC): la auditoría compara la tasa de contacto entre grupos (`regla_80` en
+  `models/equidad.json`). Resultado: las familias con beca del 50 % quedan en 0.56, es decir,
+  reciben más contactos y además tienen más falsas alarmas. Se vigila en el piloto; con 46 casos no
+  es concluyente.
+- Por el teorema de imposibilidad (Kleinberg et al., 2016), con tasas base distintas no se puede
+  igualar a la vez la calibración y los errores entre grupos. Por eso se prioriza la calibración, que
+  es lo que necesita la proyección de caja, y se monitorean los errores por grupo.
