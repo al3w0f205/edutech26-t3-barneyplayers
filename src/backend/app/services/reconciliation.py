@@ -11,16 +11,23 @@ from app.adapters.scoring import scoring_request
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.time import real_today, today_guayaquil
-from app.domain.reconciliation import Candidate, Extraction, decide_match
-from app.models.tables import Match, Payment, PaymentAllocation, Receipt
+from app.domain.early_payment import ADJUSTMENT_KIND, EarlyPaymentQuote, early_payment_decision
+from app.domain.reconciliation import Candidate, Extraction, MatchDecision, decide_match
+from app.models.tables import ChargeAdjustment, Match, Payment, PaymentAllocation, Receipt
 from app.repositories.store import Store
 from app.schemas.receipts import ResolveInput
+from app.services.early_payment import quotes_for_charges
 from app.services.receipts import set_state
 from app.services.service_blocks import unblock_if_current
 
 
 async def _apply_match(
-    store: Store, receipt: Receipt, movement_id: UUID, actor: str, allocations: dict[UUID, Decimal]
+    store: Store,
+    receipt: Receipt,
+    movement_id: UUID,
+    actor: str,
+    allocations: dict[UUID, Decimal],
+    adjustments: dict[UUID, EarlyPaymentQuote] | None = None,
 ) -> None:
     movement = await store.movement_by_id(movement_id)
     if movement is None:
@@ -33,11 +40,27 @@ async def _apply_match(
     if sum(allocations.values(), Decimal("0.00")) != movement.amount:
         raise AppError(400, "ALLOCATION_INVALID", "El reparto debe igualar el movimiento")
     by_id = {charge.id: balance for charge, balance in open_charges.items()}
+    adjustments = adjustments or {}
+    discounts = {charge_id: quote.discount_amount for charge_id, quote in adjustments.items()}
     if any(
-        charge_id not in by_id or amount > by_id[charge_id]
+        charge_id not in by_id or amount + discounts.get(charge_id, 0) > by_id[charge_id]
         for charge_id, amount in allocations.items()
     ):
         raise AppError(400, "ALLOCATION_INVALID", "Cargo ajeno o monto excesivo")
+    # El descuento solo se aplica si el pago cubre exactamente el neto de ese cargo.
+    for charge_id, quote in adjustments.items():
+        if (
+            not quote.eligible
+            or allocations.get(charge_id) != quote.net_amount
+            or by_id.get(charge_id) != quote.original_amount
+        ):
+            raise AppError(
+                400,
+                "EARLY_PAYMENT_NOT_ELIGIBLE",
+                "El pago no cumple las condiciones del descuento por pronto pago",
+            )
+        if await store.adjustment_exists(charge_id, ADJUSTMENT_KIND):
+            raise AppError(409, "EARLY_PAYMENT_ALREADY_APPLIED", "El descuento ya fue aplicado")
     payment = Payment(
         school_id=store.school_id,
         bank_movement_id=movement_id,
@@ -47,7 +70,10 @@ async def _apply_match(
     store.add(payment)
     await store.flush()
     store.audit("payment", payment.id, "reconciled", actor, None, "MATCHED")
-    if any(amount < by_id[charge_id] for charge_id, amount in allocations.items()):
+    if any(
+        amount + discounts.get(charge_id, 0) < by_id[charge_id]
+        for charge_id, amount in allocations.items()
+    ):
         store.audit("payment", payment.id, "partial", actor)
     for charge_id, amount in allocations.items():
         store.add(
@@ -55,13 +81,46 @@ async def _apply_match(
                 school_id=store.school_id, payment_id=payment.id, charge_id=charge_id, amount=amount
             )
         )
+    for charge_id, quote in adjustments.items():
+        adjustment = ChargeAdjustment(
+            school_id=store.school_id,
+            charge_id=charge_id,
+            payment_id=payment.id,
+            kind=ADJUSTMENT_KIND,
+            amount=quote.discount_amount,
+            effective_date=movement.date,
+            rule_snapshot={
+                "discount_pct": str(quote.discount_pct),
+                "cutoff_date": quote.cutoff_date.isoformat(),
+                "movement_date": movement.date.isoformat(),
+                "original_balance": str(quote.original_amount),
+                "net_amount": str(quote.net_amount),
+            },
+            reason="Descuento por pronto pago",
+            actor=actor,
+        )
+        store.add(adjustment)
+        await store.flush()
+        store.audit(
+            "charge_adjustment",
+            adjustment.id,
+            "early_payment_applied",
+            actor,
+            payload={
+                "charge_id": str(charge_id),
+                "payment_id": str(payment.id),
+                "discount_usd": str(quote.discount_amount),
+                "net_usd": str(quote.net_amount),
+            },
+        )
     await store.flush()
+    reasons = ["EARLY_PAYMENT_APPLIED"] if adjustments else []
     set_state(store, receipt, "MATCHED", actor)
     existing = await store.match(receipt.id)
     if existing:
         existing.state = "MATCHED_AUTO" if actor == "system" else "MATCHED_MANUAL"
         existing.bank_movement_id = movement_id
-        existing.reasons = []
+        existing.reasons = reasons
     else:
         store.add(
             Match(
@@ -69,7 +128,7 @@ async def _apply_match(
                 receipt_id=receipt.id,
                 bank_movement_id=movement_id,
                 state="MATCHED_AUTO" if actor == "system" else "MATCHED_MANUAL",
-                reasons=[],
+                reasons=reasons,
             )
         )
     store.event(
@@ -167,6 +226,7 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
         family = await store.family(receipt.family_id)
         if family is None:
             raise AppError(404, "FAMILY_NOT_FOUND", "Familia no encontrada")
+        student_count = len(await store.student_codes(receipt.family_id))
         decision = decide_match(
             extraction,
             candidates,
@@ -174,10 +234,26 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
             tolerance_cents=settings.match_tolerance_cents,
             date_tolerance_days=settings.match_date_tolerance_days,
             open_charge_balance=charge_for_auto[1] if charge_for_auto else Decimal("0.00"),
-            student_count=len(await store.student_codes(receipt.family_id)),
+            student_count=student_count,
             family_code=family.code,
             blurry_image=image_is_blurry(receipt),
         )
+        # Pronto pago: el monto no cuadra con el saldo completo, pero puede ser el neto con
+        # descuento. La elegibilidad se evalúa con la fecha del extracto bancario, no del OCR.
+        early_quote: tuple[UUID, EarlyPaymentQuote] | None = None
+        if decision.reasons == ("MULTI_STUDENT_OR_PARTIAL",) and decision.movement_id:
+            movement = await store.movement_by_id(decision.movement_id)
+            if movement is not None:
+                quotes = await quotes_for_charges(store, receipt.family_id, movement.date, charges)
+                early, charge_id = early_payment_decision(
+                    movement.amount,
+                    quotes,
+                    student_count,
+                    auto=bool(settings.early_payment_auto_reconcile),
+                )
+                if early is not None and charge_id is not None:
+                    decision = MatchDecision(early.state, early.reasons, decision.movement_id)
+                    early_quote = (charge_id, quotes[charge_id])
         detector: dict[str, object] = {}
         if get_settings().scoring_url:
             # Se evalúa siempre (también lo que ya va a revisión) para priorizar la bandeja.
@@ -227,11 +303,19 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
         if decision.state != "NEEDS_REVIEW" and (
             "error" in detector or (isinstance(detector_score, int) and detector_score > 30)
         ):
-            from app.domain.reconciliation import MatchDecision
-
             reason = "SCORING_UNAVAILABLE" if "error" in detector else "DETECTOR_REVIEW"
             decision = MatchDecision("NEEDS_REVIEW", (reason,), decision.movement_id)
-        if decision.state == "MATCHED_AUTO" and decision.movement_id and charge_for_auto:
+        if decision.state == "MATCHED_AUTO" and decision.movement_id and early_quote:
+            charge_id, quote = early_quote
+            await _apply_match(
+                store,
+                receipt,
+                decision.movement_id,
+                "system",
+                {charge_id: quote.net_amount},
+                {charge_id: quote},
+            )
+        elif decision.state == "MATCHED_AUTO" and decision.movement_id and charge_for_auto:
             await _apply_match(
                 store,
                 receipt,
@@ -287,7 +371,27 @@ async def resolve_receipt(
         if data.action == "APPROVE":
             if data.movement_id is None:
                 raise AppError(400, "MOVEMENT_REQUIRED", "Seleccione un movimiento")
-            await _apply_match(store, receipt, data.movement_id, actor, data.allocations)
+            adjustments: dict[UUID, EarlyPaymentQuote] = {}
+            if data.apply_early_payment_charge_ids:
+                # El descuento lo recalcula el backend contra la fecha del extracto bancario;
+                # nunca se acepta un monto de descuento enviado por el cliente.
+                movement = await store.movement_by_id(data.movement_id)
+                if movement is None:
+                    raise AppError(404, "MOVEMENT_NOT_FOUND", "Movimiento bancario no encontrado")
+                quotes = await quotes_for_charges(store, receipt.family_id, movement.date)
+                for charge_id in dict.fromkeys(data.apply_early_payment_charge_ids):
+                    quote = quotes.get(charge_id)
+                    if quote is None or not quote.eligible:
+                        raise AppError(
+                            400,
+                            "EARLY_PAYMENT_NOT_ELIGIBLE",
+                            "Ese cargo no tiene derecho al descuento por pronto pago "
+                            f"({quote.reason_code if quote else 'CHARGE_NOT_OPEN'})",
+                        )
+                    adjustments[charge_id] = quote
+            await _apply_match(
+                store, receipt, data.movement_id, actor, data.allocations, adjustments
+            )
         elif data.action == "REJECT":
             if not data.reason:
                 raise AppError(400, "REASON_REQUIRED", "Indique un motivo")
