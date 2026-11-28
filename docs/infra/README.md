@@ -120,7 +120,7 @@ cuando se agregan las claves: se revisan a mano.
 |---|---|
 | `WEBHOOK_HMAC_SECRET`, `SERVICE_API_KEY` | Los mismos valores del backend (los genera `gen-env.sh`) |
 | `GEMINI_API_KEYS` | Claves separadas por coma. Las de un mismo proyecto de Google comparten cuota: usar proyectos distintos |
-| `GEMINI_MODEL` | Por defecto `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Por defecto `gemini-3.1-flash-lite`. Acepta una lista separada por comas como respaldo (`modelo1,modelo2`): ante `404` (modelo retirado) o `503` (saturado) pasa al siguiente. `gemini-2.5-flash` ya no está disponible para cuentas nuevas |
 | `OCR_BANK_NAMES` | Opcional: nombres exactos de banco como vienen en los extractos, para que la conciliación coincida |
 
 Los nodos Code usan `$env` y `crypto`. Por eso el compose fija `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`
