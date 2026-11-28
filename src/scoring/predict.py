@@ -7,7 +7,7 @@ Uso (desde la raíz del repo):  python -m src.scoring.predict
 """
 
 import json
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 import pandas as pd
 
@@ -69,10 +69,10 @@ def scorear(
     pasado = fm[fm["mes"] < mes_objetivo]
     if pasado.empty:
         raise ValueError(f"No hay historial antes de {mes_objetivo}")
-    tasa = float(pasado["malo"].mean())
+    tasa, tasa_v = float(pasado["malo"].mean()), float(pasado["vencido"].mean())
     p = params()
     hs = historiales(fm, mes_objetivo)
-    evs = {rep: riesgo.evaluar(hist, p, tasa_base=tasa) for rep, hist in hs.items()}
+    evs = {rep: riesgo.evaluar(hist, p, tasa_base=tasa, tasa_base_v=tasa_v) for rep, hist in hs.items()}
     orden = riesgo.priorizar(evs, capacidad if capacidad is not None else len(evs))
     prioridad = {rep: i + 1 for i, rep in enumerate(orden)}
     filas = []
@@ -84,6 +84,8 @@ def scorear(
                 "representante_codigo": rep,
                 "mes_objetivo": mes_objetivo,
                 "prob_mora": ev.prob_mora,
+                "prob_no_pago": ev.prob_no_pago,
+                "confianza": ev.confianza,
                 "score": ev.score,
                 "semaforo": ev.nivel.lower(),
                 "nivel": ev.nivel,
@@ -107,21 +109,24 @@ def scorear(
 
 
 def proyeccion_recaudo(scores: pd.DataFrame) -> dict:
-    """Recaudo esperado a tiempo del mes objetivo (para la dirección)."""
-    total = sum(Decimal(str(v)) for v in scores["valor_total"])
-    riesgo_usd = sum(
-        Decimal(str(v)) * Decimal(str(p)) for v, p in zip(scores["valor_total"], scores["prob_mora"], strict=True)
-    )
+    """Proyección del mes objetivo para la dirección (montos en Decimal, devueltos como texto)."""
     q = Decimal("0.01")
-    a_tiempo = (total - riesgo_usd).quantize(q, rounding="ROUND_HALF_UP")
+    valores = [Decimal(str(v)) for v in scores["valor_total"]]
+    total = sum(valores, Decimal(0))
+    atraso = sum((v * Decimal(str(p)) for v, p in zip(valores, scores["prob_mora"], strict=True)), Decimal(0))
+    no_pago = sum((v * Decimal(str(p)) for v, p in zip(valores, scores["prob_no_pago"], strict=True)), Decimal(0))
+    a_tiempo = (total - atraso).quantize(q, rounding=ROUND_HALF_UP)
     return {
         "mes_objetivo": scores["mes_objetivo"].iloc[0],
         "familias": int(len(scores)),
         "por_semaforo": scores["semaforo"].value_counts().to_dict(),
+        "por_confianza": scores["confianza"].value_counts().to_dict(),
         "facturacion_usd": str(total.quantize(q)),
         "recaudo_a_tiempo_esperado_usd": str(a_tiempo),
         "usd_con_riesgo_de_atraso": str((total - a_tiempo).quantize(q)),
+        "usd_probablemente_no_cobrado": str(no_pago.quantize(q, rounding=ROUND_HALF_UP)),
         "pct_recaudo_a_tiempo": float((a_tiempo / total * 100).quantize(Decimal("0.1"))) if total else None,
+        "pct_cobrado_en_el_mes": float(((total - no_pago) / total * 100).quantize(Decimal("0.1"))) if total else None,
     }
 
 

@@ -20,6 +20,10 @@ from typing import Any
 DIA_LIMITE = 10
 DIA_AL_LIMITE = 8  # pagar del día 8 al 10 cuenta como "al límite"
 
+CONFIANZA_BAJA = "BAJA"  # 1-2 meses de historial
+CONFIANZA_MEDIA = "MEDIA"  # 3-4 meses
+CONFIANZA_ALTA = "ALTA"  # 5 o más meses
+
 NIVEL_VERDE = "VERDE"
 NIVEL_AMARILLO = "AMARILLO"
 NIVEL_ROJO = "ROJO"
@@ -59,24 +63,31 @@ class Factor:
 
 @dataclass(frozen=True)
 class Evaluacion:
-    prob_mora: float
+    prob_mora: float  # P(paga tarde o no paga el próximo mes)
     score: int  # 0..100
     nivel: str  # VERDE | AMARILLO | ROJO
     accion_sugerida: str
     factores: tuple[Factor, ...] = field(default_factory=tuple)
     modelo_version: str = ""
     ajuste_regla: str | None = None  # código de la regla de negocio que subió el nivel, si aplica
+    prob_no_pago: float | None = None  # P(deja la pensión vencida el próximo mes); None si el JSON no trae el modelo
+    confianza: str = CONFIANZA_ALTA
+    meses_historial: int = 0
 
 
-def features(historial: Sequence[MesFamilia], tasa_base: float, k_prior: float) -> dict[str, float]:
+def features(
+    historial: Sequence[MesFamilia], tasa_base: float, k_prior: float, tasa_base_v: float = 0.0
+) -> dict[str, float]:
     """Features con los meses recibidos (el llamador pasa solo meses anteriores al objetivo)."""
     if not historial:
         raise ValueError("HISTORIAL_VACIO")
     meses = sorted(historial, key=lambda m: m.mes)
     malos = sum(m.malo for m in meses)
+    vencidos = sum(m.vencido for m in meses)
     ultimo = meses[-1]
     return {
         "score_bayes": (malos + k_prior * tasa_base) / (len(meses) + k_prior),
+        "score_bayes_v": (vencidos + k_prior * tasa_base_v) / (len(meses) + k_prior),
         "hijos": float(ultimo.hijos),
         "valor_total": float(ultimo.valor_total),
         "malo_ult": 1.0 if ultimo.malo else 0.0,
@@ -89,6 +100,15 @@ def probabilidad(x: Mapping[str, float], params: Mapping[str, Any]) -> float:
     for nombre, w, mu, sd in zip(params["features"], params["coef"], params["mean"], params["scale"], strict=True):
         z += float(w) * (x[nombre] - float(mu)) / float(sd)
     return 1.0 / (1.0 + math.exp(-z))
+
+
+def confianza(meses_historial: int) -> str:
+    """Cuánto fiarse del score: con poco historial pesa más el promedio del colegio."""
+    if meses_historial <= 2:
+        return CONFIANZA_BAJA
+    if meses_historial <= 4:
+        return CONFIANZA_MEDIA
+    return CONFIANZA_ALTA
 
 
 def nivel(prob: float, umbrales: Mapping[str, float]) -> str:
@@ -120,10 +140,14 @@ def factores(historial: Sequence[MesFamilia]) -> tuple[Factor, ...]:
         out.append(Factor("PROMESA_INCUMPLIDA", "no cumplió una promesa de pago"))
     if any(m.abono_parcial for m in meses[-2:]):
         out.append(Factor("ABONO_PARCIAL", "hizo abonos parciales recientemente"))
+    if n <= 2:
+        out.append(Factor("HISTORIAL_CORTO", f"solo {n} mes(es) de historial: el score es orientativo"))
     if ultimo.hijos > 1:
         valor = ultimo.valor_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         out.append(Factor("VARIOS_HERMANOS", f"{ultimo.hijos} hermanos (USD {valor}/mes)"))
-    return tuple(out) or (Factor("HISTORIAL_PUNTUAL", "historial de pago puntual"),)
+    if not any(f.code != "HISTORIAL_CORTO" for f in out):
+        out.insert(0, Factor("HISTORIAL_PUNTUAL", "historial de pago puntual"))
+    return tuple(out)
 
 
 def _pago_al_limite(meses: Sequence[MesFamilia]) -> bool:
@@ -161,15 +185,25 @@ def _ajustar_por_reglas(nv: str, historial: Sequence[MesFamilia], reglas: Mappin
     return nv, None
 
 
-def evaluar(historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_base: float | None = None) -> Evaluacion:
+def evaluar(
+    historial: Sequence[MesFamilia],
+    params: Mapping[str, Any],
+    tasa_base: float | None = None,
+    tasa_base_v: float | None = None,
+) -> Evaluacion:
     """Evalúa una familia con su historial de meses cerrados.
 
-    `tasa_base` es la tasa de meses malos del colegio al corte; si no se pasa, se usa la
-    del entrenamiento guardada en `params`.
+    `tasa_base` / `tasa_base_v` son las tasas del colegio al corte (meses malos / meses
+    vencidos); si no se pasan, se usan las del entrenamiento guardadas en `params`.
     """
     base = float(params["tasa_base"]) if tasa_base is None else tasa_base
-    x = features(historial, base, float(params["k_prior"]))
+    np_params = params.get("no_pago")
+    if tasa_base_v is None:
+        tasa_base_v = float(np_params["tasa_base"]) if np_params else 0.0
+    x = features(historial, base, float(params["k_prior"]), tasa_base_v)
     p = probabilidad(x, params)
+    # P(no paga) ≤ P(atraso): no pagar es un caso particular de no pagar a tiempo
+    p_np = min(probabilidad(x, np_params), p) if np_params else None
     reglas = {**REGLAS_POR_DEFECTO, **params.get("reglas", {})}
     nv, regla = _ajustar_por_reglas(nivel(p, params["umbrales"]), historial, reglas)
     return Evaluacion(
@@ -180,6 +214,9 @@ def evaluar(historial: Sequence[MesFamilia], params: Mapping[str, Any], tasa_bas
         factores=factores(historial),
         modelo_version=str(params.get("version", "")),
         ajuste_regla=regla,
+        prob_no_pago=None if p_np is None else round(p_np, 3),
+        confianza=confianza(len(historial)),
+        meses_historial=len(historial),
     )
 
 
