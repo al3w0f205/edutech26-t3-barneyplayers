@@ -620,6 +620,7 @@ tbody tr:hover {
   cursor: pointer;
 }
 .password button { position: absolute; top: 2px; right: 2px; padding: 0 12px; font-size: var(--em-texto-14); }
+.login-link { display: inline-flex; align-items: center; min-height: var(--em-alto-control); font-weight: 700; }
 .link-button { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .login-alt { padding-top: var(--em-esp-2); border-top: 1px solid var(--em-divisor); }
 .login-panel { display: flex; flex-direction: column; justify-content: center; padding: var(--em-esp-6) var(--em-esp-5); background: var(--em-grafito); color: var(--em-texto-sobre-oscuro); }
@@ -670,6 +671,24 @@ tbody tr:hover {
   }
   .shell {
     grid-template-rows: auto 1fr;
+  }
+  /* Barra compacta: marca y salida arriba, secciones en una fila desplazable. */
+  .sidebar {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--em-esp-1);
+    padding: 8px 12px;
+  }
+  .sidebar > ul {
+    order: 1;
+    flex-direction: row;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .sidebar > ul > li > a {
+    gap: var(--em-esp-1);
+    white-space: nowrap;
   }
   .sidebar .subcases {
     display: none;

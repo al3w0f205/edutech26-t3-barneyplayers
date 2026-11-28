@@ -184,9 +184,12 @@ async def login_session(
 async def google_start(
     school_id: UUID, request: Request, session: AsyncSession = Depends(get_session)
 ) -> RedirectResponse:
-    await limit(request, session, "google")
-    async with session.begin():
-        raw, redirect = await begin_google(session, school_id)
+    try:
+        await limit(request, session, "google")
+        async with session.begin():
+            raw, redirect = await begin_google(session, school_id)
+    except AppError as exc:
+        return google_error(exc)
     response = RedirectResponse(redirect, status_code=303)
     auth_cookie(response, OIDC_COOKIE, raw, 300)
     return response
@@ -198,6 +201,23 @@ async def google_callback(
     code: str = "",
     state: str = "",
     session: AsyncSession = Depends(get_session),
+) -> RedirectResponse:
+    try:
+        return await finish_google(request, code, state, session)
+    except AppError as exc:
+        return google_error(exc)
+
+
+def google_error(exc: AppError) -> RedirectResponse:
+    """El navegador llega aquí navegando: vuelve al login en vez de mostrar JSON."""
+    log.info("google_login_failed", code=exc.code)
+    response = RedirectResponse(f"/login?error={exc.code}", status_code=303)
+    response.delete_cookie(OIDC_COOKIE)
+    return response
+
+
+async def finish_google(
+    request: Request, code: str, state: str, session: AsyncSession
 ) -> RedirectResponse:
     await limit(request, session, "google-callback")
     cookie = request.cookies.get(OIDC_COOKIE, "")

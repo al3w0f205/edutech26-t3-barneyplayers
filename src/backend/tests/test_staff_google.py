@@ -6,6 +6,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from app.api.v1 import auth
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.services import staff_google
@@ -59,3 +60,24 @@ async def test_google_requires_signed_token_and_expected_workspace(
     claims["hd"] = "another.example"
     with pytest.raises(AppError):
         await staff_google.google_identity("code", "expected", "verifier")
+
+
+@pytest.mark.parametrize(
+    ("email", "hosted", "required", "allowed"),
+    [
+        ("staff@gmail.com", None, "", True),
+        ("staff@school.example", "school.example", "", True),
+        ("staff@school.example", None, "", False),
+        ("staff@gmail.com", None, "school.example", False),
+        ("staff@school.example", "school.example", "school.example", True),
+        ("staff@other.example", "other.example", "school.example", False),
+    ],
+)
+def test_google_domain_rule(email: str, hosted: str | None, required: str, allowed: bool) -> None:
+    assert staff_google.allowed_domain(email, hosted, required) is allowed
+
+
+def test_google_error_returns_to_login() -> None:
+    response = auth.google_error(AppError(403, "GOOGLE_STAFF_NOT_AUTHORIZED", "No autorizada"))
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login?error=GOOGLE_STAFF_NOT_AUTHORIZED"

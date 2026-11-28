@@ -2,6 +2,7 @@ import '@fontsource-variable/hanken-grotesk'
 import { StrictMode, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Acceso } from './pages/Acceso'
 import { Enviar } from './pages/Enviar'
 import { Extractos } from './pages/Extractos'
 import { Inicio } from './pages/Inicio'
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
       <SessionProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/acceso" element={<Acceso />} />
           <Route path="/enviar" element={<Enviar />} />
           <Route path="/" element={<Staff><Inicio /></Staff>} />
           <Route path="/revision/:id?" element={<Staff><Revision /></Staff>} />

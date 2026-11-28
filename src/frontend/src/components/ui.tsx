@@ -45,9 +45,13 @@ export function StateChip({ state }: { state: string }) {
 
 export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void }) {
   const code = error instanceof ApiError ? error.code : 'ERROR'
+  const wait = error instanceof ApiError ? error.retryAfter : undefined
   return (
     <div className="note note-error" role="alert">
-      <span>{errorLabel(code)}</span>
+      <span>
+        {errorLabel(code)}
+        {wait !== undefined && ` Podrás reintentar en ${wait < 60 ? `${wait} s` : `${Math.ceil(wait / 60)} min`}.`}
+      </span>
       {retry && (
         <button type="button" className="button button-secondary" onClick={retry}>
           Reintentar

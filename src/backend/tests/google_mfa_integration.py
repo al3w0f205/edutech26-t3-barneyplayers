@@ -40,13 +40,14 @@ async def run() -> None:
             query = parse_qs(urlparse(start.headers["location"]).query)
             assert query["code_challenge_method"] == ["S256"]
             wrong = await browser.get("auth/google/callback", params={"code": "mock", "state": "x"})
-            assert wrong.status_code == 400
+            assert wrong.headers["location"] == "/login?error=GOOGLE_STATE_INVALID"
             params = {"code": "mock", "state": query["state"][0]}
             callback = await browser.get("auth/google/callback", params=params)
             assert callback.status_code == 303, callback.text
             assert callback.headers["location"] == "/login?mfa=1"
             assert (await browser.get("me")).status_code == 401
-            assert (await browser.get("auth/google/callback", params=params)).status_code == 400
+            reused = await browser.get("auth/google/callback", params=params)
+            assert reused.headers["location"] == "/login?error=GOOGLE_STATE_INVALID"
             assert send.await_args
             email_code, recipient = send.await_args.args
             assert recipient == email

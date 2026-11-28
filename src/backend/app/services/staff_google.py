@@ -23,13 +23,7 @@ def configuration() -> Settings:
     redirect = urlparse(settings.google_redirect_uri)
     local = settings.app_env == "development" and redirect.hostname in {"localhost", "127.0.0.1"}
     if (
-        not all(
-            (
-                settings.google_client_id,
-                settings.google_client_secret,
-                settings.google_workspace_domain,
-            )
-        )
+        not all((settings.google_client_id, settings.google_client_secret))
         or (redirect.scheme != "https" and not (local and redirect.scheme == "http"))
         or not redirect.hostname
         or redirect.path != "/api/v1/auth/google/callback"
@@ -57,6 +51,7 @@ async def begin_google(session: AsyncSession, school: UUID) -> tuple[str, str]:
             "payload": json.dumps({"school": str(school), "nonce": nonce, "verifier": verifier}),
         },
     )
+    domain = settings.google_workspace_domain
     params = urlencode(
         {
             "client_id": settings.google_client_id,
@@ -67,7 +62,7 @@ async def begin_google(session: AsyncSession, school: UUID) -> tuple[str, str]:
             "nonce": nonce,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
-            "hd": settings.google_workspace_domain,
+            **({"hd": domain} if domain else {"prompt": "select_account"}),
         }
     )
     return raw, f"https://accounts.google.com/o/oauth2/v2/auth?{params}"
@@ -84,6 +79,16 @@ async def consume_google(session: AsyncSession, raw: str) -> tuple[UUID, str, st
     if not isinstance(payload, dict):
         raise AppError(400, "GOOGLE_STATE_INVALID", "Vuelve a iniciar sesión con Google")
     return UUID(payload["school"]), str(payload["nonce"]), str(payload["verifier"])
+
+
+def allowed_domain(email: str, hosted: object, required: str) -> bool:
+    """Con dominio configurado exige ese Workspace; sin él, Gmail o cualquier Workspace.
+
+    En ambos casos la cuenta debe existir antes en app_user (staff_google_user).
+    """
+    if required:
+        return hosted == required
+    return email.lower().endswith("@gmail.com") or bool(hosted)
 
 
 async def google_identity(code: str, nonce: str, verifier: str) -> tuple[str, str]:
@@ -120,12 +125,12 @@ async def google_identity(code: str, nonce: str, verifier: str) -> tuple[str, st
         if (
             claims["nonce"] != nonce
             or claims.get("email_verified") is not True
-            or claims.get("hd") != settings.google_workspace_domain
             or claims.get("azp", settings.google_client_id) != settings.google_client_id
             or not isinstance(email, str)
             or len(email) > 250
             or not isinstance(subject, str)
             or not 0 < len(subject) <= 255
+            or not allowed_domain(email, claims.get("hd"), settings.google_workspace_domain)
         ):
             raise ValueError("Identidad de Google no permitida")
         return subject, email.lower()

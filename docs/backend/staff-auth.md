@@ -61,6 +61,11 @@ instancias mediante la misma base de datos.
 
 ## Google y verificación con dos códigos
 
+- `GOOGLE_WORKSPACE_DOMAIN` es opcional. Con valor, solo entra ese dominio.
+  Vacío, se admiten cuentas `@gmail.com` o de cualquier Workspace. En ambos
+  casos el correo debe estar autorizado antes con `staff_access invite`.
+- Si el inicio con Google falla, el backend redirige a `/login?error=CODIGO`.
+
 - Crea un cliente OAuth web en Google y configura `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`, `GOOGLE_WORKSPACE_DOMAIN` y `GOOGLE_REDIRECT_URI`.
   La URI debe ser HTTPS y terminar en `/api/v1/auth/google/callback` en el

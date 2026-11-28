@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { demo } from './api/demo'
 import { request, token } from './api/http'
 import { live } from './api/live'
+import { Loading } from './components/ui'
 import type { DataSource, ReviewCase, Role, Session } from './api/types'
 
 const SESSION_KEY = 'edumatch.session'
 // UUID público del colegio sintético (README, sección 9). Configurable al compilar.
-const SCHOOL_ID = import.meta.env.VITE_SCHOOL_ID ?? '900cb965-4e11-55ba-8e09-07281583c7df'
+export const SCHOOL_ID = import.meta.env.VITE_SCHOOL_ID ?? '900cb965-4e11-55ba-8e09-07281583c7df'
 export const STAFF: Role[] = ['ADMIN', 'COLECTURIA', 'DIRECCION']
 
 interface Queue {
@@ -20,11 +21,16 @@ interface Value {
   session: Session | null
   source: DataSource
   queue: Queue
-  login: (email: string, password: string) => Promise<Session>
+  /** Devuelve 'mfa' cuando faltan los dos códigos de verificación. */
+  login: (email: string, password: string) => Promise<'ok' | 'mfa'>
+  verifyMfa: (appCode: string, emailCode: string) => Promise<void>
   loginGuardian: (code: string) => Promise<Session>
   enterDemo: () => void
   logout: () => void
 }
+
+/** Revoca la cookie del personal en el servidor. */
+const endCookieSession = () => request('/auth/logout', { method: 'POST' })
 
 const Context = createContext<Value | null>(null)
 
@@ -46,26 +52,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession(next)
   }, [])
 
-  const logout = useCallback(() => {
+  const expire = useCallback(() => {
     token.clear()
     save(null)
   }, [save])
 
   useEffect(() => {
-    window.addEventListener('edumatch:expired', logout)
-    return () => window.removeEventListener('edumatch:expired', logout)
-  }, [logout])
+    window.addEventListener('edumatch:expired', expire)
+    return () => window.removeEventListener('edumatch:expired', expire)
+  }, [expire])
 
-  const start = useCallback(
-    async (accessToken: string) => {
-      token.set(accessToken)
-      const me = await request<{ role: Role; family_id: string | null }>('/me')
-      const next: Session = { mode: 'live', role: me.role, familyId: me.family_id }
-      save(next)
-      return next
-    },
-    [save],
-  )
+  const logout = useCallback(() => {
+    // Demostración y representantes no usan cookie.
+    if (session?.mode !== 'live' || token.get()) return expire()
+    endCookieSession().then(expire, () =>
+      // Si el servidor no revocó la cookie, la sesión sigue abierta: hay que decirlo.
+      window.alert('No se pudo cerrar la sesión. Revisa la conexión e inténtalo de nuevo.'),
+    )
+  }, [session, expire])
+
+  const start = useCallback(async () => {
+    const me = await request<{ role: Role; family_id: string | null }>('/me')
+    const next: Session = { mode: 'live', role: me.role, familyId: me.family_id }
+    save(next)
+    return next
+  }, [save])
+
+  // Al cargar (también al volver de Google) se pregunta al servidor quién es.
+  const [ready, setReady] = useState(() => stored()?.mode === 'demo')
+  useEffect(() => {
+    if (ready) return
+    start()
+      .catch(expire)
+      .finally(() => setReady(true))
+  }, [ready, start, expire])
 
   const queue = useQueue(source, session !== null && STAFF.includes(session.role) && session.role !== 'DIRECCION')
 
@@ -76,19 +96,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       queue,
       async login(email, password) {
         token.clear()
-        const result = await request<{ access_token: string }>('/auth/login', {
+        const result = await request<{ status: string }>('/auth/session', {
           method: 'POST',
           json: { school_id: SCHOOL_ID, email, password },
         })
-        return start(result.access_token)
+        if (result.status === 'mfa_required') return 'mfa'
+        await start()
+        return 'ok'
+      },
+      async verifyMfa(appCode, emailCode) {
+        token.clear()
+        await request('/auth/mfa/verify', { method: 'POST', json: { app_code: appCode, email_code: emailCode } })
+        await start()
       },
       async loginGuardian(code) {
         token.clear()
+        // Una cookie de personal que quedara abierta no debe sobrevivir en este equipo.
+        await endCookieSession()
         const result = await request<{ access_token: string }>('/auth/guardian-token', {
           method: 'POST',
           json: { token: code },
         })
-        return start(result.access_token)
+        token.set(result.access_token)
+        return start()
       },
       enterDemo() {
         token.clear()
@@ -99,7 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [session, source, queue, start, save, logout],
   )
 
-  return <Context.Provider value={value}>{children}</Context.Provider>
+  return <Context.Provider value={value}>{ready ? children : <Loading />}</Context.Provider>
 }
 
 function useQueue(source: DataSource, enabled: boolean): Queue {

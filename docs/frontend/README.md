@@ -11,6 +11,33 @@ Rama: `frontend` · Código previsto: `src/frontend/` · Documentación: `docs/f
 - **Identidad visual:** [`identidad-visual.md`](identidad-visual.md) y [`tokens.css`](tokens.css).
 - **Qué falta:** [`pendientes.md`](pendientes.md) y [`pedidos-al-equipo.md`](pedidos-al-equipo.md).
 
+## Inicio de sesión con el backend real
+
+El personal entra con cookie (`/auth/session`) o con Google; los representantes siguen con código y Bearer. Contrato: [`staff-auth.md`](../backend/staff-auth.md).
+
+En `.env` de la raíz, para probar en `http://localhost` con Docker:
+
+```
+APP_ENV=development
+CORS_ORIGINS=http://localhost
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost/api/v1/auth/google/callback
+GOOGLE_WORKSPACE_DOMAIN=
+STAFF_MFA_REQUIRED=false
+```
+
+Genera antes `.env` con `infra/scripts/gen-env.sh` y completa esos valores (sustituye el `APP_ENV` que ya trae). Después:
+
+```bash
+docker compose --profile backend --profile frontend --profile scoring up -d --build
+docker compose --profile seed run --rm backend-seed
+docker compose --profile backend exec backend python -m scripts.staff_access invite \
+  --school 900cb965-4e11-55ba-8e09-07281583c7df --email CORREO --role ADMIN
+```
+
+El último comando devuelve un código para `/acceso`. Con ese correo ya autorizado también funciona Google. Con `npm run dev`, `CORS_ORIGINS` debe ser `http://localhost:3000`.
+
 ## Alcance
 
 El frontend **solo muestra**: no concilia ni calcula riesgo o planes. Al aprobar, la persona indica a qué pensiones se aplica el movimiento y el backend lo valida.
