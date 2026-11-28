@@ -22,6 +22,8 @@ JWT_SECRET=$(rand 32)
 SERVICE_API_KEY=$(rand 32)
 WEBHOOK_HMAC_SECRET=$(rand 32)
 SEED_ADMIN_PASSWORD=$(rand 24)
+# Personal que el seed da de alta en cada reinicio de la base: correo:ROL,correo:ROL
+SEED_STAFF=
 N8N_WEBHOOK_URL=http://n8n:5678/webhook/edumatch-ocr
 DEEPSEEK_API_KEY=
 SMTP_PASSWORD=

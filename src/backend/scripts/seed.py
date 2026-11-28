@@ -1,8 +1,14 @@
-"""Load the official synthetic school data once. Requires SEED_ADMIN_PASSWORD."""
+"""Load the official synthetic school data once. Requires SEED_ADMIN_PASSWORD.
+
+SEED_STAFF (opcional) da de alta al personal en cada carga, para que un reinicio de la base no
+borre los accesos: `correo:ROL,correo:ROL` con ROL en ADMIN, COLECTURIA o DIRECCION. Entran con
+Google o piden una contraseña con `python -m scripts.staff_access reset`.
+"""
 
 import asyncio
 import csv
 import os
+import secrets
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -38,6 +44,25 @@ def stable_id(kind: str, key: str) -> UUID:
     return uuid5(SCHOOL_ID, f"{kind}:{key}")
 
 
+STAFF_ROLES = {"ADMIN", "COLECTURIA", "DIRECCION"}
+
+
+def staff_from_env(raw: str) -> list[tuple[str, str]]:
+    """`correo:ROL,correo:ROL` → [(correo, ROL)], sin repetir correos ni aceptar roles extraños."""
+    staff: dict[str, str] = {}
+    for item in raw.replace(";", ",").split(","):
+        if not item.strip():
+            continue
+        email, _, role = item.strip().rpartition(":")
+        email, role = email.strip().lower(), role.strip().upper()
+        if email.count("@") != 1 or len(email) > 250 or role not in STAFF_ROLES:
+            raise SystemExit(f"SEED_STAFF inválido: {item.strip()!r} (usa correo:ROL)")
+        if email == "demo@example.test":
+            continue
+        staff[email] = role
+    return sorted(staff.items())
+
+
 def rows(name: str) -> list[dict[str, str]]:
     with (DATA / name).open(encoding="utf-8-sig", newline="") as file:
         return list(csv.DictReader(file))
@@ -47,6 +72,7 @@ async def seed() -> None:
     password = os.environ.get("SEED_ADMIN_PASSWORD")
     if not password or len(password) < 12:
         raise SystemExit("Defina SEED_ADMIN_PASSWORD (mínimo 12 caracteres)")
+    staff = staff_from_env(os.environ.get("SEED_STAFF", ""))
     async with session_factory() as session, session.begin():
         existing = await session.scalar(select(School).where(School.id == SCHOOL_ID))
         if existing:
@@ -63,6 +89,16 @@ async def seed() -> None:
                 role="ADMIN",
             )
         )
+        for email, role in staff:
+            session.add(
+                AppUser(
+                    school_id=SCHOOL_ID,
+                    email=email,
+                    # Contraseña al azar: entran con Google o con un enlace de staff_access reset.
+                    password_hash=hash_password(secrets.token_urlsafe(48)),
+                    role=role,
+                )
+            )
         students = rows("estudiantes.csv")
         guardians = sorted({row["representante_codigo"] for row in students})
         for code in guardians:
@@ -163,7 +199,10 @@ async def seed() -> None:
         session.add_all(payments)
         await session.flush()
         session.add_all(allocations)
-    print(f"Datos cargados. school_id={SCHOOL_ID}; usuario=demo@example.test")
+    print(
+        f"Datos cargados. school_id={SCHOOL_ID}; usuario=demo@example.test; "
+        f"personal adicional: {len(staff)}"
+    )
 
 
 if __name__ == "__main__":

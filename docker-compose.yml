@@ -57,6 +57,7 @@ x-backend-runtime: &backend-runtime
     SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     SMTP_FROM: ${SMTP_FROM:-}
     SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    SMTP_ALLOWED_RECIPIENTS: ${SMTP_ALLOWED_RECIPIENTS:-}
     TZ: America/Guayaquil
   volumes:
     - ./data:/data:ro
@@ -174,6 +175,7 @@ services:
       <<: *backend-environment
       SEED_DATA_DIR: /data/dataset-ficticio-colegio
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_STAFF: ${SEED_STAFF:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_starttls: bool = True
+    # Si no está vacío, solo se envía a estos correos o dominios (`ana@x.ec,@colegio.ec`).
+    # Sirve para la demo con un SMTP real: las familias del dataset tienen correos ficticios.
+    smtp_allowed_recipients: str = ""
     deepseek_api_key: str = ""
     deepseek_model: str = "deepseek-flash"
     deepseek_base_url: str = "https://api.deepseek.com"
