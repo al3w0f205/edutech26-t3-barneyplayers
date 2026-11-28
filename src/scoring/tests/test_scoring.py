@@ -312,3 +312,17 @@ def test_api_accion_familia():
     assert len(r["escenarios_pagando_a_tiempo"]) == 6
     assert c.get("/scores/REP-001/accion").json()["borrador_mensaje"] is None  # verde: sin preventivo
     assert c.get("/scores/REP-999/accion").status_code == 404
+
+
+def test_capacidad_por_canal_y_feriados_por_defecto():
+    from datetime import date
+
+    from src.scoring import proyeccion
+
+    wa = proyeccion.capacidad_optima(canal="whatsapp")
+    llamada = proyeccion.capacidad_optima(canal="llamada")
+    assert Decimal(wa["costo_por_contacto_usd"]) < Decimal(llamada["costo_por_contacto_usd"])
+    with pytest.raises(ValueError):
+        proyeccion.capacidad_optima(canal="paloma")
+    assert date(2026, 2, 16) in riesgo.FERIADOS_NACIONALES  # Carnaval 2026
+    assert all(d.weekday() < 5 for d in (riesgo.fecha_contacto(f"2026-{m:02d}", "ROJO") for m in range(1, 13)))

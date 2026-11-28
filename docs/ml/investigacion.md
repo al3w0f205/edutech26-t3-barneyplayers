@@ -64,6 +64,23 @@ El simulador asumía que el 30 % de los contactos evita el no pago. La literatur
 y estable al 20 % de las familias a no recibir contacto preventivo durante el piloto. Así se mide la
 efectividad real. Quien pida ayuda o un plan nunca queda sin atención.
 
+### Costos de contacto en Ecuador y calendario
+| Canal | Costo por contacto | Fuente |
+|---|---|---|
+| WhatsApp Business, categoría "utility" (región Rest of Latin America) | USD 0.0113 por mensaje, desde oct-2026 | Meta, vía tarifarios de proveedores [S] |
+| SMS masivo | ~USD 0.03–0.05 + IVA del 15 % | BulkGate y proveedores locales [S] |
+| Llamada de colecturía (10 min) | ~USD 0.45 | SBU 2026 de USD 482 (Extra.ec [S]) + cargas ≈ USD 2.7/h (estimación) |
+
+Con cualquiera de los tres canales, **conviene contactar a todas las familias en amarillo y rojo**
+(49 por mes): el beneficio esperado por familia supera largamente el costo
+(`/capacidad-optima?canal=whatsapp`).
+
+`fecha_contacto()` usa por defecto los feriados nacionales efectivos:
+- 2026, según El Comercio (13-ene-2026) [L].
+- 2027 hasta junio, según Primicias (06-nov-2026) [L].
+
+Los feriados locales los agrega el backend.
+
 ### ¿Cuánto piloto hace falta para medir la efectividad?
 Es un análisis de potencia de un A/B entre familias amarillo/rojo contactadas y el grupo de
 control del 20 %. Supuestos: tasa de atraso esperada de 37.7 % entre las familias marcadas,
