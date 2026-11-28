@@ -1,9 +1,13 @@
+from datetime import date
 from uuid import uuid4
 
 import httpx
 import pytest
 
+from app.api.v1 import statements as statements_api
+from app.core.config import get_settings
 from app.core.security import Principal, create_token
+from app.core.time import real_today
 from app.main import app
 
 
@@ -79,7 +83,9 @@ async def test_plan_simulation_is_for_direction_only_and_validates_input() -> No
 
 
 @pytest.mark.asyncio
-async def test_bank_movement_and_demo_statements_validate_role_and_input() -> None:
+async def test_bank_movement_and_demo_statements_validate_role_and_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     school = uuid4()
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/statements"
@@ -100,6 +106,15 @@ async def test_bank_movement_and_demo_statements_validate_role_and_input() -> No
         assert await post("COLECTURIA", "/movement", {**good, "amount": "-5"}) == 422
         assert await post("COLECTURIA", "/movement", {**good, "reference": "=CMD()"}) == 422
         assert await post("COLECTURIA", "/movement", {**good, "date": "2999-01-01"}) == 400
+
+        # Con la fecha de negocio de la demo en enero, una transferencia real de hoy se acepta.
+        async def imported(*_: object) -> dict[str, object]:
+            return {"inserted": 1, "duplicates_ignored": 0, "matched_now": 0}
+
+        monkeypatch.setattr(statements_api, "import_and_reconcile", imported)
+        monkeypatch.setattr(get_settings(), "business_date", date(2026, 1, 28))
+        today = real_today().isoformat()
+        assert await post("COLECTURIA", "/movement", {**good, "date": today}) == 200
         assert await post("DIRECCION", "/demo/dia1") == 403
         assert await post("COLECTURIA", "/demo/dia3") == 422
         assert await post("COLECTURIA", "/demo/dia1") == 404  # no es el colegio de la demo

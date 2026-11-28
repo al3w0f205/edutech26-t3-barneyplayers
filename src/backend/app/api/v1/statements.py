@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.errors import AppError
 from app.core.security import Principal, require_roles
-from app.core.time import today_guayaquil
+from app.core.time import real_today, today_guayaquil
 from app.repositories.store import Store
 from app.services.promises import update_family_promises
 from app.services.reconciliation import reconcile_receipt
@@ -74,7 +74,9 @@ async def post_movement(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, object]:
     """Registra un movimiento del banco como un extracto de una fila y cruza los pendientes."""
-    if data.date > today_guayaquil():
+    # Fecha real, no la de negocio: en la demo (BUSINESS_DATE en enero) una transferencia
+    # real de hoy no es "futura".
+    if data.date > max(today_guayaquil(), real_today()):
         raise AppError(400, "FUTURE_DATE_INVALID", "La fecha del movimiento no puede ser futura")
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
