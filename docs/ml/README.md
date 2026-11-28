@@ -65,6 +65,62 @@ No necesita variables de entorno ni base de datos: lee el CSV oficial de
   - **Colecturía y dirección** ven el detalle.
   - El perfil lo pone el backend desde la sesión, nunca el usuario.
 
+## Plan de pagos según cómo paga la familia
+`prescripcion.plan_recomendado` lee el **patrón de pago** y propone un calendario concreto, con
+fechas y montos en `Decimal`. El total del mes no cambia: solo cambia cómo y cuándo se paga.
+
+| Patrón | Familias | Plan |
+|---|---|---|
+| Atraso fijo (paga siempre cerca del mismo día, después del 10) | 7 | Pensión en dos partes: día 10 y día de su ingreso |
+| Alternado (un mes sí, otro no) | 3 | Pagos quincenales (días 10 y 25) |
+| Acumula pensiones vencidas | 8 | Regularización: pensión más cuotas, con cuota extra ≤ una pensión |
+| Deterioro reciente | 5 | Regularización o pagos quincenales, más contacto |
+| Puntual / ocasional | 181 | Pago normal con recordatorio |
+
+El **chatbot del padre** (`mi_estado_de_pago`) usa esto para responder con:
+- su mes;
+- las opciones A/B/C comparadas ("4 cuotas de USD 92.50, al día en mayo");
+- el pago en dos partes con fechas;
+- consejos según su caso;
+- cuánto apartar para la matrícula del próximo año (≤ 75 % de la pensión);
+- botones de siguiente paso.
+
+Nunca menciona su riesgo. **Colecturía** recibe un `guion_llamada` con los datos, qué ofrecer, cómo
+responder objeciones y qué no decir (LOEI, LODC, LOPDP).
+
+## Detector de comprobantes sospechosos
+`comprobantes.py` es puro, para `app/domain`; `forense.py` calcula las señales de imagen con Pillow.
+Da un score de 0–100 con códigos de razón, y `POST /comprobantes/evaluar` recibe los campos del OCR,
+el contexto del backend y opcionalmente la imagen. Un comprobante nunca se concilia solo: el extracto
+es la fuente de verdad, y si el extracto aún no cubre la fecha, el comprobante queda en
+`ESPERAR_EXTRACTO` sin acusar a nadie.
+
+Medición sobre un set sintético de 40 comprobantes (`comprobantes_sinteticos.py`). Son 24 legítimos
+y 16 alterados: monto editado, editado con Photoshop, duplicado recortado, reenvío recomprimido,
+referencia inventada, fecha imposible, fecha futura y formato de referencia inválido.
+
+| Métrica | Resultado |
+|---|---|
+| Fraudes detectados | **16/16 (100 %)** |
+| Falsas alarmas en legítimos | **0/24** |
+| Legítimos conciliados automáticamente | 22/22 (los 2 pendientes esperan el extracto) |
+| Fraudes conciliados por error | **0** |
+
+**Hallazgos honestos:**
+- **El hash perceptual de la imagen no sirve para comprobantes:** dos comprobantes *distintos* del
+  mismo banco, monto y fecha quedan a distancia 0–4, y un reenvío recomprimido de la *misma* captura a
+  5–30. Por eso está desactivado.
+- **El ELA tampoco separa** en este set: legítimos hasta 3.8, editados entre 3.4 y 3.7. También está
+  desactivado; se reportan como dato hasta calibrarlos con comprobantes reales.
+- **Lo que detecta de verdad:**
+  - cruce con el extracto (monto o fecha distinta, referencia inexistente);
+  - referencia ya usada, que es como el `UNIQUE` del backend;
+  - SHA-256 exacto;
+  - consistencia de fecha, formato y monto;
+  - metadatos de un editor de fotos.
+- **Límite:** el set es pequeño y lo creamos nosotros. Mide ataques burdos, no falsificaciones
+  profesionales. Por eso la decisión final siempre la da el extracto y, si hay duda, una persona.
+
 ## Qué expone
 | Método | Ruta | Para quién |
 |---|---|---|
@@ -75,6 +131,8 @@ No necesita variables de entorno ni base de datos: lee el CSV oficial de
 | GET | `/roi` · `/capacidad-optima` | pitch / dirección |
 | GET | `/equidad` | auditoría |
 | GET | `/scores/{REP}/accion` | colecturía: mejor acción, plan, fecha de contacto, borrador de mensaje, riesgo de retiro |
+| GET | `/panel-rector` | dirección: panel completo (secciones A–F) en una sola llamada |
+| POST | `/comprobantes/evaluar` · GET `/comprobantes/reporte` | backend: score del comprobante · medición del detector |
 | GET | `/retiro` | dirección: familias en riesgo de retiro y pensiones en juego |
 | GET | `/simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0` | dirección: ¿qué pasa si...? |
 | GET | `/chatbot/herramientas` · POST `/chatbot/ejecutar` | backend: herramientas del chatbot por perfil |

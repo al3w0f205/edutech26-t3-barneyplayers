@@ -15,6 +15,13 @@ temporal: el modelo predice meses que no vio.
   cuesta dinero al colegio."
 - **Conversa:** un chatbot con herramientas por perfil. El padre ve su plan, nunca su "riesgo".
 
+## Detector de comprobantes (si preguntan por fraude)
+- En un set sintético de 40 comprobantes: **16/16 fraudes detectados, 0 falsas alarmas, 0 fraudes
+  conciliados**.
+- Lo honesto: la imagen sola no basta. El hash perceptual y el ELA no distinguen comprobantes con la
+  misma plantilla. Lo que protege de verdad es **cruzar contra el extracto del banco** y que cada
+  referencia se use una sola vez.
+
 ## Una frase
 > "Llamando solo al 20 % de las familias encontramos a la mitad de los morosos, proyectamos la caja
 > con 91 % de cobro y auditamos que el modelo no discrimine. Además, nunca decide solo: sugiere un
