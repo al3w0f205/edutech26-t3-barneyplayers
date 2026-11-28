@@ -10,7 +10,7 @@ Una herramienta de colecturía sobria: grafito, blanco y gris claro. El color se
 
 1. **El color significa algo.** La interfaz es casi monocroma. El miel aparece solo cuando un caso espera a una persona; el rojo, solo en la acción de rechazar.
 2. **Los datos mandan.** Las cifras son grandes y tabulares, y van alineadas a la derecha en las tablas. Cada bloque dice una cosa.
-3. **Profundidad por borde, no por sombra.** Las tarjetas blancas tienen un borde de 1 px sobre un fondo gris. No hay sombras.
+3. **Profundidad sutil.** Las tarjetas blancas tienen un borde de 1 px sobre un fondo gris y una sombra muy suave (`--em-sombra-tarjeta`). La barra superior lleva una sombra todavía más ligera. Nada de sombras marcadas.
 4. **Decide una persona.** La interfaz muestra resultados ya resueltos por el backend y lo dice una sola vez, en el bloque de decisión.
 5. **Sin relleno.** Nada de frases repetidas, chips decorativos, flechas en enlaces, mayúsculas, puntos medios entre datos ni iconos de adorno en cada tarjeta.
 
