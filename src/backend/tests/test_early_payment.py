@@ -7,6 +7,7 @@ from hypothesis import strategies as st
 
 from app.domain.early_payment import (
     EarlyPaymentPolicy,
+    EarlyPaymentQuote,
     early_payment_decision,
     format_early_payment_clause,
     quote_early_payment,
@@ -30,7 +31,7 @@ def quote(
     concept: str = "PENSION",
     overdue: bool = False,
     policy: EarlyPaymentPolicy = POLICY,
-):  # type: ignore[no-untyped-def]
+) -> EarlyPaymentQuote:
     return quote_early_payment(
         Decimal(amount),
         Decimal(balance or amount),

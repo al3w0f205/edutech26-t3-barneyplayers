@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -57,6 +58,25 @@ class SchoolSettings(ScopedMixin, Base):
     reminder_days_before_due: Mapped[int] = mapped_column(Integer, default=5)
     contact_min_days_between: Mapped[int] = mapped_column(Integer, default=7)
     plan_offer_min_days_overdue: Mapped[int] = mapped_column(Integer, default=15)
+    # Descuento por pronto pago (migración 0007)
+    early_payment_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
+    early_payment_discount_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), default=Decimal("3.00"), server_default="3.00"
+    )
+    early_payment_days_before_due: Mapped[int] = mapped_column(
+        Integer, default=5, server_default="5"
+    )
+    early_payment_concepts: Mapped[list[str]] = mapped_column(
+        JSONB, default=lambda: ["PENSION"], server_default='["PENSION"]'
+    )
+    early_payment_require_no_overdue: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )
+    early_payment_auto_reconcile: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
 
 
 class Family(ScopedMixin, Base):
@@ -186,6 +206,27 @@ class PaymentAllocation(ScopedMixin, Base):
     payment_id: Mapped[UUID] = mapped_column(ForeignKey("payment.id"), index=True)
     charge_id: Mapped[UUID] = mapped_column(ForeignKey("charge.id"), index=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+
+class ChargeAdjustment(ScopedMixin, Base):
+    """Ajuste append-only que reduce el saldo de un cargo sin tocar su monto (0007).
+
+    Hoy solo existe el descuento por pronto pago: una nota de crédito interna atada al pago.
+    """
+
+    __tablename__ = "charge_adjustment"
+    __table_args__ = (
+        UniqueConstraint("school_id", "charge_id", "kind", name="uq_charge_adjustment_kind"),
+        CheckConstraint("amount > 0", name="ck_charge_adjustment_positive"),
+    )
+    charge_id: Mapped[UUID] = mapped_column(ForeignKey("charge.id"), index=True)
+    payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    effective_date: Mapped[date] = mapped_column(Date)
+    rule_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    actor: Mapped[str] = mapped_column(String(100))
 
 
 class PaymentPlan(ScopedMixin, Base):
