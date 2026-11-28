@@ -44,6 +44,9 @@ async def run_collections(
     settings = await store.settings()
     policy = ContactPolicy(settings.contact_min_days_between, settings.plan_offer_min_days_overdue)
     window = window_days if window_days is not None else settings.reminder_days_before_due
+    if settings.early_payment_enabled and window_days is None:
+        # Con pronto pago el aviso debe llegar antes del corte (N días antes del vencimiento).
+        window = max(window, settings.early_payment_days_before_due + window)
     await session.rollback()
 
     risk = (

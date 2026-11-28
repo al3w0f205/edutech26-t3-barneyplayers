@@ -256,17 +256,11 @@ class Store:
         return [(charge, Decimal(balance)) for charge, balance in result.all()]
 
     async def charges_in_current_plans(self, family_id: UUID, as_of: date) -> set[UUID]:
-        """Cargos cubiertos por un plan aprobado que no tiene cuotas vencidas sin pagar."""
-        late_installment = (
-            select(Installment.id)
-            .where(
-                Installment.school_id == self.school_id,
-                Installment.plan_id == PaymentPlan.id,
-                Installment.state == "PENDING",
-                Installment.due_date < as_of,
-            )
-            .exists()
-        )
+        """Cargos cubiertos por un plan de pago aprobado (no cuentan como mora para el descuento).
+
+        Las cuotas no cambian de estado al pagarse, así que no se puede saber aquí si el plan
+        va al día; mientras el plan siga APPROVED, sus cargos quedan exentos.
+        """
         result = await self.session.scalars(
             select(PaymentPlanCharge.charge_id)
             .join(PaymentPlan, PaymentPlan.id == PaymentPlanCharge.plan_id)
@@ -275,7 +269,6 @@ class Store:
                 PaymentPlan.school_id == self.school_id,
                 PaymentPlan.family_id == family_id,
                 PaymentPlan.state == "APPROVED",
-                ~late_installment,
             )
         )
         return set(result.all())

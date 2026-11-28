@@ -10,6 +10,7 @@ from app.domain.early_payment import (
     EarlyPaymentQuote,
     early_payment_decision,
     format_early_payment_clause,
+    next_due_charges,
     quote_early_payment,
 )
 
@@ -89,7 +90,8 @@ def test_quote_invariants(cents: int, pct: Decimal, offset: int) -> None:
     assert result.discount_amount + result.net_amount == amount
     assert result.net_amount >= 0
     assert result.discount_amount == result.discount_amount.quantize(Decimal("0.01"))
-    assert result.eligible == (pct > 0 and offset <= -5)
+    expected = pct > 0 and offset <= -5 and result.discount_amount > 0
+    assert result.eligible == expected, result.reason_code
 
 
 def test_decision_review_auto_and_fallbacks() -> None:
@@ -112,3 +114,28 @@ def test_clause_has_exact_amount_and_date() -> None:
         "2026-02", date(2026, 2, 5), Decimal("3.00"), Decimal("194.00"), Decimal("6.00")
     )
     assert "$194.00" in text and "05/02/2026" in text and "3 %" in text and "$6.00" in text
+
+
+def test_only_next_charge_per_student_is_quoted() -> None:
+    alice, bob = uuid4(), uuid4()
+    march, april, may, bus, bob_april = uuid4(), uuid4(), uuid4(), uuid4(), uuid4()
+    charges = [
+        (march, alice, "PENSION", date(2026, 3, 10)),
+        (april, alice, "PENSION", date(2026, 4, 10)),
+        (may, alice, "PENSION", date(2026, 5, 10)),
+        (bus, alice, "TRANSPORTE", date(2026, 2, 10)),
+        (bob_april, bob, "PENSION", date(2026, 4, 10)),
+    ]
+    assert next_due_charges(charges, date(2026, 3, 1), ("PENSION",)) == {march, bob_april}
+    # Pasado el vencimiento de marzo, el próximo es abril (marzo queda como mora)
+    assert next_due_charges(charges, date(2026, 3, 11), ("PENSION",)) == {april, bob_april}
+    assert quote_early_payment(
+        Decimal("200"), Decimal("200"), DUE, "PENSION", date(2026, 2, 1), False, POLICY,
+        is_next_charge=False,
+    ).reason_code == "NOT_NEXT_CHARGE"  # fmt: skip
+
+
+def test_discount_rounding_to_zero_is_not_eligible() -> None:
+    tiny = EarlyPaymentPolicy(True, Decimal("0.01"), 5, ("PENSION",), True, False)
+    result = quote(amount="40.00", policy=tiny)
+    assert not result.eligible and result.reason_code == "DISCOUNT_TOO_SMALL"

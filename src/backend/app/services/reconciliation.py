@@ -59,6 +59,8 @@ async def _apply_match(
                 "EARLY_PAYMENT_NOT_ELIGIBLE",
                 "El pago no cumple las condiciones del descuento por pronto pago",
             )
+        # Bloqueo por cargo: dos comprobantes concurrentes no aplican el descuento dos veces.
+        await store.lock("early_payment", str(charge_id))
         if await store.adjustment_exists(charge_id, ADJUSTMENT_KIND):
             raise AppError(409, "EARLY_PAYMENT_ALREADY_APPLIED", "El descuento ya fue aplicado")
     payment = Payment(
@@ -304,7 +306,9 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
             "error" in detector or (isinstance(detector_score, int) and detector_score > 30)
         ):
             reason = "SCORING_UNAVAILABLE" if "error" in detector else "DETECTOR_REVIEW"
-            decision = MatchDecision("NEEDS_REVIEW", (reason,), decision.movement_id)
+            # Si era pronto pago, colecturía debe ver la pista para aprobar con descuento.
+            reasons = (reason, "EARLY_PAYMENT_CANDIDATE") if early_quote else (reason,)
+            decision = MatchDecision("NEEDS_REVIEW", reasons, decision.movement_id)
         if decision.state == "MATCHED_AUTO" and decision.movement_id and early_quote:
             charge_id, quote = early_quote
             await _apply_match(

@@ -11,6 +11,7 @@ from app.core.errors import AppError
 from app.domain.early_payment import (
     EarlyPaymentPolicy,
     EarlyPaymentQuote,
+    next_due_charges,
     quote_early_payment,
 )
 from app.models.tables import Charge, SchoolSettings
@@ -70,6 +71,13 @@ async def quotes_for_charges(
         charge.due_date < as_of and balance > 0 and charge.id not in planned
         for charge, balance in open_charges
     )
+    # Las pensiones futuras suelen tener el mismo monto: solo el próximo vencimiento de cada
+    # estudiante puede cotizarse, para que el pago cuadre con un único cargo.
+    next_ids = next_due_charges(
+        ((c.id, c.student_id, c.concept, c.due_date) for c, _ in open_charges),
+        as_of,
+        policy.concepts,
+    )
     return {
         charge.id: quote_early_payment(
             Decimal(charge.amount),
@@ -79,6 +87,7 @@ async def quotes_for_charges(
             as_of,
             has_overdue,
             policy,
+            is_next_charge=charge.id in next_ids,
         )
         for charge, balance in open_charges
     }

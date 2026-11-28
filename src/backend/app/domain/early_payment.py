@@ -5,7 +5,7 @@ interna). La fecha que decide la elegibilidad es la del movimiento bancario, nun
 declara el comprobante.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -55,6 +55,7 @@ def quote_early_payment(
     as_of: date,
     has_overdue_debt: bool,
     policy: EarlyPaymentPolicy,
+    is_next_charge: bool = True,
 ) -> EarlyPaymentQuote:
     cutoff = cutoff_for(due_date, policy)
 
@@ -67,6 +68,9 @@ def quote_early_payment(
         return rejected("DISABLED")
     if concept not in policy.concepts:
         return rejected("CONCEPT_EXCLUDED")
+    if not is_next_charge:
+        # Solo el próximo vencimiento del estudiante: no se adelantan meses futuros.
+        return rejected("NOT_NEXT_CHARGE")
     if open_balance != charge_amount or open_balance <= 0:
         return rejected("PARTIAL_CHARGE_NOT_ELIGIBLE")
     if policy.require_no_overdue and has_overdue_debt:
@@ -74,6 +78,8 @@ def quote_early_payment(
     if as_of > cutoff:
         return rejected("PAST_CUTOFF")
     discount = discount_for(open_balance, policy.discount_pct)
+    if discount <= 0:
+        return rejected("DISCOUNT_TOO_SMALL")
     return EarlyPaymentQuote(
         True,
         "ELIGIBLE",
@@ -83,6 +89,29 @@ def quote_early_payment(
         open_balance - discount,
         cutoff,
     )
+
+
+def next_due_charges(
+    charges: Iterable[tuple[UUID, UUID, str, date]],
+    as_of: date,
+    concepts: tuple[str, ...],
+) -> set[UUID]:
+    """Por estudiante, el cargo de un rubro con descuento que vence primero desde `as_of`.
+
+    `charges` = (charge_id, student_id, concept, due_date) de los cargos abiertos.
+    """
+    items = list(charges)
+    first: dict[UUID, date] = {}
+    for _, student_id, concept, due_date in items:
+        if concept in concepts and due_date >= as_of:
+            current = first.get(student_id)
+            if current is None or due_date < current:
+                first[student_id] = due_date
+    return {
+        charge_id
+        for charge_id, student_id, concept, due_date in items
+        if concept in concepts and first.get(student_id) == due_date
+    }
 
 
 def early_payment_decision(

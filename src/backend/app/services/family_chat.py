@@ -28,6 +28,8 @@ EARLY_PAYMENT_REASONS = {
     "PARTIAL_CHARGE_NOT_ELIGIBLE": "El descuento no aplica a cargos con abonos parciales.",
     "HAS_OVERDUE_DEBT": "El descuento requiere estar al día con los meses anteriores.",
     "PAST_CUTOFF": "La fecha límite para el descuento de este mes ya pasó.",
+    "NOT_NEXT_CHARGE": "El descuento aplica solo a la próxima pensión por vencer.",
+    "DISCOUNT_TOO_SMALL": "El descuento de este cargo es menor a un centavo.",
 }
 
 

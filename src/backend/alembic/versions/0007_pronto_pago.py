@@ -163,6 +163,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Borrar ajustes haría reaparecer los descuentos como deuda: solo se revierte en vacío.
+    applied = op.get_bind().exec_driver_sql("SELECT count(*) FROM charge_adjustment").scalar()
+    if applied:
+        raise RuntimeError(
+            f"charge_adjustment tiene {applied} ajustes; exporte y revise antes de revertir 0007 "
+            "(o revierta solo el código: el anterior es compatible con este esquema)"
+        )
     op.execute("""
         CREATE OR REPLACE FUNCTION charge_balance_as_of(p_school uuid, p_as_of date)
         RETURNS TABLE (id uuid, school_id uuid, student_id uuid, due_date date,
