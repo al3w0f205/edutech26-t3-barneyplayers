@@ -1,0 +1,48 @@
+from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://edumatch:edumatch@127.0.0.1:5432/edumatch"
+    app_env: str = "development"
+    jwt_secret: str = "development-only-change-me-at-least-32"
+    service_api_key: str = "development-only-change-me-at-least-32"
+    webhook_hmac_secret: str = "development-only-change-me-at-least-32"
+    file_store_path: Path = Path("files")
+    n8n_webhook_url: str = ""
+    scoring_url: str = ""
+    scoring_demo_school_id: str = ""
+    ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
+    max_upload_bytes: int = Field(default=10_485_760, gt=0)
+    jwt_minutes: int = 30
+    cors_origins: str = "http://localhost:5173"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    deepseek_api_key: str = ""
+    deepseek_model: str = "deepseek-flash"
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_daily_budget_usd: Decimal = Decimal("1.00")
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.app_env == "production":
+            for name in ("jwt_secret", "service_api_key", "webhook_hmac_secret"):
+                value = getattr(self, name)
+                if len(value) < 32 or value.startswith("development-only"):
+                    raise ValueError(f"Configure {name} seguro para producción")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

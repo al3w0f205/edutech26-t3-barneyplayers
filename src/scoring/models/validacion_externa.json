@@ -1,0 +1,59 @@
+{
+  "csv": {
+    "filas": 100000,
+    "train": 70088,
+    "test": 14888
+  },
+  "auc_en_su_propio_test": {
+    "auc": 0.83,
+    "auc_ic95": [
+      0.819,
+      0.84
+    ],
+    "pr_auc": 0.608,
+    "brier": 0.098,
+    "prob_media": 0.17,
+    "tasa_real": 0.171
+  },
+  "transferencia_al_colegio": {
+    "modelo_actual_entrenado_en_colegio": {
+      "auc": 0.747,
+      "auc_ic95": [
+        0.675,
+        0.813
+      ],
+      "pr_auc": 0.411,
+      "brier": 0.119,
+      "prob_media": 0.177,
+      "tasa_real": 0.162
+    },
+    "modelo_entrenado_solo_con_csv": {
+      "auc": 0.743,
+      "auc_ic95": [
+        0.669,
+        0.81
+      ],
+      "pr_auc": 0.437,
+      "brier": 0.121,
+      "prob_media": 0.182,
+      "tasa_real": 0.162
+    },
+    "mezcla_50_50": {
+      "auc": 0.754,
+      "auc_ic95": [
+        0.682,
+        0.822
+      ],
+      "pr_auc": 0.438,
+      "brier": 0.116,
+      "prob_media": 0.18,
+      "tasa_real": 0.162
+    },
+    "meses_test": [
+      "2025-12",
+      "2026-01"
+    ],
+    "n": 408
+  },
+  "lectura": "El AUC en el propio CSV no es comparable con el del colegio (el generador impone una persistencia de mora más fuerte). Lo relevante es la transferencia: si el modelo entrenado solo con el CSV rinde como el actual en el colegio, el enfoque generaliza."
+}

@@ -1,0 +1,141 @@
+{
+  "curva_aprendizaje": [
+    {
+      "familias": 100,
+      "meses": 5,
+      "auc_modelo": 0.757,
+      "auc_modelo_sd": 0.069,
+      "auc_techo": 0.886
+    },
+    {
+      "familias": 204,
+      "meses": 5,
+      "auc_modelo": 0.794,
+      "auc_modelo_sd": 0.032,
+      "auc_techo": 0.904
+    },
+    {
+      "familias": 500,
+      "meses": 5,
+      "auc_modelo": 0.799,
+      "auc_modelo_sd": 0.034,
+      "auc_techo": 0.924
+    },
+    {
+      "familias": 1000,
+      "meses": 5,
+      "auc_modelo": 0.783,
+      "auc_modelo_sd": 0.026,
+      "auc_techo": 0.897
+    },
+    {
+      "familias": 2000,
+      "meses": 5,
+      "auc_modelo": 0.786,
+      "auc_modelo_sd": 0.014,
+      "auc_techo": 0.899
+    },
+    {
+      "familias": 100,
+      "meses": 10,
+      "auc_modelo": 0.837,
+      "auc_modelo_sd": 0.037,
+      "auc_techo": 0.919
+    },
+    {
+      "familias": 204,
+      "meses": 10,
+      "auc_modelo": 0.809,
+      "auc_modelo_sd": 0.02,
+      "auc_techo": 0.905
+    },
+    {
+      "familias": 500,
+      "meses": 10,
+      "auc_modelo": 0.793,
+      "auc_modelo_sd": 0.019,
+      "auc_techo": 0.894
+    },
+    {
+      "familias": 1000,
+      "meses": 10,
+      "auc_modelo": 0.806,
+      "auc_modelo_sd": 0.014,
+      "auc_techo": 0.884
+    },
+    {
+      "familias": 2000,
+      "meses": 10,
+      "auc_modelo": 0.81,
+      "auc_modelo_sd": 0.011,
+      "auc_techo": 0.903
+    }
+  ],
+  "nota": "Simulación con supuestos explícitos (simulador.py); no es evidencia empírica.",
+  "robustez_modelos": [
+    {
+      "familias": 204,
+      "meses": 5,
+      "actual": 0.794,
+      "solo_bayes": 0.803,
+      "gbm": 0.767,
+      "techo": 0.904
+    },
+    {
+      "familias": 1000,
+      "meses": 10,
+      "actual": 0.806,
+      "solo_bayes": 0.8,
+      "gbm": 0.804,
+      "techo": 0.884
+    }
+  ],
+  "senal_previa": {
+    "sin_senal": {
+      "familias_marcadas_por_regla": 66,
+      "de_ellas_morosas": 12,
+      "precision": 0.182,
+      "primerizos_capturados_pct": 0.065
+    },
+    "con_senal": {
+      "familias_marcadas_por_regla": 103,
+      "de_ellas_morosas": 34,
+      "precision": 0.33,
+      "primerizos_capturados_pct": 0.183
+    }
+  },
+  "ab_piloto": [
+    {
+      "colegios": 1,
+      "familias_por_colegio": 204,
+      "meses": 10,
+      "efecto_real": 0.09,
+      "potencia_empirica": 0.45,
+      "efecto_estimado_medio": 0.142
+    },
+    {
+      "colegios": 1,
+      "familias_por_colegio": 1000,
+      "meses": 10,
+      "efecto_real": 0.09,
+      "potencia_empirica": 0.45,
+      "efecto_estimado_medio": 0.12
+    },
+    {
+      "colegios": 5,
+      "familias_por_colegio": 1000,
+      "meses": 10,
+      "efecto_real": 0.09,
+      "potencia_empirica": 0.8,
+      "efecto_estimado_medio": 0.103
+    },
+    {
+      "colegios": 10,
+      "familias_por_colegio": 1000,
+      "meses": 10,
+      "efecto_real": 0.09,
+      "potencia_empirica": 0.9,
+      "efecto_estimado_medio": 0.109
+    }
+  ]
+}

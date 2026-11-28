@@ -1,0 +1,117 @@
+import asyncio
+import hashlib
+import hmac
+import json
+import random
+import smtplib
+from datetime import timedelta
+
+import httpx
+from sqlalchemy import or_, select
+
+from app.adapters.smtp import SmtpEmailNotifier
+from app.core.config import get_settings
+from app.core.database import session_factory
+from app.core.time import now_utc
+from app.models.tables import OutboxEvent
+from app.ports.notifier import EmailNotifier
+from app.repositories.store import Store
+
+SUBJECTS = {
+    "payment.reconciled": "EduMatch: pago confirmado",
+    "receipt.needs_review": "EduMatch: comprobante en revisión",
+    "receipt.rejected": "EduMatch: comprobante rechazado",
+    "receipt.resubmit_requested": "EduMatch: reenviar comprobante",
+    "payment_plan.proposed": "EduMatch: plan de pago recibido",
+    "payment_plan.approved": "EduMatch: plan de pago aprobado",
+    "payment_plan.rejected": "EduMatch: plan de pago no aprobado",
+    "risk.alert": "EduMatch: contacto de colecturía",
+    "promise.broken": "EduMatch: promesa de pago vencida",
+}
+
+
+async def send_to_n8n(client: httpx.AsyncClient, event: OutboxEvent) -> None:
+    settings = get_settings()
+    if not settings.n8n_webhook_url:
+        raise RuntimeError("N8N_WEBHOOK_URL no configurada")
+    body = json.dumps(
+        {
+            "event_id": str(event.event_id),
+            "schema_version": 1,
+            "school_id": str(event.school_id),
+            "type": event.type,
+            "occurred_at": event.created_at.isoformat(),
+            "payload": event.payload,
+        },
+        separators=(",", ":"),
+    ).encode()
+    timestamp = str(int(now_utc().timestamp()))
+    signature = hmac.new(
+        settings.webhook_hmac_secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256
+    ).hexdigest()
+    response = await client.post(
+        settings.n8n_webhook_url,
+        content=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Event-Id": str(event.event_id),
+            "X-Event-Type": event.type,
+            "X-Timestamp": timestamp,
+            "X-Signature": f"sha256={signature}",
+        },
+        timeout=10,
+    )
+    response.raise_for_status()
+
+
+async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> bool:
+    async with session_factory() as session, session.begin():
+        event = await session.scalar(
+            select(OutboxEvent)
+            .where(
+                OutboxEvent.state == "PENDING",
+                or_(
+                    OutboxEvent.next_attempt_at.is_(None), OutboxEvent.next_attempt_at <= now_utc()
+                ),
+            )
+            .order_by(OutboxEvent.created_at)
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
+        if event is None:
+            return False
+        try:
+            if event.type == "receipt.received":
+                await send_to_n8n(client, event)
+            elif event.type in SUBJECTS:
+                emails = await Store(session, event.school_id).notification_emails(event.payload)
+                if not emails:
+                    raise RuntimeError("Sin destinatario de notificación")
+                for email in emails:
+                    await notifier.send(
+                        email,
+                        SUBJECTS[event.type],
+                        "El estado de su solicitud cambió. "
+                        "Ingrese al portal de EduMatch para consultar el detalle.",
+                    )
+            event.state = "DELIVERED"
+        except (httpx.HTTPError, OSError, RuntimeError, smtplib.SMTPException):
+            event.attempts += 1
+            if event.attempts >= 8:
+                event.state = "DEAD"
+            else:
+                delay = min(3600, 2**event.attempts) + random.uniform(0, 1)
+                event.next_attempt_at = now_utc() + timedelta(seconds=delay)
+        return True
+
+
+async def run() -> None:
+    async with httpx.AsyncClient() as client:
+        notifier = SmtpEmailNotifier()
+        while True:
+            if not await deliver_one(client, notifier):
+                await asyncio.sleep(2)
+
+
+if __name__ == "__main__":
+    asyncio.run(run())
