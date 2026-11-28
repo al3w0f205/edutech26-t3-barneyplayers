@@ -7,6 +7,7 @@ class LlmReply:
     text: str
     input_tokens: int
     output_tokens: int
+    truncated: bool = False
 
 
 class LlmProvider(Protocol):
