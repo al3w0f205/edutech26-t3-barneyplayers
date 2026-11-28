@@ -5,6 +5,9 @@ Todo el código fuente, flujos de n8n y diseño de **EduMatch** se escriben dent
 ## Recursos públicos y librerías reutilizadas
 * **Dataset sintético oficial:** `dataset-ficticio-colegio.zip` (CC0) provisto por la organización del hackathon.
 * **Backend e infraestructura:** Python, FastAPI, Uvicorn, SQLAlchemy, psycopg, Alembic, PostgreSQL 16, Pillow, openpyxl, Docker Compose, Caddy y n8n. Las versiones del backend se registran en `src/backend/uv.lock` y las imágenes, en `docker-compose.yml`.
+* **Frontend:** React 19, React Router, Motion, tipografía Hanken Grotesk (`@fontsource-variable`), Vite, TypeScript y Vitest. Versiones en `src/frontend/package.json`.
+* **Otras librerías del backend:** Pydantic Settings, httpx, python-multipart, structlog, PyJWT y argon2-cffi; en desarrollo, pytest, testcontainers, Hypothesis, Ruff, mypy y pre-commit.
+* **Servicios e imágenes de terceros:** API de Gemini (OCR) y DeepSeek (chat), pgvector/PostgreSQL 16, n8n, Caddy, Mailpit y cloudflared.
 * **Licencia base:** MIT.
 
 ## Referencias externas de automatización
