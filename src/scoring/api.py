@@ -38,9 +38,17 @@ class Pension(BaseModel):
     fecha_pago: str | None = None  # AAAA-MM-DD
 
 
+class Evento(BaseModel):
+    representante_codigo: str
+    mes: str  # AAAA-MM
+    promesa_incumplida: bool = False
+    abono_parcial: bool = False
+
+
 class Historial(BaseModel):
     pensiones: list[Pension]
     mes_objetivo: str | None = None
+    eventos: list[Evento] = []
 
 
 def _registros(df: pd.DataFrame) -> list[dict]:
@@ -146,7 +154,7 @@ def recalcular(h: Historial):
     _, estudiantes = cargar_csv()
     pensiones = pd.DataFrame([p.model_dump() for p in h.pensiones])
     try:
-        s = predict.scorear(pensiones, estudiantes, h.mes_objetivo)
+        s = predict.scorear(pensiones, estudiantes, h.mes_objetivo, eventos=[e.model_dump() for e in h.eventos])
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     return {"proyeccion": predict.proyeccion_recaudo(s), "scores": _registros(s)}

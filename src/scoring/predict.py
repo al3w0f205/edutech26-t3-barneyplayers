@@ -34,8 +34,20 @@ def _frase(textos) -> str:
     return t[:1].upper() + t[1:] + "."
 
 
-def historiales(fm: pd.DataFrame, mes_objetivo: str) -> dict[str, list[riesgo.MesFamilia]]:
-    """Convierte la tabla familia-mes en el historial que recibe el scorer (solo meses < objetivo)."""
+def historiales(
+    fm: pd.DataFrame, mes_objetivo: str, eventos: list[dict] | None = None
+) -> dict[str, list[riesgo.MesFamilia]]:
+    """Convierte la tabla familia-mes en el historial que recibe el scorer (solo meses < objetivo).
+
+    `eventos`: señales de comportamiento que registra el backend, p. ej.
+    `{"representante_codigo": "REP-001", "mes": "2026-01", "promesa_incumplida": true}`.
+    """
+    ev_idx: dict[tuple[str, str], dict] = {}
+    for e in eventos or []:
+        k = (str(e["representante_codigo"]).upper(), str(e["mes"]))
+        d = ev_idx.setdefault(k, {"promesa_incumplida": False, "abono_parcial": False})
+        d["promesa_incumplida"] |= bool(e.get("promesa_incumplida", False))
+        d["abono_parcial"] |= bool(e.get("abono_parcial", False))
     pasado = fm[fm["mes"] < mes_objetivo]
     out: dict[str, list[riesgo.MesFamilia]] = {}
     for r in pasado.itertuples(index=False):
@@ -47,13 +59,18 @@ def historiales(fm: pd.DataFrame, mes_objetivo: str) -> dict[str, list[riesgo.Me
                 valor_total=Decimal(str(r.valor_total)),
                 hijos=int(r.hijos),
                 dia_pago_max=None if pd.isna(r.dia_pago_max) else int(r.dia_pago_max),
+                **ev_idx.get((r.representante_codigo, r.mes), {}),
             )
         )
     return out
 
 
 def scorear(
-    pensiones=None, estudiantes=None, mes_objetivo: str | None = None, capacidad: int | None = None
+    pensiones=None,
+    estudiantes=None,
+    mes_objetivo: str | None = None,
+    capacidad: int | None = None,
+    eventos: list[dict] | None = None,
 ) -> pd.DataFrame:
     """Una fila por familia con score, semáforo, factores (con código) y acción sugerida.
 
@@ -71,7 +88,7 @@ def scorear(
         raise ValueError(f"No hay historial antes de {mes_objetivo}")
     tasa, tasa_v = float(pasado["malo"].mean()), float(pasado["vencido"].mean())
     p = params()
-    hs = historiales(fm, mes_objetivo)
+    hs = historiales(fm, mes_objetivo, eventos)
     evs = {rep: riesgo.evaluar(hist, p, tasa_base=tasa, tasa_base_v=tasa_v) for rep, hist in hs.items()}
     orden = riesgo.priorizar(evs, capacidad if capacidad is not None else len(evs))
     prioridad = {rep: i + 1 for i, rep in enumerate(orden)}
