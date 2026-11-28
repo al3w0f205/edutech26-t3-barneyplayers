@@ -3,6 +3,7 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +31,14 @@ from app.repositories.auth_state import (
     save_session,
     staff_access_user,
 )
+from app.services.staff_google import (
+    OIDC_COOKIE,
+    begin_google,
+    consume_google,
+    google_identity,
+    staff_google_user,
+)
+from app.services.staff_mfa import MFA_COOKIE, begin_mfa, send_mfa_email, verify_mfa
 
 router = APIRouter(tags=["auth"])
 log = structlog.get_logger()
@@ -54,6 +63,43 @@ class StaffAccessInput(BaseModel):
     password: str = Field(min_length=15, max_length=128)
 
 
+class MfaInput(BaseModel):
+    app_code: str = Field(pattern=r"^[0-9]{6}$")
+    email_code: str = Field(pattern=r"^[0-9]{8}$")
+
+
+def auth_cookie(response: Response, name: str, value: str, ttl: int) -> None:
+    response.set_cookie(
+        name,
+        value,
+        httponly=True,
+        secure=get_settings().app_env != "development",
+        samesite="lax",
+        max_age=ttl,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+
+
+async def start_staff_session(
+    session: AsyncSession, principal: Principal
+) -> tuple[str, tuple[str, str, str] | None]:
+    challenge = await begin_mfa(session, principal.id)
+    if challenge:
+        return "", challenge
+    raw = secrets.token_urlsafe(32)
+    await save_session(
+        session, raw, principal.id, principal.school_id, principal.role, get_settings().jwt_minutes
+    )
+    return raw, None
+
+
+async def deliver_challenge(response: Response, challenge: tuple[str, str, str]) -> None:
+    raw, code, recipient = challenge
+    await send_mfa_email(code, recipient)
+    auth_cookie(response, MFA_COOKIE, raw, 300)
+
+
 async def limit(request: Request, session: AsyncSession, endpoint: str) -> None:
     ip = request.client.host if request.client else "unknown"
     settings = get_settings()
@@ -70,12 +116,13 @@ async def limit(request: Request, session: AsyncSession, endpoint: str) -> None:
 
 async def staff_login(
     data: LoginInput, request: Request, session: AsyncSession
-) -> tuple[Principal, str]:
+) -> tuple[Principal, str, tuple[str, str, str] | None]:
     await limit(request, session, "staff")
     settings = get_settings()
     key = f"staff:{data.school_id}:{data.email.strip().casefold()}"
     principal = None
-    raw = secrets.token_urlsafe(32)
+    raw = ""
+    challenge = None
     async with session.begin():
         retry = await lock_account(session, key, settings.auth_account_failures)
         if retry:
@@ -92,18 +139,11 @@ async def staff_login(
             )
         else:
             await clear_failures(session, key)
-            await save_session(
-                session,
-                raw,
-                principal.id,
-                principal.school_id,
-                principal.role,
-                settings.jwt_minutes,
-            )
+            raw, challenge = await start_staff_session(session, principal)
     log.info("staff_login", outcome="success" if principal else "failure")
     if principal is None:
         raise AppError(401, "INVALID_CREDENTIALS", "Credenciales incorrectas")
-    return principal, raw
+    return principal, raw, challenge
 
 
 @router.post("/auth/login")
@@ -113,7 +153,12 @@ async def login(
     response: Response,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
-    principal, raw = await staff_login(data, request, session)
+    principal, raw, challenge = await staff_login(data, request, session)
+    if challenge:
+        require_csrf(request)
+        await deliver_challenge(response, challenge)
+        response.status_code = 202
+        return {"status": "mfa_required"}
     response.headers["Cache-Control"] = "no-store"
     return {"access_token": create_token(principal, raw), "token_type": "bearer"}
 
@@ -126,16 +171,69 @@ async def login_session(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
     require_csrf(request)
-    _, raw = await staff_login(data, request, session)
-    response.set_cookie(
-        SESSION_COOKIE,
-        raw,
-        httponly=True,
-        secure=get_settings().app_env != "development",
-        samesite="lax",
-        max_age=get_settings().jwt_minutes * 60,
-    )
-    response.headers["Cache-Control"] = "no-store"
+    _, raw, challenge = await staff_login(data, request, session)
+    if challenge:
+        await deliver_challenge(response, challenge)
+        response.status_code = 202
+        return {"status": "mfa_required"}
+    auth_cookie(response, SESSION_COOKIE, raw, get_settings().jwt_minutes * 60)
+    return {"status": "authenticated"}
+
+
+@router.get("/auth/google/start")
+async def google_start(
+    school_id: UUID, request: Request, session: AsyncSession = Depends(get_session)
+) -> RedirectResponse:
+    await limit(request, session, "google")
+    async with session.begin():
+        raw, redirect = await begin_google(session, school_id)
+    response = RedirectResponse(redirect, status_code=303)
+    auth_cookie(response, OIDC_COOKIE, raw, 300)
+    return response
+
+
+@router.get("/auth/google/callback")
+async def google_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    session: AsyncSession = Depends(get_session),
+) -> RedirectResponse:
+    await limit(request, session, "google-callback")
+    cookie = request.cookies.get(OIDC_COOKIE, "")
+    if len(state) != 43 or not secrets.compare_digest(cookie, state) or not 0 < len(code) <= 4096:
+        raise AppError(400, "GOOGLE_STATE_INVALID", "Vuelve a iniciar sesión con Google")
+    async with session.begin():
+        school, nonce, verifier = await consume_google(session, state)
+    subject, email = await google_identity(code, nonce, verifier)
+    async with session.begin():
+        user = await staff_google_user(session, school, subject, email)
+        raw, challenge = await start_staff_session(session, Principal(user.id, school, user.role))
+    response = RedirectResponse("/login?mfa=1" if challenge else "/login?google=1", status_code=303)
+    response.delete_cookie(OIDC_COOKIE)
+    if challenge:
+        await deliver_challenge(response, challenge)
+    else:
+        auth_cookie(response, SESSION_COOKIE, raw, get_settings().jwt_minutes * 60)
+    return response
+
+
+@router.post("/auth/mfa/verify")
+async def mfa_verify(
+    data: MfaInput,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, str]:
+    require_csrf(request)
+    await limit(request, session, "mfa")
+    challenge = request.cookies.get(MFA_COOKIE, "")
+    async with session.begin():
+        raw = await verify_mfa(session, challenge, data.app_code, data.email_code)
+    if raw is None:
+        raise AppError(401, "MFA_INVALID", "Códigos inválidos o vencidos")
+    auth_cookie(response, SESSION_COOKIE, raw, get_settings().jwt_minutes * 60)
+    response.delete_cookie(MFA_COOKIE)
     return {"status": "authenticated"}
 
 

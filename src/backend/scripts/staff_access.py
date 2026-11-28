@@ -15,6 +15,7 @@ from app.repositories.auth_state import (
     purge_expired_auth_state,
     revoke_user_sessions,
 )
+from app.services.staff_mfa import enroll
 
 
 async def manage(action: str, school: UUID | None, email: str, role: str) -> str:
@@ -51,6 +52,8 @@ async def manage(action: str, school: UUID | None, email: str, role: str) -> str
             return "Cuenta actualizada y sesiones revocadas."
         if user.disabled:
             raise SystemExit("Cuenta desactivada")
+        if action == "enroll-mfa":
+            return await enroll(session, user.id)
         raw = secrets.token_urlsafe(32)
         await issue_staff_access(session, user.id, raw)
     return raw
@@ -58,7 +61,9 @@ async def manage(action: str, school: UUID | None, email: str, role: str) -> str
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["invite", "reset", "disable", "role", "purge"])
+    parser.add_argument(
+        "action", choices=["invite", "reset", "disable", "role", "purge", "enroll-mfa"]
+    )
     parser.add_argument("--school", type=UUID)
     parser.add_argument("--email", default="")
     parser.add_argument("--role", choices=["ADMIN", "COLECTURIA", "DIRECCION"])

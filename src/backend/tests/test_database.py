@@ -37,6 +37,9 @@ def test_migration_views_and_audit_trigger() -> None:
         subprocess.run(
             [sys.executable, "-m", "tests.auth_integration"], cwd=root, env=env, check=True
         )
+        subprocess.run(
+            [sys.executable, "-m", "tests.google_mfa_integration"], cwd=root, env=env, check=True
+        )
         with psycopg.connect(url.replace("+psycopg", "")) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(

@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     auth_global_per_minute: int = Field(default=120, gt=0)
     auth_account_failures: int = Field(default=5, gt=0)
     auth_pause_minutes: int = Field(default=15, gt=0)
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+    google_workspace_domain: str = ""
+    staff_mfa_required: bool = False
+    staff_mfa_encryption_key: str = ""
     cors_origins: str = "http://localhost:5173"
     smtp_host: str = ""
     smtp_port: int = 587

@@ -55,12 +55,19 @@ async def clear_failures(session: AsyncSession, key: str) -> None:
 
 
 async def save_session(
-    session: AsyncSession, raw: str, user: UUID, school: UUID, role: str, minutes: int
+    session: AsyncSession,
+    raw: str,
+    user: UUID,
+    school: UUID,
+    role: str,
+    minutes: int,
+    mfa_verified: bool = False,
 ) -> None:
     await session.execute(
         text("""
-            INSERT INTO auth_session (token_hash, user_id, school_id, role, expires_at)
-            VALUES (:token, :user_id, :school, :role, now() + :minutes * interval '1 minute')
+            INSERT INTO auth_session
+                (token_hash, user_id, school_id, role, expires_at, mfa_verified)
+            VALUES (:token, :user_id, :school, :role, now() + :minutes * interval '1 minute', :mfa)
         """),
         {
             "token": fingerprint(raw),
@@ -68,6 +75,7 @@ async def save_session(
             "school": school,
             "role": role,
             "minutes": minutes,
+            "mfa": mfa_verified,
         },
     )
 
@@ -80,9 +88,12 @@ async def session_user(session: AsyncSession, raw: str) -> AppUser | None:
             AND app_user.role = auth_session.role
         WHERE auth_session.token_hash = :token AND auth_session.expires_at > now()
             AND NOT app_user.disabled
+            AND (auth_session.mfa_verified OR NOT :required)
     """)
     user = await session.scalar(
-        select(AppUser).from_statement(query).params(token=fingerprint(raw))
+        select(AppUser)
+        .from_statement(query)
+        .params(token=fingerprint(raw), required=get_settings().staff_mfa_required)
     )
     return user if isinstance(user, AppUser) else None
 
@@ -133,9 +144,13 @@ async def staff_access_user(session: AsyncSession, raw: str) -> AppUser | None:
 
 async def revoke_user_sessions(session: AsyncSession, user_id: UUID) -> None:
     await session.execute(text("DELETE FROM auth_session WHERE user_id = :user"), {"user": user_id})
+    await session.execute(
+        text("DELETE FROM staff_auth_challenge WHERE user_id = :user"), {"user": user_id}
+    )
 
 
 async def purge_expired_auth_state(session: AsyncSession) -> None:
+    await session.execute(text("DELETE FROM staff_auth_challenge WHERE expires_at <= now()"))
     await session.execute(text("DELETE FROM auth_limit WHERE expires_at <= now()"))
     await session.execute(text("DELETE FROM auth_session WHERE expires_at <= now()"))
     await session.execute(text("DELETE FROM staff_access_link WHERE expires_at <= now()"))

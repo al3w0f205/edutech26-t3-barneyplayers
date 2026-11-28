@@ -107,6 +107,8 @@ async def current_principal(
         principal = decode_token(token)
         sid = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"]).get("sid")
         if sid is None:
+            if get_settings().staff_mfa_required and principal.role != "GUARDIAN":
+                raise AppError(401, "INVALID_TOKEN", "Inicia sesión de nuevo")
             return principal
         if not isinstance(sid, str):
             raise AppError(401, "INVALID_TOKEN", "Sesión inválida o vencida")
