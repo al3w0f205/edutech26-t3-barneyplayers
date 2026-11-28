@@ -86,7 +86,17 @@ if debe_alertar(nivel_guardado, ev.nivel):  # solo si el riesgo SUBE
 
 Códigos de razón estables: `PAGOS_TARDIOS`, `MESES_VENCIDOS`, `TENDENCIA_CRECIENTE`,
 `ULTIMO_MES_ATRASADO`, `PAGO_AL_LIMITE`, `PROMESA_INCUMPLIDA`, `ABONO_PARCIAL`,
-`VARIOS_HERMANOS`, `HISTORIAL_CORTO`, `HISTORIAL_PUNTUAL`. Guardar `modelo_version`
+`VARIOS_HERMANOS`, `HISTORIAL_CORTO`, `MORA_ACUMULADA`, `HISTORIAL_PUNTUAL`.
+
+Otras funciones puras para el backend:
+- `contrafactual()` y `meta_para_bajar()`: la meta concreta para la familia.
+- `en_grupo_control()`: el A/B del piloto.
+- `POLITICA_CONTACTO`: el horario y los límites de cobranza (LODC art. 49).
+- `revision_humana` en la evaluación: hay 3 o más pensiones vencidas y la gestión la decide una
+  persona (LOEI / LOPDP art. 20).
+
+Demo en vivo: `python -m src.scoring.demo REP-131 --dia 5`.
+Validación externa: `python -m src.scoring.validacion_externa ../datos_mora_v6.csv`. Guardar `modelo_version`
 en `RISK_ASSESSMENT` para auditar qué modelo calculó cada score.
 
 Un `MesFamilia` es un mes **cerrado**: `tardio` = alguna pensión pagada después del día 10;
@@ -111,7 +121,8 @@ Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puert
 | GET | `/scores/{REP-###}` | una familia (chatbot / panel) |
 | GET | `/riesgo/top?n=10` | "¿qué familias están en riesgo esta semana?" (n = capacidad de colecturía) |
 | GET | `/proyeccion/meses?n_meses=5` | recaudo esperado feb–jun con rango 90 % (Monte Carlo) |
-| GET | `/roi?capacidad=25&efectividad=0.3` | USD de no pago evitados vs. contactar al azar |
+| GET | `/roi?capacidad=25&efectividad=0.15` | USD de no pago evitados vs. contactar al azar (sensibilidad 5/15/25 %) |
+| GET | `/capacidad-optima` | cuántas familias conviene contactar según costo y efectividad |
 | GET | `/equidad` | auditoría de equidad por género, NEE y beca |
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |
 | POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}]}` |
