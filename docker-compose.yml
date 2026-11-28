@@ -58,6 +58,7 @@ x-backend-runtime: &backend-runtime
     SMTP_FROM: ${SMTP_FROM:-}
     SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
     SMTP_ALLOWED_RECIPIENTS: ${SMTP_ALLOWED_RECIPIENTS:-}
+    OCR_MIN_SHARPNESS: ${OCR_MIN_SHARPNESS:-0.12}
     TZ: America/Guayaquil
   volumes:
     - ./data:/data:ro

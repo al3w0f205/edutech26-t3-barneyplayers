@@ -210,14 +210,14 @@ Los pendientes de producto y entrega están en [`docs/PENDIENTES.md`](../PENDIEN
 | # | Pendiente | Dueño | Estado |
 |---|---|---|---|
 | 1 | **Workflow OCR** en n8n (`n8n/workflows/edumatch-ocr.json`), publicado y probado con Gemini | Emilio | **hecho** |
-| 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | pendiente |
-| 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | pendiente |
+| 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | descartado para la demo |
+| 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | descartado para la demo |
 | 4 | **Recalcular el riesgo a diario** | back + infra | **hecho**: `scripts.recompute_risk` en `daily.sh` y `scripts.run_collections` L-V 08:15 |
 | 5 | **Límite de login del backend**: configurable con `AUTH_*` en `.env` (por defecto 30 por minuto por IP, 120 en total y pausa de 15 min tras 5 fallos de una cuenta) | back | **hecho** |
 | 6 | **Frontend en `main`**: la LXC despliega `main` directamente | front | **hecho** |
-| 7 | **DeepSeek**: falta `DEEPSEEK_API_KEY` (el chat responde de forma determinista sin ella). SMTP de demo: Mailpit (perfil `mail`) | Emilio | parcial |
+| 7 | **DeepSeek** y **Gmail**: `DEEPSEEK_API_KEY` y `SMTP_*` cargados en la LXC, con `SMTP_ALLOWED_RECIPIENTS` | Emilio | **hecho** |
 | 8 | **Cloudflare Access** para `edumatch-n8n.rondira.com` (opcional, además del login de n8n) | infra | opcional |
-| 9 | **Activar el cron diario** en la LXC: `infra/scripts/install-cron.sh` (no se activó automáticamente). `backup.sh` ya se probó a mano | Emilio | pendiente |
+| 9 | **Activar el cron diario** en la LXC: `infra/scripts/install-cron.sh` (no se activó automáticamente). `backup.sh` ya se probó a mano | Emilio | descartado para la demo |
 
 
 ## Demo en vivo

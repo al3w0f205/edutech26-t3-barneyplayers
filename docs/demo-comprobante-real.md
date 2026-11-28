@@ -34,15 +34,11 @@ La crea `scripts/demo_familia.py`, aparte del seed, para que el dataset oficial 
 2. **Colecturía genera el código de acceso de Mathias:** Familias → `REP-205` → "Generar código de acceso del representante".
 3. **Mathias entra en `/enviar`** con su código y sube la **captura real**, escribiendo **solo `EST-241`** en estudiantes. Con los dos códigos, el caso va a revisión como pago de hermanos.
    - Como el banco todavía no está cargado, el comprobante queda **pendiente de extracto**.
-4. **Colecturía sube el extracto** en **Extractos**: un CSV con la transferencia, tal como sale en la banca en línea del colegio.
+4. **Colecturía registra el movimiento del banco** en **Extractos → Registrar movimiento del banco**: banco,
+   referencia, fecha y monto tal como salen en la banca en línea del colegio (y `EST-241` como código opcional).
+   Al guardar, el comprobante de Mathias se **concilia solo**: re-conciliación diferida. También se puede subir un
+   CSV en "Importar extracto bancario".
 
-   ```
-   banco,referencia,fecha,monto,descripcion,codigo_sugerido
-   Banco Pichincha,<referencia exacta>,2026-11-28,0.04,TRANSFERENCIA,EST-241
-   ```
-
-   El comprobante de Mathias se **concilia solo** en ese momento: re-conciliación diferida.
-   - El nombre del banco debe escribirse igual que en `OCR_BANK_NAMES`, que es como lo devuelve el OCR.
 5. **Mathias sube la imagen modificada** (otro monto). Va a **revisión** por monto distinto. Debe ser otro archivo: el mismo archivo exacto se rechaza como duplicado.
 6. **Colecturía revisa el caso** en la cola de revisión: ve la imagen junto a los datos del banco y la rechaza.
 7. **Colecturía aprueba el plan de Mathias** en Planes de pago. A Mathias se le envía por correo el acuerdo con su calendario.

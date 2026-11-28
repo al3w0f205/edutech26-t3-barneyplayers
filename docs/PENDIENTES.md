@@ -22,12 +22,18 @@ Antes de empezar, revisa si hay ramas nuevas: `git fetch --all --prune` y
 | A1 | ~~Simulador de planes en la web~~ | Back + Front | **Hecho**: `GET /api/v1/reports/plan-simulation?pct=&aceptacion=` (scoring `/simular-planes`) y el bloque "Simulador de planes de pago" en `/direccion` |
 | A2 | ~~`openapi.json` sin los proxies de reportes~~ | Back | **Hecho**: regenerado desde la app (agrega `policy-simulation`, `plan-simulation` y `payment-plans/{id}/accept`) |
 | A3 | ~~Escenario `planes_top20`~~ | Front | **Hecho**: ya tiene nombre en las tarjetas ("Plan de pagos al 20 % con más riesgo") |
-| A4 | **Foto borrosa (caso 08)** | n8n / ML | Gemini devuelve `confidence` 1.00 en todos los comprobantes de producción, así que el umbral `OCR_CONFIDENCE_THRESHOLD` (0.85) nunca se activa. Hay que medir la nitidez por otro lado (pedir confianza por campo en el prompt de n8n o una señal de desenfoque en `scoring/forense.py`) y probarlo con Gemini real |
-| A5 | **Correos reales** | Infra | Ya existe `SMTP_ALLOWED_RECIPIENTS` (correos o `@dominio`, separados por coma): lo que no está en la lista se descarta sin reintentar. Falta poner las variables `SMTP_*` de Gmail en el `.env` de la LXC, con la lista (REP-205 y el personal, porque el código MFA también es un correo) |
+| A4 | ~~Foto borrosa (caso 08)~~ | Back | **Hecho**: el backend mide la nitidez de la foto (`adapters/image_quality.py`, umbral `OCR_MIN_SHARPNESS`=0.12) y manda a revisión con `BLURRY_IMAGE` aunque Gemini diga confianza 1.00. La imagen 08 original no estaba borrosa (solo gris); se reemplazó por una desenfocada de verdad |
+| A5 | ~~Correos reales~~ | Infra | **Hecho**: Gmail configurado en la LXC con `SMTP_ALLOWED_RECIPIENTS` |
 | A6 | ~~Personal del colegio en el seed~~ | Back / Infra | **Hecho**: `SEED_STAFF=correo:ROL,correo:ROL` en `.env`; el seed los da de alta en cada carga. Falta llenarlo en la LXC |
 | A7 | ~~Límite de login configurable~~ | Back | **Ya estaba en `main`**: `AUTH_IP_PER_MINUTE`, `AUTH_GLOBAL_PER_MINUTE`, `AUTH_ACCOUNT_FAILURES` y `AUTH_PAUSE_MINUTES` |
 | A8 | **Recorrido completo de la demo** en el entorno desplegado | Front + todos | `docs/demo-comprobante-real.md` → Guion |
 | A9 | ~~Paquete de más de 500 kB~~ | Front | **Hecho**: las pantallas del personal se cargan al abrirlas (paquete principal: 484 kB) |
+
+## 2b. Botones que reemplazan comandos
+
+- **Extractos → Registrar movimiento del banco**: lo que hacía `demo_en_vivo --fase movimiento`. Se copia la
+  transferencia de la banca en línea del colegio y se cruzan los comprobantes pendientes al instante.
+- **Extractos → Extractos de la demo**: carga `extracto_bancario_dia1.csv` o `dia2.csv` (solo el colegio de la demo).
 
 ## 3. Entrega
 
@@ -39,7 +45,7 @@ Antes de empezar, revisa si hay ramas nuevas: `git fetch --all --prune` y
 | E4 | ~~README, `AI_USAGE.md`, `PRIOR_WORK.md`, `data/README.md`, `docs/arquitectura.png` al día~~ **Hecho** en `main` (`8a23836`, Telegram descartado + tabla T3) | Todos |
 | E5 | Tag `entrega` sobre `main` antes de las 14:00, sin moverlo después (`git tag entrega && git push origin entrega`) | Alejo |
 
-## 4. Infra (a mano, en el host)
+## 4. Infra
 
-Están en `docs/infra/README.md` → Pendientes: respaldo vzdump de la LXC 111, IP fija
-`192.168.100.116`, cron diario (`infra/scripts/install-cron.sh`) y clave de DeepSeek.
+Decisión del equipo (28-nov-2026): para la demo **no** se instalan respaldos, cron diario ni IP fija.
+La cobranza tiene botón en Cobranza y el riesgo se recalcula tras cada pago, así que el cron no hace falta.
