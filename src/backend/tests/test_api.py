@@ -76,3 +76,30 @@ async def test_plan_simulation_is_for_direction_only_and_validates_input() -> No
         assert await get("DIRECCION", "?pct=0.9") == 422
         assert await get("DIRECCION", "?aceptacion=0") == 422
         assert await get("DIRECCION") == 404  # no es el colegio de la demo
+
+
+@pytest.mark.asyncio
+async def test_bank_movement_and_demo_statements_validate_role_and_input() -> None:
+    school = uuid4()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/statements"
+    ) as client:
+
+        async def post(role: str, path: str, body: object | None = None) -> int:
+            token = create_token(Principal(uuid4(), school, role))
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Idempotency-Key": str(uuid4()),
+                "X-CSRF-Protection": "1",
+            }
+            response = await client.post(path, json=body, headers=headers)
+            return response.status_code
+
+        good = {"bank": "Banco Pichincha", "reference": "123", "date": "2026-01-27", "amount": "1"}
+        assert await post("DIRECCION", "/movement", good) == 403
+        assert await post("COLECTURIA", "/movement", {**good, "amount": "-5"}) == 422
+        assert await post("COLECTURIA", "/movement", {**good, "reference": "=CMD()"}) == 422
+        assert await post("COLECTURIA", "/movement", {**good, "date": "2999-01-01"}) == 400
+        assert await post("DIRECCION", "/demo/dia1") == 403
+        assert await post("COLECTURIA", "/demo/dia3") == 422
+        assert await post("COLECTURIA", "/demo/dia1") == 404  # no es el colegio de la demo
