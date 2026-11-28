@@ -33,7 +33,7 @@ from pydantic import BaseModel
 
 from . import chatbot, comprobantes, panel, predict, train
 from . import proyeccion as proy
-from .features import cargar_csv
+from .features import cargar_csv, usar_datos
 
 app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
 
@@ -89,10 +89,27 @@ class Evento(BaseModel):
     abono_parcial: bool = False
 
 
+class EstudianteIn(BaseModel):
+    codigo: str
+    representante_codigo: str
+
+
 class Historial(BaseModel):
+    """Historial conciliado que envía el backend. Con `estudiantes`, no se usa el CSV oficial."""
+
     pensiones: list[Pension]
     mes_objetivo: str | None = None
     eventos: list[Evento] = []
+    estudiantes: list[EstudianteIn] | None = None
+
+
+def _tablas(h: Historial) -> tuple[pd.DataFrame, pd.DataFrame]:
+    pensiones = pd.DataFrame([p.model_dump() for p in h.pensiones])
+    if h.estudiantes:
+        estudiantes = pd.DataFrame([e.model_dump() for e in h.estudiantes])
+    else:
+        _, estudiantes = cargar_csv()
+    return pensiones, estudiantes
 
 
 def _registros(df: pd.DataFrame) -> list[dict[str, Any]]:
@@ -262,6 +279,14 @@ class LlamadaHerramienta(BaseModel):
     nombre: str
     perfil: str  # representante | colecturia (el backend lo toma de la sesión, nunca del usuario)
     argumentos: dict[str, Any] = {}
+    historial: Historial | None = None  # si llega, la herramienta usa los datos de la BD
+
+
+class AccionIn(BaseModel):
+    representante_codigo: str
+    historial: Historial
+    nombre_contacto: str = "colecturía"
+    colegio: str = "la institución"
 
 
 @app.get("/chatbot/herramientas")
@@ -274,6 +299,11 @@ def chatbot_herramientas() -> Any:
 def chatbot_ejecutar(llamada: LlamadaHerramienta) -> Any:
     """Ejecuta una herramienta de solo lectura respetando el perfil (representante no ve su riesgo)."""
     try:
+        if llamada.historial is not None:
+            if not llamada.historial.pensiones:
+                raise problema(422, "HISTORIAL_VACIO", "El historial de pensiones está vacío")
+            with usar_datos(*_tablas(llamada.historial)):
+                return chatbot.ejecutar(llamada.nombre, llamada.perfil, llamada.argumentos)
         return chatbot.ejecutar(llamada.nombre, llamada.perfil, llamada.argumentos)
     except PermissionError:
         raise problema(403, "PERFIL_NO_AUTORIZADO", "El perfil no puede usar esta herramienta") from None
@@ -342,13 +372,30 @@ def proyeccion(mes: str | None = None) -> Any:
 def recalcular(h: Historial) -> Any:
     if not h.pensiones:
         raise problema(422, "HISTORIAL_VACIO", "El historial de pensiones está vacío")
-    _, estudiantes = cargar_csv()
-    pensiones = pd.DataFrame([p.model_dump() for p in h.pensiones])
+    pensiones, estudiantes = _tablas(h)
     try:
         s = predict.scorear(pensiones, estudiantes, h.mes_objetivo, eventos=[e.model_dump() for e in h.eventos])
     except ValueError as e:
         raise problema(422, "PARAMETROS_INVALIDOS", str(e)) from e
     return {"proyeccion": predict.proyeccion_recaudo(s), "scores": _registros(s)}
+
+
+@app.post("/accion")
+def accion_con_historial(a: AccionIn) -> Any:
+    """Igual que GET /scores/{REP}/accion, pero con el historial conciliado que envía el backend.
+
+    Devuelve score, nivel, factores, fecha de contacto, borrador de mensaje, mejor acción y el
+    plan recomendado según el patrón de pago. Todo es propuesta: colecturía aprueba.
+    """
+    if not a.historial.pensiones:
+        raise problema(422, "HISTORIAL_VACIO", "El historial de pensiones está vacío")
+    try:
+        with usar_datos(*_tablas(a.historial)):
+            return predict.accion_familia(a.representante_codigo, a.nombre_contacto, a.colegio)
+    except KeyError:
+        raise problema(404, "FAMILIA_NO_ENCONTRADA", "Representante sin historial") from None
+    except ValueError as e:
+        raise problema(422, "PARAMETROS_INVALIDOS", str(e)) from e
 
 
 @app.post("/entrenar")

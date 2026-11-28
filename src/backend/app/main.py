@@ -11,6 +11,7 @@ from sqlalchemy import text
 from app.api.v1 import (
     auth,
     chat,
+    collections,
     families,
     ops,
     payment_plans,
@@ -20,6 +21,7 @@ from app.api.v1 import (
     review,
     risk,
     statements,
+    telegram,
 )
 from app.core.config import get_settings
 from app.core.database import engine
@@ -100,6 +102,7 @@ async def ready() -> dict[str, str]:
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(chat.router, prefix="/api/v1")
+app.include_router(collections.router, prefix="/api/v1")
 app.include_router(families.router, prefix="/api/v1")
 app.include_router(ops.router, prefix="/api/v1")
 app.include_router(payment_plans.router, prefix="/api/v1")
@@ -109,3 +112,4 @@ app.include_router(reports.router, prefix="/api/v1")
 app.include_router(receipts.router, prefix="/api/v1")
 app.include_router(statements.router, prefix="/api/v1")
 app.include_router(review.router, prefix="/api/v1")
+app.include_router(telegram.router, prefix="/api/v1")

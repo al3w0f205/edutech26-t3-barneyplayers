@@ -1,6 +1,7 @@
 import csv
 import io
 from collections.abc import Iterator
+from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response, StreamingResponse
@@ -15,7 +16,7 @@ from app.core.security import Principal, require_roles
 from app.domain.reports import escape_formula
 from app.repositories.reports import ReportsRepository
 from app.repositories.store import Store
-from app.services.reports import projection, summary
+from app.services.reports import as_of_for, projection, summary
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -32,12 +33,17 @@ async def rector_panel(
     return {"reconciliation": counts, "scoring": panel}
 
 
+MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+
+
 @router.get("/summary")
 async def report_summary(
+    month: str | None = Query(default=None, pattern=MONTH),
+    as_of: date | None = None,
     principal: Principal = Depends(require_roles("COLECTURIA", "DIRECCION", "ADMIN")),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, object]:
-    return await summary(session, principal.school_id)
+    return await summary(session, principal.school_id, as_of_for(month, as_of))
 
 
 @router.get("/collection-projection")
@@ -51,16 +57,20 @@ async def collection_projection(
 
 @router.get("/delinquency-aging")
 async def delinquency_aging(
+    month: str | None = Query(default=None, pattern=MONTH),
+    as_of: date | None = None,
     principal: Principal = Depends(require_roles("COLECTURIA", "DIRECCION", "ADMIN")),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
-    rows = await ReportsRepository(session, principal.school_id).aging()
+    cutoff = as_of_for(month, as_of)
+    rows = await ReportsRepository(session, principal.school_id).aging(cutoff)
     by_bucket = dict(rows)
     return {
         "0_30": str(by_bucket.get(1, 0)),
         "31_60": str(by_bucket.get(2, 0)),
         "61_90": str(by_bucket.get(3, 0)),
         "over_90": str(by_bucket.get(4, 0)),
+        "as_of": cutoff.isoformat(),
     }
 
 
@@ -72,7 +82,7 @@ async def export(
 ) -> Response:
     if type not in ("csv", "xlsx"):
         raise AppError(400, "EXPORT_TYPE_INVALID", "Tipo de exportación inválido")
-    rows = await ReportsRepository(session, principal.school_id).export_rows()
+    rows = await ReportsRepository(session, principal.school_id).export_rows(as_of_for(None, None))
     header = ("familia", "estudiante", "concepto", "periodo", "saldo_usd")
     safe_rows = [tuple(escape_formula(item) for item in row[:4]) + (str(row[4]),) for row in rows]
     if type == "csv":

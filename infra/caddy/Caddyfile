@@ -54,16 +54,14 @@
 		import to_backend
 	}
 
-	handle /api/v1/auth/* {
-		request_body {
-			max_size 16KB
-		}
-		reverse_proxy backend:8000
-	}
-
 	# API del backend (la ruta /api se conserva)
 	handle /api/* {
 		import to_backend
+	}
+
+	# Buzón de correos de prueba (perfil mail); Mailpit pide usuario (MAILPIT_UI_AUTH)
+	handle /correo* {
+		reverse_proxy mailpit:8025
 	}
 
 	# Scoring solo por la red interna; dirección lo consulta a través del backend

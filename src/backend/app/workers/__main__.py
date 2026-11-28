@@ -8,11 +8,13 @@ from datetime import timedelta
 
 import httpx
 from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters import telegram
 from app.adapters.smtp import SmtpEmailNotifier
 from app.core.config import get_settings
 from app.core.database import session_factory
-from app.core.time import now_utc
+from app.core.time import now_utc, today_guayaquil
 from app.models.tables import OutboxEvent
 from app.ports.notifier import EmailNotifier
 from app.repositories.store import Store
@@ -28,6 +30,9 @@ SUBJECTS = {
     "payment_plan.rejected": "EduMatch: plan de pago no aprobado",
     "risk.alert": "EduMatch: contacto de colecturía",
     "promise.broken": "EduMatch: promesa de pago vencida",
+    "reminder.preventive": "EduMatch: recordatorio de su pensión",
+    "payment_plan.offered": "EduMatch: acuerdo de pago para su familia",
+    "service.unblocked": "EduMatch: servicio reactivado",
 }
 
 
@@ -65,6 +70,34 @@ async def send_to_n8n(client: httpx.AsyncClient, event: OutboxEvent) -> None:
     response.raise_for_status()
 
 
+async def recompute_family(event: OutboxEvent) -> None:
+    """Recalcula el riesgo de la familia tras un pago (sesión propia, su propia transacción)."""
+    from uuid import UUID
+
+    from app.core.errors import AppError
+    from app.services.risk import assess_family
+
+    async with session_factory() as other:
+        try:
+            await assess_family(
+                other, event.school_id, UUID(event.payload["family_id"]), today_guayaquil()
+            )
+        except AppError as exc:
+            raise RuntimeError(exc.code) from exc
+
+
+async def send_telegram(session: AsyncSession, event: OutboxEvent, body: str) -> None:
+    """Copia por Telegram a los representantes que vincularon su chat (si hay bot)."""
+    if not get_settings().telegram_bot_token:
+        return
+    store = Store(session, event.school_id)
+    for chat_id in await store.telegram_chats(event.payload):
+        try:
+            await telegram.send_message(chat_id, f"{SUBJECTS[event.type]}\n\n{body}")
+        except httpx.HTTPError:
+            continue  # el correo ya salió; Telegram es un canal adicional
+
+
 async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> bool:
     async with session_factory() as session, session.begin():
         event = await session.scalar(
@@ -84,6 +117,8 @@ async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> boo
         try:
             if event.type == "receipt.received":
                 await send_to_n8n(client, event)
+            elif event.type == "risk.recompute":
+                await recompute_family(event)
             elif event.type in SUBJECTS:
                 emails = await Store(session, event.school_id).notification_emails(event.payload)
                 if not emails:
@@ -104,12 +139,16 @@ async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> boo
                             "Ingrese al portal de EduMatch para consultar los cargos cubiertos "
                             "y su saldo actual."
                         )
+                message = event.payload.get("message")
+                if isinstance(message, str) and message:
+                    body = message
                 for email in dict.fromkeys(emails):
                     await notifier.send(
                         email,
                         SUBJECTS[event.type],
                         body,
                     )
+                await send_telegram(session, event, body)
             event.state = "DELIVERED"
         except (httpx.HTTPError, OSError, RuntimeError, smtplib.SMTPException):
             event.attempts += 1

@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,15 @@ class Settings(BaseSettings):
     n8n_webhook_url: str = ""
     scoring_url: str = ""
     scoring_demo_school_id: str = ""
+    # Fecha de negocio fija (demo con el dataset de enero 2026). Vacía = hoy en Guayaquil.
+    business_date: date | None = None
+    # Cobranza preventiva: nombre que firma los mensajes y portal al que remiten.
+    school_display_name: str = "la institución"
+    # Quién firma los avisos ("le saluda <contact_name>, de colecturía de <colegio>")
+    contact_name: str = "el equipo financiero"
+    portal_url: str = ""
+    telegram_bot_token: str = ""
+    telegram_webhook_secret: str = ""
     ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
     max_upload_bytes: int = Field(default=10_485_760, gt=0)
     jwt_minutes: int = 30

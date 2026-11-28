@@ -596,3 +596,59 @@ def test_errores_problem_json():
     assert r.status_code == 422 and r.json()["code"] == "VALIDACION_INVALIDA"
     r = c.post("/chatbot/ejecutar", json={"nombre": "riesgo_de_retiro", "perfil": "representante", "argumentos": {}})
     assert r.status_code == 403 and r.json()["code"] == "PERFIL_NO_AUTORIZADO"
+
+
+def _historial_backend(hasta_mes: str = "2026-01") -> dict:
+    """Historial con la forma que envía el backend: solo meses cerrados y montos como texto."""
+    pensiones, estudiantes = cargar_csv()
+    cerrados = pensiones[pensiones["mes"] <= hasta_mes]
+    return {
+        "pensiones": [
+            {
+                "codigo_estudiante": r.codigo_estudiante,
+                "mes": r.mes,
+                "valor": f"{r.valor:.2f}",
+                "estado": "pagado" if r.estado == "pagado" else "vencido",
+                "fecha_pago": r.fecha_pago if isinstance(r.fecha_pago, str) else None,
+            }
+            for r in cerrados.itertuples()
+        ],
+        "estudiantes": [
+            {"codigo": r.codigo, "representante_codigo": r.representante_codigo} for r in estudiantes.itertuples()
+        ],
+    }
+
+
+def test_accion_con_historial_del_backend_coincide_con_el_csv():
+    c = TestClient(predict_app())
+    hist = _historial_backend()
+    desde_csv = c.get("/scores/REP-131/accion").json()
+    r = c.post("/accion", json={"representante_codigo": "REP-131", "historial": hist})
+    assert r.status_code == 200, r.text
+    con_bd = r.json()
+    assert con_bd["mes_objetivo"] == desde_csv["mes_objetivo"] == "2026-02"
+    assert con_bd["score"] == desde_csv["score"] and con_bd["nivel"] == desde_csv["nivel"]
+    assert con_bd["plan_recomendado"]["calendario"] == desde_csv["plan_recomendado"]["calendario"]
+    # El contexto no se filtra a la siguiente petición
+    assert c.get("/scores/REP-131/accion").json()["score"] == desde_csv["score"]
+
+
+def test_accion_y_chatbot_usan_el_historial_enviado():
+    c = TestClient(predict_app())
+    hist = _historial_backend()
+    # Si REP-131 pagó a tiempo todo, su score con el historial de la BD debe bajar
+    para_131 = {e["codigo"] for e in hist["estudiantes"] if e["representante_codigo"] == "REP-131"}
+    for p in hist["pensiones"]:
+        if p["codigo_estudiante"] in para_131:
+            p["estado"], p["fecha_pago"] = "pagado", p["mes"] + "-05"
+    base = c.get("/scores/REP-131/accion").json()["score"]
+    al_dia = c.post("/accion", json={"representante_codigo": "REP-131", "historial": hist}).json()
+    assert al_dia["score"] < base
+    r = c.post(
+        "/chatbot/ejecutar",
+        json={"nombre": "mi_estado_de_pago", "perfil": "representante",
+              "argumentos": {"representante_codigo": "REP-131"}, "historial": hist},
+    )  # fmt: skip
+    assert r.status_code == 200 and "score" not in r.json()
+    vacio = c.post("/accion", json={"representante_codigo": "REP-131", "historial": {"pensiones": []}})
+    assert vacio.status_code == 422 and vacio.json()["code"] == "HISTORIAL_VACIO"

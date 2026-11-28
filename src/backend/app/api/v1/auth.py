@@ -31,6 +31,7 @@ from app.repositories.auth_state import (
     save_session,
     staff_access_user,
 )
+from app.repositories.store import Store
 from app.services.staff_google import (
     OIDC_COOKIE,
     begin_google,
@@ -51,7 +52,10 @@ class LoginInput(BaseModel):
 
 
 class GuardianLinkInput(BaseModel):
-    guardian_id: UUID
+    """Por UUID o por el código del representante (REP-###) que colecturía ya conoce."""
+
+    guardian_id: UUID | None = None
+    guardian_code: str | None = Field(default=None, pattern=r"^REP-\d{3,6}$")
 
 
 class GuardianTokenInput(BaseModel):
@@ -291,8 +295,18 @@ async def guardian_link(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
     async with session.begin():
-        token = await issue_guardian_link(session, principal.school_id, data.guardian_id)
-    return {"token": token}
+        guardian_id = data.guardian_id
+        if guardian_id is None and data.guardian_code:
+            guardian = await Store(session, principal.school_id).guardian_by_code(
+                data.guardian_code
+            )
+            if guardian is None:
+                raise AppError(404, "GUARDIAN_NOT_FOUND", "Representante no encontrado")
+            guardian_id = guardian.id
+        if guardian_id is None:
+            raise AppError(422, "GUARDIAN_REQUIRED", "Indique guardian_id o guardian_code")
+        token = await issue_guardian_link(session, principal.school_id, guardian_id)
+    return {"token": token, "guardian_id": str(guardian_id)}
 
 
 @router.post("/auth/guardian-token")

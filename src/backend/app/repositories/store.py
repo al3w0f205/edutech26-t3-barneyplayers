@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import func, select, text
@@ -15,6 +15,8 @@ from app.models.tables import (
     BankMovement,
     BankStatement,
     Charge,
+    ChatIdentity,
+    ContactLog,
     Family,
     Guardian,
     IdempotencyRecord,
@@ -30,8 +32,18 @@ from app.models.tables import (
     RiskAssessment,
     School,
     SchoolSettings,
+    ServiceBlock,
     Student,
 )
+
+
+async def find_chat_identity(
+    session: AsyncSession, channel: str, chat_id: str
+) -> ChatIdentity | None:
+    """Búsqueda global por chat (el webhook de Telegram no conoce el colegio de antemano)."""
+    return await session.scalar(
+        select(ChatIdentity).where(ChatIdentity.channel == channel, ChatIdentity.chat_id == chat_id)
+    )
 
 
 class Store:
@@ -290,6 +302,26 @@ class Store:
             .with_for_update()
         )
 
+    async def plans_by_state(self, state: str, limit: int = 100) -> list[PaymentPlan]:
+        result = await self.session.scalars(
+            select(PaymentPlan)
+            .where(PaymentPlan.school_id == self.school_id, PaymentPlan.state == state)
+            .order_by(PaymentPlan.created_at.desc())
+            .limit(limit)
+        )
+        return list(result.all())
+
+    async def open_plan(self, family_id: UUID) -> PaymentPlan | None:
+        return await self.session.scalar(
+            select(PaymentPlan)
+            .where(
+                PaymentPlan.school_id == self.school_id,
+                PaymentPlan.family_id == family_id,
+                PaymentPlan.state.in_(("SUGGESTED", "ACCEPTED_BY_GUARDIAN", "APPROVED")),
+            )
+            .limit(1)
+        )
+
     async def family_plans(self, family_id: UUID) -> list[PaymentPlan]:
         result = await self.session.scalars(
             select(PaymentPlan)
@@ -361,6 +393,52 @@ class Store:
         )
         return [email for email in emails.all() if email]
 
+    async def payload_family(self, payload: dict[str, str]) -> UUID | None:
+        if "family_id" in payload:
+            return UUID(payload["family_id"])
+        if "receipt_id" in payload:
+            receipt = await self.receipt(UUID(payload["receipt_id"]))
+            return receipt.family_id if receipt else None
+        if "plan_id" in payload:
+            plan = await self.session.scalar(
+                select(PaymentPlan).where(
+                    PaymentPlan.school_id == self.school_id,
+                    PaymentPlan.id == UUID(payload["plan_id"]),
+                )
+            )
+            return plan.family_id if plan else None
+        return None
+
+    async def telegram_chats(self, payload: dict[str, str]) -> list[str]:
+        family_id = await self.payload_family(payload)
+        if family_id is None:
+            return []
+        result = await self.session.scalars(
+            select(ChatIdentity.chat_id)
+            .join(Guardian, Guardian.id == ChatIdentity.guardian_id)
+            .where(
+                ChatIdentity.school_id == self.school_id,
+                ChatIdentity.channel == "telegram",
+                Guardian.school_id == self.school_id,
+                Guardian.family_id == family_id,
+            )
+        )
+        return list(result.all())
+
+    async def chat_identity(self, channel: str, chat_id: str) -> ChatIdentity | None:
+        return await self.session.scalar(
+            select(ChatIdentity).where(
+                ChatIdentity.school_id == self.school_id,
+                ChatIdentity.channel == channel,
+                ChatIdentity.chat_id == chat_id,
+            )
+        )
+
+    async def guardian_by_code(self, code: str) -> Guardian | None:
+        return await self.session.scalar(
+            select(Guardian).where(Guardian.school_id == self.school_id, Guardian.code == code)
+        )
+
     async def reserve_chat_budget(self, limit: Decimal) -> bool:
         day = today_guayaquil()
         await self.session.execute(
@@ -431,6 +509,14 @@ class Store:
         )
         return list(result.all())
 
+    async def families_with_codes(self) -> list[tuple[UUID, str]]:
+        result = await self.session.execute(
+            select(Family.id, Family.code)
+            .where(Family.school_id == self.school_id)
+            .order_by(Family.code)
+        )
+        return [(family_id, code) for family_id, code in result.all()]
+
     async def family_ids(self) -> list[UUID]:
         result = await self.session.scalars(
             select(Family.id).where(Family.school_id == self.school_id)
@@ -485,6 +571,124 @@ class Store:
             )
         )
         return histories, last_payment, int(count or 0)
+
+    async def ml_history_rows(
+        self, as_of: date
+    ) -> list[tuple[str, str, str, Decimal, Decimal, date | None]]:
+        """Por cargo vencido a la fecha de corte: familia, estudiante, periodo, monto,
+        monto asignado con pagos hasta la fecha de corte y fecha del último pago."""
+        result = await self.session.execute(
+            text("""
+                SELECT f.code, s.code, c.period, c.amount,
+                       COALESCE(SUM(pa.amount) FILTER (WHERE m.date <= :as_of), 0),
+                       MAX(m.date) FILTER (WHERE m.date <= :as_of)
+                FROM charge c
+                JOIN student s ON s.id = c.student_id AND s.school_id = c.school_id
+                JOIN family f ON f.id = s.family_id AND f.school_id = s.school_id
+                LEFT JOIN payment_allocation pa
+                  ON pa.charge_id = c.id AND pa.school_id = c.school_id
+                LEFT JOIN payment p ON p.id = pa.payment_id AND p.school_id = pa.school_id
+                LEFT JOIN bank_movement m
+                  ON m.id = p.bank_movement_id AND m.school_id = p.school_id
+                WHERE c.school_id = :school AND c.due_date <= :as_of AND c.concept = 'PENSION'
+                GROUP BY f.code, s.code, c.period, c.amount
+                ORDER BY f.code, s.code, c.period
+            """),
+            {"school": self.school_id, "as_of": as_of},
+        )
+        return [
+            (str(a), str(b), str(c), Decimal(str(d)), Decimal(str(e)), cast(date | None, f))
+            for a, b, c, d, e, f in result.all()
+        ]
+
+    async def broken_promise_months(self, as_of: date) -> list[tuple[str, str]]:
+        result = await self.session.execute(
+            text("""
+                SELECT f.code, to_char(p.due_date, 'YYYY-MM') FROM promise p
+                JOIN family f ON f.id = p.family_id AND f.school_id = p.school_id
+                WHERE p.school_id = :school AND p.state = 'INCUMPLIDA' AND p.due_date <= :as_of
+            """),
+            {"school": self.school_id, "as_of": as_of},
+        )
+        return [(str(code), str(month)) for code, month in result.all()]
+
+    async def family_by_code(self, code: str) -> Family | None:
+        return await self.session.scalar(
+            select(Family).where(Family.school_id == self.school_id, Family.code == code)
+        )
+
+    async def active_blocks(self, family_id: UUID) -> list[ServiceBlock]:
+        result = await self.session.scalars(
+            select(ServiceBlock)
+            .where(
+                ServiceBlock.school_id == self.school_id,
+                ServiceBlock.family_id == family_id,
+                ServiceBlock.state == "BLOCKED",
+            )
+            .with_for_update()
+        )
+        return list(result.all())
+
+    async def family_blocks(self, family_id: UUID) -> list[ServiceBlock]:
+        result = await self.session.scalars(
+            select(ServiceBlock)
+            .where(ServiceBlock.school_id == self.school_id, ServiceBlock.family_id == family_id)
+            .order_by(ServiceBlock.created_at.desc())
+        )
+        return list(result.all())
+
+    async def blocked_family_ids(self) -> list[UUID]:
+        result = await self.session.scalars(
+            select(ServiceBlock.family_id)
+            .where(ServiceBlock.school_id == self.school_id, ServiceBlock.state == "BLOCKED")
+            .distinct()
+        )
+        return list(result.all())
+
+    async def contact_exists(self, family_id: UUID, kind: str, period: str) -> bool:
+        found = await self.session.scalar(
+            select(ContactLog.id).where(
+                ContactLog.school_id == self.school_id,
+                ContactLog.family_id == family_id,
+                ContactLog.kind == kind,
+                ContactLog.period == period,
+            )
+        )
+        return found is not None
+
+    async def last_contact_at(self, family_id: UUID) -> datetime | None:
+        return await self.session.scalar(
+            select(func.max(ContactLog.created_at)).where(
+                ContactLog.school_id == self.school_id,
+                ContactLog.family_id == family_id,
+                ContactLog.kind.in_(("PREVENTIVE_REMINDER", "PLAN_OFFER", "RISK_ALERT")),
+            )
+        )
+
+    async def contacts(self, family_id: UUID | None, limit: int = 100) -> list[ContactLog]:
+        statement = select(ContactLog).where(ContactLog.school_id == self.school_id)
+        if family_id is not None:
+            statement = statement.where(ContactLog.family_id == family_id)
+        result = await self.session.scalars(
+            statement.order_by(ContactLog.created_at.desc()).limit(limit)
+        )
+        return list(result.all())
+
+    async def latest_risks(self) -> dict[UUID, RiskAssessment]:
+        latest = (
+            select(RiskAssessment.family_id, func.max(RiskAssessment.calculated_at).label("at"))
+            .where(RiskAssessment.school_id == self.school_id)
+            .group_by(RiskAssessment.family_id)
+            .subquery()
+        )
+        result = await self.session.scalars(
+            select(RiskAssessment).join(
+                latest,
+                (RiskAssessment.family_id == latest.c.family_id)
+                & (RiskAssessment.calculated_at == latest.c.at),
+            )
+        )
+        return {item.family_id: item for item in result.all()}
 
     async def latest_risk(self, family_id: UUID) -> RiskAssessment | None:
         return await self.session.scalar(

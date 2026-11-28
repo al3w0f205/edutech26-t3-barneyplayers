@@ -7,6 +7,9 @@ Variables usadas: solo comportamiento de pago (historial, valor total, nº de hi
 No se usan variables sensibles (género, necesidad educativa, curso, beca, notas, asistencia).
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import pandas as pd
@@ -20,7 +23,24 @@ FEATURES = ["score_bayes", "hijos", "valor_total", "malo_ult"]  # modelo de atra
 FEATURES_NO_PAGO = ["score_bayes_v", "hijos", "valor_total"]  # modelo de no pago (pensión vencida)
 
 
+# Historial enviado por el backend para la petición en curso (si no hay, se usa el CSV oficial).
+_DATOS: ContextVar[tuple[pd.DataFrame, pd.DataFrame] | None] = ContextVar("datos_backend", default=None)
+
+
+@contextmanager
+def usar_datos(pensiones: pd.DataFrame, estudiantes: pd.DataFrame) -> Iterator[None]:
+    """Hace que todas las funciones del servicio usen el historial conciliado de la BD."""
+    token = _DATOS.set((pensiones, estudiantes))
+    try:
+        yield
+    finally:
+        _DATOS.reset(token)
+
+
 def cargar_csv(data_dir: Path = DATA_DIR) -> tuple[pd.DataFrame, pd.DataFrame]:
+    datos = _DATOS.get()
+    if datos is not None:
+        return datos[0].copy(), datos[1].copy()
     return pd.read_csv(data_dir / "pensiones.csv"), pd.read_csv(data_dir / "estudiantes.csv")
 
 

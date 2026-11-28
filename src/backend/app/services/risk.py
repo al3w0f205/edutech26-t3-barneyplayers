@@ -1,18 +1,16 @@
 import json
 from datetime import date
 from pathlib import Path
-from urllib.parse import quote
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.scoring import scoring_request
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.time import today_guayaquil
 from app.domain.risk import RiskRules, build_features, score_risk
 from app.models.tables import RiskAssessment
 from app.repositories.store import Store
+from app.services import ml
 
 
 def load_rules() -> tuple[str, RiskRules]:
@@ -23,11 +21,24 @@ def load_rules() -> tuple[str, RiskRules]:
 
 
 async def assess_family(
-    session: AsyncSession, school_id: UUID, family_id: UUID, as_of: date
+    session: AsyncSession,
+    school_id: UUID,
+    family_id: UUID,
+    as_of: date,
+    prediction: dict[str, object] | None = None,
+    *,
+    use_ml: bool = True,
 ) -> RiskAssessment:
+    """Guarda una evaluación de riesgo. Usa el ML (historial de la BD) y, si no responde,
+    las reglas propias. `prediction` permite reutilizar un cálculo de todo el colegio."""
     if as_of > today_guayaquil():
         raise AppError(400, "FUTURE_DATE_INVALID", "La fecha de corte no puede ser futura")
     store = Store(session, school_id)
+    if prediction is None and use_ml and ml.enabled():
+        family_row = await store.family(family_id)
+        if family_row is not None:
+            prediction = (await ml.school_scores(session, school_id, as_of)).get(family_row.code)
+        await session.rollback()
     async with session.begin():
         await store.lock("risk", str(family_id))
         family = await store.family(family_id)
@@ -39,25 +50,14 @@ async def assess_family(
         version, rules = load_rules()
         result = score_risk(features, rules)
         score, level, reasons = result.score, result.traffic_light, list(result.reasons)
-        settings = get_settings()
-        if settings.scoring_url and str(school_id) == settings.scoring_demo_school_id:
-            try:
-                prediction = await scoring_request("GET", f"/scores/{quote(family.code, safe='')}")
-            except AppError:
-                prediction = None
-            if isinstance(prediction, dict):
-                candidate = prediction.get("score")
-                candidate_level = prediction.get("nivel")
-                candidate_version = prediction.get("modelo_version")
-                if (
-                    type(candidate) is int
-                    and 0 <= candidate <= 100
-                    and candidate_level in ("VERDE", "AMARILLO", "ROJO")
-                    and isinstance(candidate_version, str)
-                    and 0 < len(candidate_version) <= 45
-                ):
-                    score, level, version = candidate, candidate_level, f"demo:{candidate_version}"
-                    reasons = [{"source": "scoring_demo"}]
+        checked = ml.valid_prediction(prediction)
+        if checked is not None:
+            score, level, ml_version, factors = checked
+            version = f"ml:{ml_version}"
+            reasons = [
+                {"source": "ml", **factor} if isinstance(factor, dict) else {"source": "ml"}
+                for factor in factors
+            ] or [{"source": "ml"}]
         assessment = RiskAssessment(
             school_id=school_id,
             family_id=family_id,
@@ -81,3 +81,18 @@ async def assess_family(
         if previous and levels[level] > levels[previous.traffic_light]:
             store.event("risk.alert", {"school_id": str(school_id), "family_id": str(family_id)})
         return assessment
+
+
+async def recompute_school(session: AsyncSession, school_id: UUID, as_of: date) -> dict[str, int]:
+    """Recalcula todas las familias con una sola llamada al ML (o reglas si no responde)."""
+    store = Store(session, school_id)
+    families = await store.families_with_codes()
+    scores = await ml.school_scores(session, school_id, as_of)
+    await session.rollback()
+    with_ml = 0
+    for family_id, code in families:
+        prediction = scores.get(code)
+        if ml.valid_prediction(prediction):
+            with_ml += 1
+        await assess_family(session, school_id, family_id, as_of, prediction, use_ml=False)
+    return {"recomputed": len(families), "with_ml": with_ml}
