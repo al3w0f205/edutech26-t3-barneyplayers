@@ -507,3 +507,62 @@ def test_panel_rector():
     esc = p["d_que_hago"]["escenarios"]
     assert esc["whatsapp_todos"]["conviene"] and p["d_que_hago"]["recomendado"] in esc
     assert len(p["b_cierre_del_anio"]["meses"]) == 5 and p["e_esta_semana"]["contactar"]
+
+
+def test_comprobantes_es_puro_y_detector_mide_bien():
+    tree = ast.parse((AQUI / "comprobantes.py").read_text())
+    mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    mods |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert mods <= {"__future__", "re", "collections.abc", "dataclasses", "datetime", "decimal"}
+    from src.scoring import comprobantes_sinteticos as cs
+
+    r = cs.generar_y_evaluar()["reporte"]
+    assert r["fraudes_conciliados_por_error"] == 0
+    assert r["deteccion_fraudes"] >= 0.9 and r["falsas_alarmas_legitimos"] <= 0.1
+
+
+def test_comprobante_reglas_clave():
+    from src.scoring import comprobantes as cp
+
+    mov = cp.Movimiento("Banco Pichincha", "TRX-20260101", "2026-01-06", Decimal("185.00"))
+    ctx = cp.Contexto(hoy="2026-01-29", extracto=(mov,), extracto_hasta="2026-01-27")
+    ok = cp.Comprobante("Banco Pichincha", "TRX-20260101", "2026-01-06", "185.00", "2026-01-06T18:00:00")
+    assert cp.evaluar(ok, ctx).accion == "CONCILIAR"
+    editado = cp.Comprobante("Banco Pichincha", "TRX-20260101", "2026-01-06", "370.00", "2026-01-06T18:00:00")
+    assert "EN_EXTRACTO_MONTO_DISTINTO" in {k for k, _ in cp.evaluar(editado, ctx).razones}
+    pendiente = cp.Comprobante("Banco Pichincha", "TRX-20260300", "2026-01-28", "185.00", "2026-01-28T18:00:00")
+    assert cp.evaluar(pendiente, ctx).accion == "ESPERAR_EXTRACTO"  # el extracto aún no cubre la fecha
+    usado = cp.Contexto(
+        hoy="2026-01-29", extracto=(mov,), extracto_hasta="2026-01-27", referencias_usadas=frozenset({"TRX-20260101"})
+    )
+    assert cp.evaluar(ok, usado).accion != "CONCILIAR"  # nunca se concilia dos veces el mismo movimiento
+    ps = cp.Comprobante(
+        "Banco Pichincha",
+        "TRX-20260101",
+        "2026-01-06",
+        "185.00",
+        "2026-01-06T18:00:00",
+        software="Adobe Photoshop 25.0",
+    )
+    assert cp.evaluar(ps, ctx).nivel != cp.NIVEL_CONFIABLE
+
+
+def test_api_comprobantes():
+    import base64
+
+    from src.scoring import comprobantes_sinteticos as cs
+
+    img = cs._jpeg(cs.dibujar("Banco Pichincha", "TRX-20260101", "2026-01-06", "185.00", "EST-001"))
+    body = {
+        "banco": "Banco Pichincha", "referencia": "TRX-20260101", "fecha": "2026-01-06", "monto": "185.00",
+        "subido_en": "2026-01-06T18:00:00", "hoy": "2026-01-29", "extracto_hasta": "2026-01-27",
+        "extracto": [
+            {"banco": "Banco Pichincha", "referencia": "TRX-20260101", "fecha": "2026-01-06", "monto": "185.00"}
+        ],
+        "imagen_base64": base64.b64encode(img).decode(),
+    }  # fmt: skip
+    c = TestClient(predict_app())
+    r = c.post("/comprobantes/evaluar", json=body).json()
+    assert r["accion"] == "CONCILIAR" and r["senales_imagen"]["dhash"]
+    r2 = c.post("/comprobantes/evaluar", json={**body, "referencia": "TRX-20269999"}).json()
+    assert r2["nivel"] != "CONFIABLE" and r2["razones"][0]["code"]
