@@ -32,6 +32,10 @@ def preparar(pensiones: pd.DataFrame, estudiantes: pd.DataFrame) -> pd.DataFrame
     p["dia_pago"] = pd.to_datetime(p["fecha_pago"], errors="coerce").dt.day
     p["vencido"] = (p["estado"] == "vencido").astype(int)
     p["tardio"] = (p["dia_pago"] > DIA_LIMITE).astype(int)
+    if "fecha_vencimiento" in p:
+        vence = pd.to_datetime(p["fecha_vencimiento"], errors="coerce")
+        pago = pd.to_datetime(p["fecha_pago"], errors="coerce")
+        p.loc[vence.notna(), "tardio"] = (pago > vence).astype(int)
     p["malo"] = ((p["vencido"] == 1) | (p["tardio"] == 1)).astype(int)
     return p
 

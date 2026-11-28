@@ -80,6 +80,12 @@ class Pension(BaseModel):
     valor: float
     estado: str  # pagado | vencido | por_vencer
     fecha_pago: str | None = None  # AAAA-MM-DD
+    fecha_vencimiento: str | None = None
+
+
+class EstudianteHistorial(BaseModel):
+    codigo: str
+    representante_codigo: str
 
 
 class Evento(BaseModel):
@@ -93,6 +99,7 @@ class Historial(BaseModel):
     pensiones: list[Pension]
     mes_objetivo: str | None = None
     eventos: list[Evento] = []
+    estudiantes: list[EstudianteHistorial] | None = None
 
 
 def _registros(df: pd.DataFrame) -> list[dict[str, Any]]:
@@ -342,7 +349,15 @@ def proyeccion(mes: str | None = None) -> Any:
 def recalcular(h: Historial) -> Any:
     if not h.pensiones:
         raise problema(422, "HISTORIAL_VACIO", "El historial de pensiones está vacío")
-    _, estudiantes = cargar_csv()
+    if h.estudiantes is None:
+        _, estudiantes = cargar_csv()
+    else:
+        estudiantes = pd.DataFrame(
+            [item.model_dump() for item in h.estudiantes],
+            columns=["codigo", "representante_codigo"],
+        )
+        if estudiantes["codigo"].duplicated().any():
+            raise problema(422, "PARAMETROS_INVALIDOS", "Códigos de estudiantes repetidos")
     pensiones = pd.DataFrame([p.model_dump() for p in h.pensiones])
     try:
         s = predict.scorear(pensiones, estudiantes, h.mes_objetivo, eventos=[e.model_dump() for e in h.eventos])

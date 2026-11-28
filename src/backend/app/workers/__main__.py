@@ -19,6 +19,7 @@ from app.repositories.store import Store
 from app.services.payment_confirmation import confirmation
 
 SUBJECTS = {
+    "service.reactivated": "EduMatch: servicio reactivado",
     "payment.reconciled": "EduMatch: pago confirmado",
     "receipt.needs_review": "EduMatch: comprobante en revisión",
     "receipt.rejected": "EduMatch: comprobante rechazado",
@@ -92,6 +93,8 @@ async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> boo
                     "El estado de su solicitud cambió. "
                     "Ingrese al portal de EduMatch para consultar el detalle."
                 )
+                if event.type == "service.reactivated":
+                    body = f"Tu servicio de {event.payload['service'].lower()} fue reactivado."
                 if event.type == "payment.reconciled" and "receipt_id" in event.payload:
                     from uuid import UUID
 

@@ -4,6 +4,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.scoring import scoring_request
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import Principal
 from app.models.tables import Receipt
@@ -28,6 +30,32 @@ async def family_answer(
     store = Store(session, principal.school_id)
     normalized = unicodedata.normalize("NFKD", message.casefold())
     query = "".join(char for char in normalized if not unicodedata.combining(char))
+    if receipt_id is None and any(term in query for term in ("plan", "cuotas", "no puedo pagar")):
+        family = await store.family(family_id)
+        if family is None:
+            raise AppError(404, "FAMILY_NOT_FOUND", "Familia no encontrada")
+        family_code = family.code
+        await session.rollback()
+        # The scoring chatbot currently looks up the bundled synthetic dataset.
+        if str(principal.school_id) == get_settings().scoring_demo_school_id:
+            try:
+                result = await scoring_request(
+                    "POST",
+                    "/chatbot/ejecutar",
+                    {
+                        "nombre": "mi_estado_de_pago",
+                        "perfil": "representante",
+                        "argumentos": {"representante_codigo": family_code},
+                    },
+                )
+                if isinstance(result, dict):
+                    return {"intent": "payment_plan", "advice": result}
+            except AppError:
+                pass
+        return {
+            "intent": "payment_plan",
+            "answer": "Consulta tus opciones de pago con colecturía.",
+        }
     if receipt_id or any(term in query for term in ("comprobante", "mi pago", "transferencia")):
         statement = select(Receipt).where(
             Receipt.school_id == principal.school_id, Receipt.family_id == family_id

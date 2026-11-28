@@ -17,6 +17,7 @@ if backend_up; then
   run cleanup_files docker compose exec -T backend python -m scripts.cleanup_files
   # Promesas de pago vencidas → incumplidas
   run reconcile_promises docker compose exec -T backend python -m scripts.reconcile_promises
+  run reconcile_services docker compose exec -T backend python -m scripts.reconcile_services reconcile
   # Limpieza de sesiones y enlaces vencidos (solo si la versión del backend lo trae)
   if docker compose exec -T backend test -f scripts/staff_access.py; then
     run staff_access_purge docker compose exec -T backend python -m scripts.staff_access purge

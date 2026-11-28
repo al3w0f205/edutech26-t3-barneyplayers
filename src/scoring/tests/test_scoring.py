@@ -380,6 +380,24 @@ def test_recalcular_con_eventos_de_comportamiento():
     assert con[verde]["semaforo"] == "amarillo" and con[verde]["ajuste_regla"] == "PROMESA_INCUMPLIDA"
 
 
+def test_recalcular_usa_padron_de_la_solicitud():
+    body = {
+        "estudiantes": [{"codigo": "EST-999", "representante_codigo": "REP-999"}],
+        "pensiones": [
+            {
+                "codigo_estudiante": "EST-999", "mes": "2026-01", "valor": "185.00",
+                "estado": "pagado", "fecha_pago": "2026-02-01",
+                "fecha_vencimiento": "2026-01-10",
+            },
+        ],
+        "mes_objetivo": "2026-02",
+        "eventos": [{"representante_codigo": "REP-999", "mes": "2026-01", "abono_parcial": True}],
+    }
+    response = TestClient(predict_app()).post("/recalcular", json=body)
+    assert response.status_code == 200, response.text
+    assert [row["representante_codigo"] for row in response.json()["scores"]] == ["REP-999"]
+
+
 def test_prescripcion_es_pura():
     tree = ast.parse((AQUI / "prescripcion.py").read_text())
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}

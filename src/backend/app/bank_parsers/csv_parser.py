@@ -28,7 +28,7 @@ def parse_amount(value: str) -> Decimal:
         cleaned = cleaned.replace(",", ".")
     try:
         amount = Decimal(cleaned).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        if amount <= 0:
+        if not amount.is_finite() or amount <= 0 or amount > Decimal("9999999999.99"):
             raise ValueError("Monto debe ser positivo")
         return amount
     except InvalidOperation as exc:
@@ -62,14 +62,27 @@ def parse_csv(data: bytes) -> tuple[list[CanonicalMovement], list[dict[str, str 
         try:
             if (row.get("referencia") or "").strip().upper().startswith("TOTAL"):
                 continue
+            bank = (row["banco"] or "").strip()
+            reference = (row["referencia"] or "").strip()
+            sender = (row.get("ordenante") or "").strip()
+            if (
+                not bank
+                or len(bank) > 100
+                or not reference
+                or len(reference) > 100
+                or len(sender) > 200
+            ):
+                raise ValueError("Banco, referencia u ordenante inválido")
+            if None in row:
+                raise ValueError("Número de columnas inválido")
             movements.append(
                 CanonicalMovement(
-                    bank=(row["banco"] or "").strip(),
-                    reference=(row["referencia"] or "").strip(),
+                    bank=bank,
+                    reference=reference,
                     date=parse_date(row["fecha"] or ""),
                     amount=parse_amount(row["monto"] or ""),
                     description=(row.get("descripcion") or "").strip(),
-                    sender=(row.get("ordenante") or "").strip() or None,
+                    sender=sender or None,
                     raw={k: v or "" for k, v in row.items() if k},
                 )
             )

@@ -13,11 +13,13 @@ from app.models.tables import Match, Payment, PaymentAllocation, Receipt
 from app.repositories.store import Store
 from app.schemas.receipts import ResolveInput
 from app.services.receipts import set_state
+from app.services.service_access import release_cleared_services
 
 
 async def _apply_match(
     store: Store, receipt: Receipt, movement_id: UUID, actor: str, allocations: dict[UUID, Decimal]
 ) -> None:
+    await store.lock("family-payment", str(receipt.family_id))
     movement = await store.movement_by_id(movement_id)
     if movement is None:
         raise AppError(404, "MOVEMENT_NOT_FOUND", "Movimiento bancario no encontrado")
@@ -42,6 +44,9 @@ async def _apply_match(
     )
     store.add(payment)
     await store.flush()
+    store.audit("payment", payment.id, "reconciled", actor, None, "MATCHED")
+    if any(amount < by_id[charge_id] for charge_id, amount in allocations.items()):
+        store.audit("payment", payment.id, "partial", actor)
     for charge_id, amount in allocations.items():
         store.add(
             PaymentAllocation(
@@ -71,6 +76,12 @@ async def _apply_match(
             "receipt_id": str(receipt.id),
             "payment_id": str(payment.id),
         },
+    )
+    await store.flush()
+    await release_cleared_services(
+        store,
+        receipt.family_id,
+        only={charge.concept for charge in open_charges if charge.id in allocations},
     )
 
 

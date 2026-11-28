@@ -9,7 +9,7 @@ from app.core.database import get_session
 from app.core.security import Principal, current_principal, require_family, require_roles
 from app.core.time import today_guayaquil
 from app.repositories.store import Store
-from app.services.risk import assess_family
+from app.services.risk import assess_family, school_predictions
 
 router = APIRouter(tags=["risk"])
 
@@ -65,8 +65,8 @@ async def recompute(
 ) -> dict[str, int]:
     family_ids = await Store(session, principal.school_id).family_ids()
     await session.rollback()
+    as_of = data.as_of or today_guayaquil()
+    predictions = await school_predictions(session, principal.school_id, as_of)
     for family_id in family_ids:
-        await assess_family(
-            session, principal.school_id, family_id, data.as_of or today_guayaquil()
-        )
+        await assess_family(session, principal.school_id, family_id, as_of, predictions)
     return {"recomputed": len(family_ids)}
