@@ -6,6 +6,7 @@ En cumplimiento de las reglas del Hackathon EduTech Eight Academy 2026, declaram
 * **Antigravity (asistente de desarrollo y documentación):**
   * **Qué genera el asistente:** borradores de documentación, especificaciones técnicas, matrices de prueba y `[COMPLETAR POR EL EQUIPO]`.
   * **Qué verifica manualmente el equipo:** veracidad de datos y citas, coherencia de reglas de negocio, revisión de diffs antes de `git push`, ejecución de pruebas y `[COMPLETAR POR EL EQUIPO]`.
+* **Codex (OpenAI):** apoyó la implementación del backend, las migraciones y el seed de PostgreSQL, la integración Docker, las pruebas y la documentación de API. El equipo conserva la responsabilidad de revisar los cambios, configurar los servicios externos y aprobar la integración a `main`.
 * **Otros asistentes usados en revisión de la documentación:** `[COMPLETAR]`
 
 ## 2. IA dentro del producto (EduMatch)
