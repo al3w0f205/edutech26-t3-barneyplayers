@@ -3,12 +3,12 @@ import { Link, NavLink, useLocation, useParams } from 'react-router-dom'
 import { money } from '../lib/format'
 import { reasonLabel } from '../lib/labels'
 import { useSession } from '../session'
-import { Icon, Logo } from './ui'
+import { ErrorNote, Icon, Logo } from './ui'
 
 const ROLE_NAMES = { ADMIN: 'Administración', COLECTURIA: 'Colecturía', DIRECCION: 'Dirección', GUARDIAN: 'Representante' }
 
 export function Shell({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
-  const { session, queue, logout } = useSession()
+  const { session, queue, logout, logoutError } = useSession()
   const { id } = useParams()
   const { pathname } = useLocation()
   const role = session ? ROLE_NAMES[session.role] : ''
@@ -85,7 +85,10 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
             </div>
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
+          {children}
+        </main>
       </div>
     </div>
   )

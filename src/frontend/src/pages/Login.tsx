@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/http'
 import { ErrorNote, Icon, Logo } from '../components/ui'
@@ -30,6 +30,15 @@ export function Login() {
     const code = params.get('error') ?? (params.has('google') ? 'GOOGLE_LOGIN_FAILED' : null)
     return code ? new ApiError(code, 0) : undefined
   })
+
+  const [blocked, setBlocked] = useState(false)
+  useEffect(() => {
+    const seconds = error instanceof ApiError ? error.retryAfter : undefined
+    setBlocked(seconds !== undefined)
+    if (seconds === undefined) return
+    const timer = window.setTimeout(() => setBlocked(false), seconds * 1000)
+    return () => window.clearTimeout(timer)
+  }, [error])
 
   if (session) return <Navigate to={session.role === 'GUARDIAN' ? '/enviar' : '/'} replace />
 
@@ -89,7 +98,7 @@ export function Login() {
                 <input required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={emailCode} onChange={(e) => setEmailCode(e.target.value)} />
               </label>
               {error !== undefined && <ErrorNote error={error} />}
-              <button className="button" disabled={busy}>
+              <button className="button" disabled={busy || blocked}>
                 {busy ? 'Verificando' : 'Verificar'}
               </button>
               <button type="button" className="link-button fit" onClick={restart}>
@@ -113,7 +122,7 @@ export function Login() {
                   </div>
                 </div>
                 {error !== undefined && <ErrorNote error={error} />}
-                <button className="button" disabled={busy}>
+                <button className="button" disabled={busy || blocked}>
                   {busy ? 'Entrando' : 'Iniciar sesión'}
                 </button>
                 <button type="button" className="button button-secondary" disabled={busy} onClick={() => window.location.assign(`/api/v1/auth/google/start?school_id=${SCHOOL_ID}`)}>

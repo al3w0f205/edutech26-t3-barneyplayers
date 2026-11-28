@@ -27,6 +27,7 @@ interface Value {
   loginGuardian: (code: string) => Promise<Session>
   enterDemo: () => void
   logout: () => void
+  logoutError: unknown
 }
 
 /** Revoca la cookie del personal en el servidor. */
@@ -62,13 +63,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('edumatch:expired', expire)
   }, [expire])
 
+  const [logoutError, setLogoutError] = useState<unknown>()
   const logout = useCallback(() => {
+    setLogoutError(undefined)
     // Demostración y representantes no usan cookie.
     if (session?.mode !== 'live' || token.get()) return expire()
-    endCookieSession().then(expire, () =>
-      // Si el servidor no revocó la cookie, la sesión sigue abierta: hay que decirlo.
-      window.alert('No se pudo cerrar la sesión. Revisa la conexión e inténtalo de nuevo.'),
-    )
+    // Si el servidor no revocó la cookie, la sesión sigue abierta: hay que decirlo.
+    endCookieSession().then(expire, setLogoutError)
   }, [session, expire])
 
   const start = useCallback(async () => {
@@ -125,8 +126,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         save({ mode: 'demo', role: 'COLECTURIA', familyId: null })
       },
       logout,
+      logoutError,
     }),
-    [session, source, queue, start, save, logout],
+    [session, source, queue, start, save, logout, logoutError],
   )
 
   return <Context.Provider value={value}>{ready ? children : <Loading />}</Context.Provider>
