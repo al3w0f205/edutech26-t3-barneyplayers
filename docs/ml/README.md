@@ -20,6 +20,8 @@ Documentos:
 - [`src/scoring/README.md`](../../src/scoring/README.md): detalle técnico e integración.
 - [`investigacion.md`](investigacion.md): investigación de soporte (Ecuador, tesis, regulación, literatura verificada, simulaciones).
 - [`pitch.md`](pitch.md): números y respuestas para el pitch.
+- [`pedidos-al-equipo.md`](pedidos-al-equipo.md): **qué tiene que hacer cada persona del equipo**
+  para que todo funcione, y cómo integrar esta rama en `main`.
 - [`panel-rector.md`](panel-rector.md): contrato estable de `/panel-rector` para el frontend, con
   interfaz TypeScript y ejemplo real.
 
