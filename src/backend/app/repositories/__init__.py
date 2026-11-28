@@ -1,0 +1,1 @@
+"""School-scoped SQL queries."""
