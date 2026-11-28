@@ -1,7 +1,7 @@
 import { monthName } from '../lib/format'
 import { RECEIPT_STATES } from '../lib/labels'
 import { request, token } from './http'
-import type { DataSource, Metric, Movement, ReviewCase, Statement } from './types'
+import type { Confirmation, DataSource, Detector, Metric, Movement, Priority, ReviewCase, Statement } from './types'
 
 interface ReceiptDto {
   id: string
@@ -12,9 +12,24 @@ interface ReceiptDto {
 
 interface DetailDto {
   receipt: ReceiptDto
-  extraction: Partial<Record<'bank' | 'reference' | 'date' | 'amount' | 'sender', string | null>>
+  extraction: Partial<Record<'bank' | 'reference' | 'date' | 'amount' | 'sender' | 'confidence' | 'model', string | null>>
+  detector?: Detector | null
   reasons: string[]
   candidate_movements: Movement[]
+}
+
+interface WorklistDto extends ReceiptDto {
+  priority: Priority
+  review_since: string
+  detector_score: number | null
+}
+
+interface ConfirmationDto {
+  payment_date: string
+  paid_usd: string
+  balance_usd: string
+  overdue_balance_usd: string
+  allocations: { concept: string; period: string; amount_usd: string }[]
 }
 
 interface SummaryDto {
@@ -89,7 +104,7 @@ async function detail(id: string, familyCodes: Map<string, string>): Promise<Rev
   const [students, charges, history] = await Promise.all([
     optional(request<{ id: string; code: string }[]>(`/families/${familyId}/students`)),
     optional(request<ChargeDto[]>(`/families/${familyId}/charges`)),
-    optional(request<{ action: string; new_state: string | null; at: string }[]>(`/receipts/${id}/history`)),
+    optional(request<{ action: string; old_state: string | null; new_state: string | null; at: string }[]>(`/receipts/${id}/history`)),
   ])
   const studentCodes = idName(students ?? [])
   return {
@@ -112,8 +127,15 @@ async function detail(id: string, familyCodes: Map<string, string>): Promise<Rev
       period: c.period,
       balance: c.balance,
     })),
-    history: (history ?? []).map((e) => ({ action: e.action, newState: e.new_state, at: e.at })),
+    history: (history ?? []).map((e) => ({ action: e.action, oldState: e.old_state, newState: e.new_state, at: e.at })),
+    detector: data.detector ?? null,
+    ocr: { confidence: data.extraction.confidence ?? undefined, model: data.extraction.model ?? undefined },
   }
+}
+
+/** La cola priorizada solo la ven colecturía y administración; si no responde se usa la cola simple. */
+async function queueOrder(): Promise<WorklistDto[] | undefined> {
+  return optional(request<WorklistDto[]>('/review-queue/worklist?limit=50'))
 }
 
 const statements = async (): Promise<Statement[]> =>
@@ -172,13 +194,17 @@ export const live: DataSource = {
   },
 
   async reviewQueue() {
-    const [queue, familyList] = await Promise.all([
-      request<ReceiptDto[]>('/review-queue?limit=50'),
-      optional(families()),
-    ])
+    const [ordered, familyList] = await Promise.all([queueOrder(), optional(families())])
     const codes = idName(familyList ?? [])
-    // La lista no trae monto ni motivo: se pide el detalle de cada caso.
-    return Promise.all(queue.map((receipt) => detail(receipt.id, codes)))
+    const list = ordered ?? (await request<ReceiptDto[]>('/review-queue?limit=50'))
+    // La lista no trae monto ni datos del comprobante: se pide el detalle de cada caso.
+    return Promise.all(
+      list.map(async (receipt) => {
+        const item = await detail(receipt.id, codes)
+        const extra = ordered?.find((o) => o.id === receipt.id)
+        return extra ? { ...item, priority: extra.priority, reviewSince: extra.review_since } : item
+      }),
+    )
   },
 
   async reviewDetail(id) {
@@ -224,6 +250,18 @@ export const live: DataSource = {
   },
 
   receipt: (id) => request(`/receipts/${id}`),
+
+  async confirmation(id): Promise<Confirmation> {
+    const data = await request<ConfirmationDto>(`/receipts/${id}/confirmation`)
+    return {
+      paymentDate: data.payment_date,
+      paid: data.paid_usd,
+      balance: data.balance_usd,
+      overdueBalance: data.overdue_balance_usd,
+      allocations: data.allocations.map((a) => ({ concept: a.concept, period: a.period, amount: a.amount_usd })),
+    }
+  },
+
 
   async report() {
     const [summary, aging, rector] = await Promise.all([
