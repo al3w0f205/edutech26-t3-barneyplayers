@@ -51,6 +51,22 @@ def metricas(ys, ps, grupos):
     }
 
 
+def curva_calibracion(y, p, bins: int = 5) -> list[dict]:
+    """Por quintiles de riesgo: probabilidad media predicha vs tasa real (reliability)."""
+    orden = np.argsort(p)
+    out = []
+    for parte in np.array_split(orden, bins):
+        if len(parte):
+            out.append(
+                {
+                    "n": int(len(parte)),
+                    "predicho": round(float(p[parte].mean()), 3),
+                    "real": round(float(y[parte].mean()), 3),
+                }
+            )
+    return out
+
+
 def validacion_temporal(ds, meses_test, features=FEATURES, target="y", score_col="score_bayes"):
     """Walk-forward: entrena con meses < t y evalúa en t."""
     ys, pm, pb, gr = [], [], [], []
@@ -67,6 +83,7 @@ def validacion_temporal(ds, meses_test, features=FEATURES, target="y", score_col
         "solo_bayes": metricas(ys, pb, gr),
         "azar": {"pr_auc": round(float(ys.mean()), 3), f"recall_top{int(TOP_PCT * 100)}": TOP_PCT},
         "calibracion": {"prob_media": round(float(pm.mean()), 3), "tasa_real": round(float(ys.mean()), 3)},
+        "curva_calibracion": curva_calibracion(ys, pm),
         "n_test": int(len(ys)),
         "meses_test": list(meses_test),
     }

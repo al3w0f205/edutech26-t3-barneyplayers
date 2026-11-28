@@ -29,6 +29,33 @@
     "prob_media": 0.177,
     "tasa_real": 0.162
   },
+  "curva_calibracion": [
+    {
+      "n": 82,
+      "predicho": 0.104,
+      "real": 0.049
+    },
+    {
+      "n": 82,
+      "predicho": 0.113,
+      "real": 0.073
+    },
+    {
+      "n": 82,
+      "predicho": 0.125,
+      "real": 0.122
+    },
+    {
+      "n": 81,
+      "predicho": 0.181,
+      "real": 0.185
+    },
+    {
+      "n": 81,
+      "predicho": 0.363,
+      "real": 0.383
+    }
+  ],
   "n_test": 408,
   "meses_test": [
     "2025-12",
@@ -65,6 +92,33 @@
       "prob_media": 0.075,
       "tasa_real": 0.074
     },
+    "curva_calibracion": [
+      {
+        "n": 82,
+        "predicho": 0.052,
+        "real": 0.012
+      },
+      {
+        "n": 82,
+        "predicho": 0.057,
+        "real": 0.085
+      },
+      {
+        "n": 82,
+        "predicho": 0.061,
+        "real": 0.037
+      },
+      {
+        "n": 81,
+        "predicho": 0.079,
+        "real": 0.099
+      },
+      {
+        "n": 81,
+        "predicho": 0.127,
+        "real": 0.136
+      }
+    ],
     "n_test": 408,
     "meses_test": [
       "2025-12",
