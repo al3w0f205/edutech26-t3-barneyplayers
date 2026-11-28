@@ -254,6 +254,15 @@ probabilidad verdadera del simulador):
 
 GBM solo empata cuando hay muchos datos. Se mantiene el modelo actual, que además es explicable.
 
+**¿Dar más peso a los meses recientes?** Se probó un score bayesiano con decaimiento exponencial
+(peso λ^antigüedad) en 1,000 familias con 10 meses de historial:
+
+| λ | 1.0 (actual) | 0.85 | 0.7 | 0.5 |
+|---|---|---|---|---|
+| AUC | 0.806 | 0.805 | 0.806 | 0.800 |
+
+No mejora: cuando un colegio acumule años de historial, el modelo actual sigue siendo adecuado.
+
 **Regla `PAGO_AL_LIMITE`** (1,000 familias, 6 meses, solo familias sin atrasos previos):
 
 | Escenario | Familias marcadas | Precisión | Primerizos capturados |
