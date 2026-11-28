@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Resolution, ReviewCase } from '../api/types'
 import { RevealPanel } from '../components/motion'
+import { ReceiptImage } from '../components/ReceiptImage'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
 import { dateTime, money, monthName } from '../lib/format'
@@ -96,6 +97,12 @@ function Case({ item, position, cases, onResolved }: Props) {
 
       <div className="split">
         <div className="stack">
+          <section className="card">
+            <h2 className="card-title">Comprobante enviado</h2>
+            <div className="card-body">
+              <ReceiptImage receiptId={item.id} />
+            </div>
+          </section>
           <section className="card">
             <h2 className="card-title">Comprobante y banco, campo por campo</h2>
             <div className="table-wrap">

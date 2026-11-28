@@ -220,19 +220,27 @@ docker compose ps   # backend, scoring y frontend deben verse (healthy)
 
 ## Demo en vivo
 
-Con `BUSINESS_DATE=2026-01-28` en `.env`, el reproductor hace llegar los datos del dataset como en un día real. Usa el OCR real (n8n con Gemini), la conciliación, el detector, los correos y la cobranza:
+Con `BUSINESS_DATE=2026-01-28` en `.env`. Usa el OCR real (n8n con Gemini), la conciliación, el detector, los correos y la cobranza. Cada paso espera a que termine su OCR; no hay tiempos fijos.
 
 ```bash
-docker compose exec -T backend python -m scripts.demo_en_vivo --intervalo 45
+# Antes de la demo (~1 min): extracto del día 1, comprobantes 1-4 y cobranza → tablero lleno
+docker compose exec -T backend python -m scripts.demo_en_vivo --fase preparar
+# Frente al jurado (~1 min): comprobantes 5-8 y extracto del día 2, que concilia los pendientes
+docker compose exec -T backend python -m scripts.demo_en_vivo --fase vivo
 ```
 
-Orden:
-1. El extracto del día 1 llega en 6 partes.
-2. Llegan los 8 comprobantes de `data/comprobantes/`: exacto, duplicado, monto alterado, hermanos, parcial, pendiente, referencia ajena y borroso.
-3. Llega el extracto del día 2, que re-concilia los pendientes.
-4. Corre la cobranza preventiva.
+Comprobantes, en `data/comprobantes/`:
 
-Usar 15 s o más entre pasos, para que cada OCR termine antes del comprobante siguiente.
+| # | Caso | Resultado esperado |
+|---|---|---|
+| 01 | Exacto | Conciliado solo |
+| 02 | Duplicado | Revisión |
+| 03 | Monto alterado | Revisión |
+| 04 | Pago de dos hermanos | Revisión |
+| 05 | Abono parcial | Revisión al llegar el día 2 |
+| 06 | Pendiente de extracto | Conciliado al llegar el día 2 |
+| 07 | Referencia ajena | Revisión |
+| 08 | Foto borrosa | Revisión o conciliado, según lo que lea Gemini |
 
 Reiniciar a los datos limpios del dataset:
 
