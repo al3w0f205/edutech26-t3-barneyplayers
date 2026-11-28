@@ -125,7 +125,7 @@ services:
       WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-}
       SERVICE_API_KEY: ${SERVICE_API_KEY:-}
       GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-flash-lite-latest}
       OCR_BANK_NAMES: ${OCR_BANK_NAMES:-}
       # Los nodos Code del workflow leen esas variables ($env) y firman con crypto.
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
