@@ -15,7 +15,7 @@ temporal: el modelo predice meses que no vio.
 | Precisión | **48 %** de las familias en rojo se atrasan | "una de cada dos en rojo necesita ayuda" |
 | Calibración | Riesgo de no pago predicho 7.5 % vs real 7.4 % | "cuando decimos 40 %, pasa el 40 %" |
 | Caja | Feb–jun: **91.4 %** de cobro esperado, con rango del 90 % | "dirección sabe cuánto va a entrar" |
-| ROI | 2.2 veces más dinero recuperado que contactar al azar | (efectividad del contacto: 5–25 % según experimentos) |
+| ROI | 2.2 veces más dinero recuperado que contactar al azar | (efectividad del contacto: 3–15 %, central 9 %, según experimentos corregidos por sesgo de publicación) |
 | Generaliza | Entrenado solo con 100k casos sintéticos externos, rinde igual en el colegio (AUC 0.743 vs 0.747) | "no está memorizando a 204 familias" |
 
 ## Lo que lo hace responsable (preguntas típicas del jurado)
@@ -34,11 +34,21 @@ temporal: el modelo predice meses que no vio.
   morosos. Para ellas dejamos listas reglas sobre promesas incumplidas y abonos parciales, que
   EduMatch va a registrar.
 
+## Si preguntan "¿cómo saben que funciona?"
+- Validación temporal: el modelo predice meses que no vio.
+- Validación externa: entrenado solo con 100k casos sintéticos, rinde igual en el colegio.
+- Simulación: con 2,000 familias el AUC se mantiene en ~0.79–0.81 y la incertidumbre baja de ±0.07
+  a ±0.01. El modelo no depende de tener pocas familias.
+- Honestidad sobre el ROI: la efectividad real del contacto se mide en el piloto con un grupo de
+  control. Según la simulación, para medirla bien hacen falta ~5 colegios.
+
 ## Contexto de Ecuador (para abrir el pitch)
 - ~10 de cada 100 padres no pagan la pensión a tiempo. En colegios con pensión menor a USD 100,
   la mora llega al 20 % (estudio regional de 2025, El Universo y Ecuavisa).
 - 64 % de los colegios particulares tiene mora y cierra cada mes con ~5 % de las pensiones sin
   cobrar (Primicias, ago-2025).
+- En casos concretos, ~30 % de las familias está en mora: Loja (10 colegios) y Cuenca (tesis de
+  2022). La mora llega al máximo en noviembre–diciembre.
 
 ## Demo en vivo (30 segundos)
 ```bash

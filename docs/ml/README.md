@@ -18,7 +18,8 @@ con Python puro (`riesgo.py`), que el backend puede copiar a `app/domain`.
 Documentos:
 - [`src/scoring/MODEL_CARD.md`](../../src/scoring/MODEL_CARD.md): ficha del modelo (métricas, límites, equidad).
 - [`src/scoring/README.md`](../../src/scoring/README.md): detalle técnico e integración.
-- [`investigacion.md`](investigacion.md): investigación de soporte (Ecuador, regulación, literatura).
+- [`investigacion.md`](investigacion.md): investigación de soporte (Ecuador, tesis, regulación, literatura verificada, simulaciones).
+- [`pitch.md`](pitch.md): números y respuestas para el pitch.
 
 ## Cómo se ejecuta
 ```bash
@@ -26,6 +27,7 @@ pip install -r src/scoring/requirements-dev.txt
 python -m src.scoring.train          # entrena y genera models/modelo_mora.json + metricas.json
 python -m src.scoring.equidad        # auditoría → models/equidad.json
 python -m src.scoring.demo           # demo en vivo: llega el pago de REP-131 y se recalcula
+python -m src.scoring.experimentos   # simulaciones: curva de aprendizaje, robustez, A/B del piloto
 pytest src/scoring && ruff check src/scoring && mypy --strict src/scoring/riesgo.py
 uvicorn src.scoring.api:app --port 8000
 ```
@@ -58,7 +60,7 @@ Validación walk-forward sobre el dataset oficial, en diciembre 2025 y enero 202
 | Calibración del no pago | 7.5 % predicho vs 7.4 % real |
 | Validación externa (entrenado solo con 100k casos sintéticos, evaluado en el colegio) | AUC 0.743: el enfoque generaliza |
 | Proyección febrero–junio | 91.4 % de cobro |
-| ROI (25 contactos, efectividad del 15 %) | 2.2 veces más dinero evitado que contactar al azar |
+| ROI (25 contactos, efectividad del 9 %) | 2.2 veces más dinero evitado que contactar al azar (USD 83/mes; rango 28–138 con 3–15 %) |
 
 ## Lo que consume del backend (pendiente de integrar)
 El backend envía el historial conciliado a `POST /recalcular`, o copia `riesgo.py` más

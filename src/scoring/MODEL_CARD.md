@@ -86,11 +86,11 @@ compara los errores por grupo:
   **apagada**: subió a 34 familias y ninguna fue morosa.
 - Notas, asistencia y curso no tienen señal de mora en estos datos.
 - **El ROI depende de la efectividad del contacto.** Según experimentos de recordatorios de pago
-  (Bursztyn et al. 2015, Cadena & Schoar 2011, ATO 2018), se usa un rango de 5–25 %, con 15 % como
-  valor central. La efectividad real se mide con el grupo de control aleatorio del 20 %
-  (`en_grupo_control`). Ojo: para detectar un efecto del 15 % hacen falta ~3,400 familia-mes
-  marcadas. Eso son unos 12 meses en un colegio de 1,500 estudiantes, y en uno de 240 no alcanza un
-  año: hay que juntar varios colegios (investigacion.md §2).
+  (Cadena & Schoar 2011, Bursztyn et al. 2019, leídos en texto completo) y la corrección por escala
+  de DellaVigna & Linos (Econometrica 2022), se usa un rango de 3–15 %, con 9 % como valor central. La efectividad real se mide con el grupo de control aleatorio del 20 %
+  (`en_grupo_control`). Ojo: para detectar un efecto del 9 % hacen falta ~9,800 familia-mes
+  marcadas. La simulación muestra que se necesitan ~5 colegios de 1,000 familias durante 10 meses
+  para tener 80 % de potencia (investigacion.md §2 y §7).
 
 ## Mantenimiento
 - Reentrenar cada mes cerrado con `python -m src.scoring.train`. Sube `entrenado_hasta` y la versión.

@@ -121,7 +121,7 @@ Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puert
 | GET | `/scores/{REP-###}` | una familia (chatbot / panel) |
 | GET | `/riesgo/top?n=10` | "¿qué familias están en riesgo esta semana?" (n = capacidad de colecturía) |
 | GET | `/proyeccion/meses?n_meses=5` | recaudo esperado feb–jun con rango 90 % (Monte Carlo) |
-| GET | `/roi?capacidad=25&efectividad=0.15` | USD de no pago evitados vs. contactar al azar (sensibilidad 5/15/25 %) |
+| GET | `/roi?capacidad=25&efectividad=0.09` | USD de no pago evitados vs. contactar al azar (sensibilidad 3/9/15 %) |
 | GET | `/capacidad-optima` | cuántas familias conviene contactar según costo y efectividad |
 | GET | `/equidad` | auditoría de equidad por género, NEE y beca |
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |

@@ -19,6 +19,17 @@ el modelo de riesgo de mora (`src/scoring/`). Marcas: **[L]** = fuente abierta y
 | Tasa máxima del BCE, segmento educativo | 9.50 % (educativo social 7.50 %) | BCE, tasas vigentes [S] |
 | Desempleo | 8.2 % en sep-2025 | INEC ENEMDU [S] |
 
+### Casos concretos (tesis y artículos ecuatorianos, cifras agregadas) [L]
+| Institución | Cifras |
+|---|---|
+| U.E. Fiscomisional, Cuenca (tesis UAzuay 2022, 1.153 estudiantes) | **32.6 % de estudiantes con deuda**. Período medio de cobro de 29–45 días. Causas: inestabilidad económica 49 %, horarios bancarios 24 %, desorganización 10 % <https://dspace.uazuay.edu.ec/bitstream/datos/11651/1/17180.pdf> |
+| 10 U.E. particulares de Loja (RECIAMUC 2024) | En 8 de 10 paga ~70 % (**~30 % en mora**). Incobrables de 1–3 % al año. Causas: educación financiera 41 %, ingresos 24 %. El 80 % aplica pagos prorrateados y el **30 % retiene documentos, una práctica prohibida** <https://reciamuc.com/index.php/RECIAMUC/article/download/1238/1954/2420> |
+| U.E. Particular, Guayaquil (tesis UTB 2021, régimen Costa) | El saldo impago crece durante el año lectivo y **llega al máximo en noviembre–diciembre** <https://dspace.utb.edu.ec/bitstreams/9b9e42a5-796a-493f-9adb-35fc2c1fcdae/download> |
+| U.E. Particular, Santo Domingo (Betancourt 2024) | Cartera vencida del 0.6 % de la facturación, que sube a 4.9 % en 2023-24. Cita un rango general del 7 al 60 % <https://dialnet.unirioja.es/descarga/articulo/10457892.pdf> |
+
+Las prácticas que proponen las tesis coinciden con las del modelo: SMS 3, 5 y 10 días antes,
+llamada 2 días después, convenios y descuento por pronto pago. Ninguna midió su efecto.
+
 **No existen microdatos públicos de mora escolar** en Ecuador ni en Latinoamérica: no se encontró
 nada en Kaggle, Zenodo, UCI, datos abiertos del Mineduc ni en repositorios universitarios. Las
 tesis de la UG, UCSG, ULVR y UTB tienen tablas agregadas de un solo colegio (ver sección 5). Además,
@@ -38,21 +49,27 @@ el riesgo medio coincida con la tasa conocida del colegio, sin cambiar el orden 
 
 ## 2. Efectividad de los recordatorios: supuesto del ROI
 
-El simulador asumía que el 30 % de los contactos evita el no pago. La literatura apunta a menos:
+El simulador asumía que el 30 % de los contactos evita el no pago. Verificamos los estudios
+**leyendo el texto completo** [L] (NBER, IZA/Ruhr, OECD-OPSI):
 
-| Estudio | Contexto | Efecto |
-|---|---|---|
-| Bursztyn et al., NBER w21611 (2015) | SMS, tarjetas de crédito, Indonesia (RCT, N=6.364) | El mensaje "moral" sube el pago a tiempo en +4.4 pp; un recordatorio genérico no tiene efecto significativo [S] |
-| Cadena & Schoar (2011) | SMS, microcrédito, Uganda | +9 pp de cuotas pagadas a tiempo (42.8 % vs 33.8 %) [S] |
-| Karlan, Morten & Zinman (2013) | SMS, préstamos, Filipinas | Efecto solo cuando el SMS lleva el nombre del oficial de crédito [S] |
-| OECD/CMF Chile (2023) | Tarjetas de crédito (experimento online) | Mencionar el recargo por atraso: +16 pp en "tomar alguna acción" y +0.6–3.3 pp en pagar [S] |
-| Gillitzer & Sinning, ATO Australia (2018) | Carta después del vencimiento, deuda tributaria | +25 pp de pago [S] |
-| Barboni et al., Review of Finance (2026) | Mensajes conductuales | −4 % relativo de atraso [S] |
+| Estudio | Diseño | Intervención y momento | Resultado | Como "no pagos evitados" |
+|---|---|---|---|---|
+| Cadena & Schoar (2011), NBER w17020 | RCT de campo, Uganda, 1.121 microcréditos | SMS **3 días antes** del vencimiento | Pago perfecto +~9 pp (control 33.8 %); efecto similar a un reembolso en efectivo | **~13–14 %** (el análogo más cercano) |
+| Bursztyn, Fiorin, Gottlieb & Kanz (2019), JPE / NBER w21611 | RCT de campo, Indonesia, 12.104 clientes | SMS con apelación moral, después del vencimiento | Morosidad −4.4 pp (control 66 %) | ~7 % |
+| Karlan, Morten & Zinman (2016), *Behavioral Science & Policy* | RCT de campo, Filipinas | SMS de recordatorio | Solo funcionó **con el nombre del oficial de crédito** [solo abstract] | — |
+| Gillitzer & Sinning (2020), JEBO | RCT natural, ATO Australia, 4.787 deudas | Carta 12–27 días **después** del vencimiento | Pago +23–25 pp (control 53 %); el momento solo adelanta el pago | No comparable (carta oficial, deuda vencida) |
+| SERNAC Chile (2023), OECD-OPSI | Experimento online, N=2.963 | SMS hipotético 1 día antes | Distintos contenidos frente a un recordatorio simple: +0.6 a +3.3 pp | — |
+| **DellaVigna & Linos (2022), *Econometrica*** | Meta-análisis: 126 RCT de Nudge Units (23.6 M personas) vs 26 de revistas | Nudges en general; "recordatorios" y "deudas" | Revistas +8.7 pp (+33.5 %); **a escala +1.4 pp (+8.1 %)**. Recordatorios a escala +2.6 pp; deudas +2.4 pp. El sesgo de publicación explica toda la brecha | ~10–17 % con mora base del 15–25 % |
 
-**Decisión:** la efectividad pasa a un rango, con análisis de sensibilidad:
-- 5 % pesimista
-- **15 % central** (`EFECTIVIDAD_CENTRAL`)
-- 25 % optimista, comparable a un contacto personal después del vencimiento
+**Decisión:** el rango anterior (5–25 %, central 15 %) era optimista, porque coincidía con el mejor
+estudio académico y no con la evidencia a escala. Queda así:
+- **3 % pesimista**
+- **9 % central** (`EFECTIVIDAD_CENTRAL`)
+- **15 % optimista**, para un contacto personalizado con el nombre de una persona del colegio
+  (Karlan et al.)
+
+No existe ningún RCT sobre recordatorios de pensiones escolares en Latinoamérica: todos los
+estudios son de crédito o impuestos.
 
 **Recomendaciones para el mensaje** (que n8n o el backend redacten con el LLM):
 - mencionar la consecuencia concreta, sin amenazas;
@@ -89,13 +106,15 @@ control del 20 %. Supuestos: tasa de atraso esperada de 37.7 % entre las familia
 | Efecto real del contacto | Familia-mes necesarios | Colegio de 240 estudiantes (49 marcadas/mes) | Colegio de 1,500 estudiantes |
 |---|---|---|---|
 | 5 % | ~31,900 | inviable (más de 50 años) | ~105 meses |
+| 9 % (central) | ~9,760 | inviable (~200 meses) | ~32 meses |
 | 15 % | ~3,440 | ~71 meses | **~12 meses** |
-| 25 % | ~1,190 | ~25 meses | **~4 meses** |
 
 **Conclusión:** un colegio pequeño no puede medir el efecto por sí solo en un año lectivo. Se
 necesita un colegio grande (~1,500 estudiantes, la meta del README) o **juntar varios colegios en
 la fase multi-colegio** con el mismo grupo de control. Mientras tanto se usa el rango de la
-literatura (5–25 %) con análisis de sensibilidad, no un valor único.
+literatura (3–15 %) con análisis de sensibilidad, no un valor único. La simulación de la sección 7
+lo confirma: con un efecto del 9 %, **5 colegios de 1,000 familias durante 10 meses** detectan el
+efecto con 80 % de potencia, y un solo colegio no.
 
 ## 3. Alternativas de modelo probadas (literatura de *behavioral scoring*)
 
@@ -178,3 +197,59 @@ la estacionalidad del ruido.
 - Por el teorema de imposibilidad (Kleinberg et al., 2016), con tasas base distintas no se puede
   igualar a la vez la calibración y los errores entre grupos. Por eso se prioriza la calibración, que
   es lo que necesita la proyección de caja, y se monitorean los errores por grupo.
+
+## 7. Experimentos con el simulador (`simulador.py`, `experimentos.py`)
+El simulador genera colegios con el formato del dataset oficial. Tiene familias puntuales,
+ocasionales y crónicas, persistencia de la mora, shocks económicos (que producen morosos
+primerizos), hermanos y becas. Está calibrado a ~10 % de atraso mensual (Ecuador). **Son
+supuestos, no evidencia:** sirven para responder "qué pasaría si". Resultados en
+`src/scoring/models/experimentos.json`.
+
+**Curva de aprendizaje** (AUC walk-forward, media de 5 colegios simulados; el "techo" usa la
+probabilidad verdadera del simulador):
+
+| Familias | 5 meses | 10 meses | Techo |
+|---|---|---|---|
+| 100 | 0.76 ± 0.07 | 0.84 ± 0.04 | ~0.89–0.92 |
+| 204 | 0.79 ± 0.03 | 0.81 ± 0.02 | ~0.90 |
+| 1,000 | 0.78 ± 0.03 | 0.81 ± 0.01 | ~0.88–0.90 |
+| 2,000 | 0.79 ± 0.01 | 0.81 ± 0.01 | ~0.90 |
+
+**Lectura:**
+- Más familias **no suben el AUC**, pero **reducen la incertidumbre** (de ±0.07 a ±0.01).
+- Más meses de historial suben ~0.02.
+- La brecha restante con el techo (~0.09) viene de los shocks económicos, que no se ven en el
+  historial. Solo la cierran las señales de comportamiento, no más datos del mismo tipo.
+
+**Robustez de la elección de modelo:**
+
+| Escenario | Actual | Solo Beta-Binomial | Gradient Boosting |
+|---|---|---|---|
+| 204 familias, 5 meses | 0.794 | 0.803 | 0.767 |
+| 1,000 familias, 10 meses | 0.806 | 0.800 | 0.804 |
+
+GBM solo empata cuando hay muchos datos. Se mantiene el modelo actual, que además es explicable.
+
+**Regla `PAGO_AL_LIMITE`** (1,000 familias, 6 meses, solo familias sin atrasos previos):
+
+| Escenario | Familias marcadas | Precisión | Primerizos capturados |
+|---|---|---|---|
+| Sin señal previa al shock | 66 | 18 % | 6.5 % |
+| **Con señal** (pagan los días 8–10 antes del shock) | 103 | **33 %** | **18 %** |
+
+Si en un colegio real los pagos se acercan al límite antes de un atraso, la regla sí sirve. En el
+dataset oficial no pasó: 34 familias marcadas y ninguna morosa. Por eso sigue apagada hasta
+validarla con datos del piloto.
+
+**A/B del piloto** (20 simulaciones por fila, 10 meses, control del 20 %):
+
+| Colegios × familias | Potencia con efecto real del 9 % | Potencia con efecto del 15 % |
+|---|---|---|
+| 1 × 204 | 45 % (y sobrestima el efecto: 14 %) | 60 % |
+| 1 × 1,000 | 45 % | 45 % |
+| **5 × 1,000** | **80 %** | 95 % |
+| 10 × 1,000 | 90 % | 100 % |
+
+**Conclusión para el plan de escalamiento (README, fase 3):** la efectividad real del contacto
+solo se puede medir juntando ~5 colegios grandes con el mismo diseño de grupo de control. En un
+solo colegio, el efecto medido no es confiable y tiende a salir exagerado.
