@@ -1,17 +1,22 @@
 # EduMatch · Proxy inverso
 #   :80   → frontend (/) · backend (/api/*) · scoring (/scoring/*, solo GET) · webhooks n8n
 #   :5678 → editor de n8n
-# Si un servicio de perfil no está levantado, su ruta responde 502 con un mensaje claro.
+# Si un servicio de perfil no está levantado, su ruta responde 503 con un mensaje claro.
 
 {
 	admin off
 	auto_https off
+	servers {
+		# cloudflared/LAN: conservar X-Forwarded-Proto=https y la IP real del cliente
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip X-Forwarded-For
+	}
 }
 
 (upstream_down) {
 	handle_errors 502 503 {
 		header Content-Type "application/json; charset=utf-8"
-		respond `{"code":"UPSTREAM_UNAVAILABLE","detail":"Servicio no levantado: revisa el perfil en docker compose."}` 502
+		respond `{"code":"UPSTREAM_UNAVAILABLE","detail":"Servicio no levantado: revisa el perfil en docker compose."}` 503
 	}
 }
 

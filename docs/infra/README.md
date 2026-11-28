@@ -16,7 +16,7 @@ Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, lapt
 | `scoring` | `src/scoring/Dockerfile` | `scoring` | `:80/scoring/*` (solo GET) | ML |
 | `tunnel` | `cloudflare/cloudflared:2026.10.7` | `tunnel` | túnel público hacia Caddy | infra |
 
-Si un servicio de perfil no está levantado, su ruta responde `502` con `{"code":"UPSTREAM_UNAVAILABLE"}`.
+Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code":"UPSTREAM_UNAVAILABLE"}`.
 
 ### Rutas en Caddy (`infra/caddy/Caddyfile`)
 
@@ -68,13 +68,22 @@ infra/scripts/backup.sh           # pg_dump de edumatch y n8n + export de workfl
 docker compose exec n8n n8n import:workflow --separate --input=/workflows
 ```
 
-## Exponer webhooks a Internet (túnel)
+## Exposición pública (Cloudflare Tunnel)
 
-1. Crear un túnel en Cloudflare Zero Trust que apunte a `http://caddy:80`.
-2. En `.env`: `CLOUDFLARE_TUNNEL_TOKEN=…`, `PUBLIC_WEBHOOK_URL=https://<dominio>/`, `N8N_SECURE_COOKIE=true` y añadir `tunnel` a `COMPOSE_PROFILES`.
-3. `docker compose up -d`.
+Usa el túnel existente `GNRL_prps_tunnel`: el conector corre en la LXC `cloudflared` (100) y las rutas se gestionan desde Cloudflare.
 
-> El Proxmox ya tiene una LXC `cloudflared` (100); otra opción es añadir ahí una ruta pública hacia `http://192.168.100.116:80`.
+| Hostname | Destino en el túnel | Estado |
+|---|---|---|
+| `https://edumatch.rondira.com` | `http://192.168.100.116:80` (Caddy) | **activo**: front, `/api`, `/scoring`, `/webhook` |
+| `https://edumatch-n8n.rondira.com` | `http://192.168.100.116:5678` (editor n8n) | **pendiente**: publicar solo cuando ya exista la cuenta de dueño de n8n |
+
+- n8n anuncia sus webhooks como `https://edumatch.rondira.com/webhook/...` (`PUBLIC_WEBHOOK_URL`).
+- Caddy confía en los encabezados `X-Forwarded-*` y `Cf-Connecting-Ip` que llegan desde la red privada, así que n8n y el backend ven `https` y la IP real del cliente.
+- Cloudflare reemplaza las respuestas `502` del origen por su propia página; por eso Caddy devuelve `503` cuando un servicio no está levantado.
+
+Al publicar el editor: en `.env` poner `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.com` y `N8N_SECURE_COOKIE=true`, luego `docker compose up -d n8n`. Se recomienda protegerlo además con Cloudflare Access.
+
+**Alternativa sin la LXC 100** (otro host u otra cuenta): perfil `tunnel` del compose con `CLOUDFLARE_TUNNEL_TOKEN` en `.env`, y el túnel apuntando a `http://caddy:80`.
 
 ## Despliegue actual (demo)
 
@@ -84,8 +93,8 @@ docker compose exec n8n n8n import:workflow --separate --input=/workflows
 | Recursos | 2 vCPU · 4 GB RAM · 30 GB (`local-lvm`) · inicia con el host |
 | IP | `192.168.100.116` (DHCP, conviene reservarla en el router) |
 | Ruta | `/opt/edumatch` |
-| Panel / API | `http://192.168.100.116/` |
-| Editor n8n | `http://192.168.100.116:5678` (la primera visita crea la cuenta de dueño) |
+| Panel / API | `https://edumatch.rondira.com` · LAN `http://192.168.100.116/` |
+| Editor n8n | LAN `http://192.168.100.116:5678` (la primera visita crea la cuenta de dueño) |
 
 ## Seguridad
 
