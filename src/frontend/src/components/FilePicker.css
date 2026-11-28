@@ -1,0 +1,57 @@
+.file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 5px 14px 5px 5px;
+  font-weight: 400;
+  background: var(--em-superficie-suave);
+  border: 1px dashed var(--em-borde-campo);
+  border-radius: var(--em-radio-control);
+  cursor: pointer;
+}
+.file-picker:hover {
+  border-color: var(--em-grafito);
+}
+.file-picker:has(.file-picker-input:focus-visible) {
+  outline: var(--em-foco);
+  outline-offset: var(--em-foco-separacion);
+}
+/* Oculto a la vista, pero sigue siendo el control real: teclado, lector de pantalla y validación. */
+.file-picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-picker-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  color: #fff;
+  background: var(--em-grafito);
+  border-radius: calc(var(--em-radio-control) - 2px);
+  font-size: var(--em-texto-14);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.file-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--em-texto-secundario);
+  font-size: var(--em-texto-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-picker-name.has-file {
+  color: var(--em-texto);
+  font-weight: 600;
+}

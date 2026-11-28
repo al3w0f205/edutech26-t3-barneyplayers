@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { ImportResult } from '../api/types'
+import { FilePicker } from '../components/FilePicker'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading } from '../components/ui'
 import { dateTime } from '../lib/format'
@@ -43,12 +44,12 @@ export function Extractos() {
           <form className="card-body stack" onSubmit={submit}>
             <label className="field">
               Archivo CSV del banco
-              <input
-                type="file"
+              <FilePicker
                 accept=".csv,text/csv"
-                required
-                onChange={(e) => {
-                  setFile(e.target.files?.[0])
+                file={file}
+                action="Seleccionar CSV"
+                onChange={(next) => {
+                  setFile(next)
                   key.current = uuid()
                 }}
               />

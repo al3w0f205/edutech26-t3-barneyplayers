@@ -5,6 +5,7 @@ import type { ReceiptStatus } from '../api/types'
 import { FamilyChat } from '../components/FamilyChat'
 import { FamilyPlans } from '../components/FamilyPlans'
 import { PaymentConfirmation } from '../components/PaymentConfirmation'
+import { FilePicker } from '../components/FilePicker'
 import { ErrorNote, Logo, StateChip } from '../components/ui'
 import { uuid } from '../lib/id'
 import { STAFF, useSession } from '../session'
@@ -184,7 +185,7 @@ function Upload({ staff }: { staff: boolean }) {
       </label>
       <label className="field">
         Foto o PDF del comprobante
-        <input type="file" required accept="image/png,image/jpeg,application/pdf" onChange={(e) => { setFile(e.target.files?.[0]); changed() }} />
+        <FilePicker accept="image/png,image/jpeg,application/pdf" file={file} action="Elegir archivo" onChange={(next) => { setFile(next); changed() }} />
         <small>Máximo 10 MB.</small>
       </label>
       <label className="check">
