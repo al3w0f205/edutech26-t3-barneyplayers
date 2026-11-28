@@ -95,6 +95,17 @@ Registros anonimizados conforme a la LOPDP:
 * **Auditoría de decisiones humanas:** Toda transición hacia `resuelto_manual` o `rechazado` registra obligatoriamente **quién** tomó la decisión, **cuándo** (timestamp) y **por qué** (motivo).
 * **Garantía de unicidad en base de datos:** Que un movimiento bancario solo pueda ser reclamado una vez se garantiza mediante una **restricción única (`UNIQUE`) en la base de datos** sobre el movimiento reclamado, no únicamente con una consulta previa en n8n (evitando condiciones de carrera ante envíos simultáneos).
 
+### Stack tecnológico y componentes
+* **Base de datos:** **SQLite** *(decisión del equipo, confirmar)* para almacenar movimientos del extracto, comprobantes, estados, auditoría humana y garantizar la restricción `UNIQUE` sobre cada movimiento reclamado.
+
+| Capa | Tecnología | Notas |
+| :--- | :--- | :--- |
+| **Frontend** | Next.js + React + Tailwind CSS (Node.js) | Formulario de carga (`EST-###`, `REP-###`, correo) y panel financiero |
+| **Orquestación** | n8n (Docker) | Webhooks de comprobante/extracto, motor determinista, correo SMTP y purga programada |
+| **Base de datos** | SQLite *(decisión del equipo, confirmar)* | Persistencia local auditable con restricción `UNIQUE` por movimiento |
+| **OCR principal** | API LLM / OCR multimodal externo (`[COMPLETAR POR EL EQUIPO]`) | Solo imágenes sintéticas en la demo |
+| **Fallback local** | Ollama (`qwen3.5:4b`) | Respaldo offline en demo y opción recomendada en producción dentro de la red del plantel |
+
 ---
 
 ## 5. Métricas de éxito del MVP
