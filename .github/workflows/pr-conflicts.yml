@@ -1,0 +1,40 @@
+name: PR merge conflicts
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-conflicts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mergeability:
+    name: Check merge conflicts with main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask GitHub whether the PR can merge
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            for (let attempt = 0; attempt < 12; attempt++) {
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+              if (pr.mergeable !== null) {
+                const message = pr.mergeable
+                  ? `PR #${pull_number}: no hay conflictos con main.`
+                  : `PR #${pull_number}: hay conflictos con main. Actualiza la rama y resuélvelos.`;
+                core.info(`mergeable_state=${pr.mergeable_state}`);
+                await core.summary.addRaw(message).write();
+                if (!pr.mergeable) core.setFailed(message);
+                return;
+              }
+              await new Promise(resolve => setTimeout(resolve, 3000));
+            }
+            core.setFailed(`GitHub no pudo calcular los conflictos del PR #${pull_number}.`);
