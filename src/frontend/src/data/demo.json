@@ -1,0 +1,219 @@
+{
+  "month": "2026-01",
+  "billed": "40135.75",
+  "collected": "37878.75",
+  "overdue": "2257.00",
+  "overdueCount": 14,
+  "movementCount": 50,
+  "movementTotal": "8267.75",
+  "months": [
+    {
+      "month": "2025-09",
+      "billed": "40135.75",
+      "collected": "38165.50",
+      "onTime": "35205.50"
+    },
+    {
+      "month": "2025-10",
+      "billed": "40135.75",
+      "collected": "37203.50",
+      "onTime": "35927.00"
+    },
+    {
+      "month": "2025-11",
+      "billed": "40135.75",
+      "collected": "37832.50",
+      "onTime": "34299.00"
+    },
+    {
+      "month": "2025-12",
+      "billed": "40135.75",
+      "collected": "37490.25",
+      "onTime": "34151.00"
+    },
+    {
+      "month": "2026-01",
+      "billed": "40135.75",
+      "collected": "37878.75",
+      "onTime": "34909.50"
+    }
+  ],
+  "families": [
+    {
+      "familyCode": "REP-102",
+      "students": [
+        "EST-119"
+      ],
+      "overdueCount": 4,
+      "overdue": "555.00"
+    },
+    {
+      "familyCode": "REP-013",
+      "students": [
+        "EST-015"
+      ],
+      "overdueCount": 2,
+      "overdue": "370.00"
+    },
+    {
+      "familyCode": "REP-016",
+      "students": [
+        "EST-018"
+      ],
+      "overdueCount": 2,
+      "overdue": "370.00"
+    },
+    {
+      "familyCode": "REP-040",
+      "students": [
+        "EST-046"
+      ],
+      "overdueCount": 2,
+      "overdue": "370.00"
+    }
+  ],
+  "cases": [
+    {
+      "id": "caso-abono-parcial",
+      "familyCode": "REP-021",
+      "studentCodes": [
+        "EST-024"
+      ],
+      "state": "NEEDS_REVIEW",
+      "reasons": [
+        "MULTI_STUDENT_OR_PARTIAL"
+      ],
+      "extraction": {
+        "bank": "Banco Pichincha",
+        "reference": "TRX-20260200",
+        "date": "2026-01-28",
+        "amount": "100.00",
+        "sender": "REP-021"
+      },
+      "candidates": [
+        {
+          "id": "TRX-20260200",
+          "bank": "Banco Pichincha",
+          "reference": "TRX-20260200",
+          "date": "2026-01-28",
+          "amount": "100.00",
+          "sender": "REP-021"
+        }
+      ],
+      "charges": [
+        {
+          "id": "EST-024:2026-01",
+          "studentCode": "EST-024",
+          "period": "2026-01",
+          "balance": "166.50"
+        },
+        {
+          "id": "EST-024:2026-02",
+          "studentCode": "EST-024",
+          "period": "2026-02",
+          "balance": "166.50"
+        }
+      ],
+      "history": []
+    },
+    {
+      "id": "caso-duplicado",
+      "familyCode": "REP-013",
+      "studentCodes": [
+        "EST-015"
+      ],
+      "state": "NEEDS_REVIEW",
+      "reasons": [
+        "DUPLICATE_RECEIPT"
+      ],
+      "extraction": {
+        "bank": "Banco Pichincha",
+        "reference": "TRX-20260190",
+        "date": "2026-01-27",
+        "amount": "185.00",
+        "sender": "REP-013"
+      },
+      "candidates": [
+        {
+          "id": "TRX-20260190",
+          "bank": "Banco Pichincha",
+          "reference": "TRX-20260190",
+          "date": "2026-01-27",
+          "amount": "185.00",
+          "sender": "REP-013"
+        }
+      ],
+      "charges": [
+        {
+          "id": "EST-015:2025-09",
+          "studentCode": "EST-015",
+          "period": "2025-09",
+          "balance": "185.00"
+        },
+        {
+          "id": "EST-015:2026-01",
+          "studentCode": "EST-015",
+          "period": "2026-01",
+          "balance": "185.00"
+        },
+        {
+          "id": "EST-015:2026-02",
+          "studentCode": "EST-015",
+          "period": "2026-02",
+          "balance": "185.00"
+        }
+      ],
+      "history": []
+    },
+    {
+      "id": "caso-hermanos",
+      "familyCode": "REP-006",
+      "studentCodes": [
+        "EST-006",
+        "EST-007"
+      ],
+      "state": "NEEDS_REVIEW",
+      "reasons": [
+        "MULTI_STUDENT_OR_PARTIAL"
+      ],
+      "extraction": {
+        "bank": "Produbanco",
+        "reference": "TRX-20260195",
+        "date": "2026-01-27",
+        "amount": "370.00",
+        "sender": "REP-006"
+      },
+      "candidates": [
+        {
+          "id": "TRX-20260195",
+          "bank": "Produbanco",
+          "reference": "TRX-20260195",
+          "date": "2026-01-27",
+          "amount": "370.00",
+          "sender": "REP-006"
+        }
+      ],
+      "charges": [
+        {
+          "id": "EST-006:2026-02",
+          "studentCode": "EST-006",
+          "period": "2026-02",
+          "balance": "185.00"
+        },
+        {
+          "id": "EST-007:2025-10",
+          "studentCode": "EST-007",
+          "period": "2025-10",
+          "balance": "185.00"
+        },
+        {
+          "id": "EST-007:2026-02",
+          "studentCode": "EST-007",
+          "period": "2026-02",
+          "balance": "185.00"
+        }
+      ],
+      "history": []
+    }
+  ]
+}

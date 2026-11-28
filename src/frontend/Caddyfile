@@ -1,0 +1,12 @@
+{
+	admin off
+	auto_https off
+}
+
+# Sirve la SPA; el proxy de infraestructura envía /api al backend.
+:3000 {
+	root * /srv
+	encode zstd gzip
+	try_files {path} /index.html
+	file_server
+}

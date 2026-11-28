@@ -1,0 +1,53 @@
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code)
+  }
+}
+
+const TOKEN_KEY = 'edumatch.token'
+
+export const token = {
+  get: () => sessionStorage.getItem(TOKEN_KEY),
+  set: (value: string) => sessionStorage.setItem(TOKEN_KEY, value),
+  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+}
+
+interface Options {
+  method?: 'GET' | 'POST'
+  json?: unknown
+  form?: FormData
+  idempotencyKey?: string
+}
+
+/** Llama al backend con rutas relativas. El colegio sale del token, nunca del cliente. */
+export async function request<T>(path: string, options: Options = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  const current = token.get()
+  if (current) headers.Authorization = `Bearer ${current}`
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+  if (options.json !== undefined) headers['Content-Type'] = 'application/json'
+
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.form ?? (options.json !== undefined ? JSON.stringify(options.json) : undefined),
+    })
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 0)
+  }
+
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    // Caddy responde UPSTREAM_UNAVAILABLE como application/json; el backend, como problem+json.
+    const code = (body as { code?: string } | null)?.code ?? `HTTP_${response.status}`
+    if (code === 'INVALID_TOKEN') window.dispatchEvent(new Event('edumatch:expired'))
+    throw new ApiError(code, response.status)
+  }
+  if (body === null) throw new ApiError('UPSTREAM_UNAVAILABLE', response.status)
+  return body as T
+}

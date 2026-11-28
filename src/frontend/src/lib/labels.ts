@@ -1,0 +1,57 @@
+/** Textos en español para los códigos estables del backend. */
+
+export type Tone = 'attention' | 'done' | 'waiting' | 'neutral'
+
+export const RECEIPT_STATES: Record<string, { label: string; tone: Tone }> = {
+  RECEIVED: { label: 'Recibido', tone: 'neutral' },
+  EXTRACTED: { label: 'Leído', tone: 'neutral' },
+  PENDING_STATEMENT: { label: 'Pendiente de extracto', tone: 'waiting' },
+  NEEDS_REVIEW: { label: 'En revisión', tone: 'attention' },
+  MATCHED: { label: 'Conciliado', tone: 'done' },
+  REJECTED: { label: 'Rechazado', tone: 'neutral' },
+}
+
+const REASONS: Record<string, string> = {
+  MULTI_STUDENT_OR_PARTIAL: 'Pago parcial o de varios estudiantes',
+  DUPLICATE_RECEIPT: 'Posible duplicado',
+  AMOUNT_OR_DATE_MISMATCH: 'El monto o la fecha no coinciden',
+  SENDER_MISMATCH: 'El ordenante no corresponde a la familia',
+  LOW_CONFIDENCE: 'Lectura con baja confianza',
+  AMBIGUOUS_MATCH: 'Hay más de un movimiento posible',
+  FUTURE_DATE_INVALID: 'La fecha es posterior a hoy',
+  NO_BANK_MOVEMENT: 'No hay un movimiento en el extracto',
+  DETECTOR_REVIEW: 'El detector pide revisar el comprobante',
+  SCORING_UNAVAILABLE: 'El detector no respondió',
+}
+
+export function reasonLabel(code: string): string {
+  return REASONS[code] ?? code
+}
+
+const ERRORS: Record<string, string> = {
+  AUTH_REQUIRED: 'Inicia sesión para continuar.',
+  INVALID_TOKEN: 'La sesión venció. Vuelve a iniciar sesión.',
+  INVALID_CREDENTIALS: 'El correo o la contraseña no son correctos.',
+  RATE_LIMITED: 'Demasiados intentos. Espera 15 minutos.',
+  FORBIDDEN: 'Tu rol no tiene acceso a esta sección.',
+  RECEIPT_DUPLICATE: 'Ese comprobante ya se había enviado.',
+  FILE_TYPE_INVALID: 'Usa un archivo PNG, JPEG o PDF.',
+  FILE_SIZE_INVALID: 'El archivo supera los 10 MB o está vacío.',
+  STATEMENT_INVALID: 'El extracto CSV no tiene el formato esperado.',
+  STUDENT_FAMILY_MISMATCH: 'Ese estudiante no pertenece a la familia.',
+  FAMILY_FORBIDDEN: 'No tienes acceso a esa familia.',
+  ALLOCATION_INVALID: 'El reparto no es válido: debe sumar el movimiento sin superar cada saldo.',
+  MOVEMENT_ALREADY_USED: 'Ese movimiento ya se usó en otro pago.',
+  MOVEMENT_REQUIRED: 'Elige un movimiento del extracto.',
+  REASON_REQUIRED: 'Escribe el motivo del rechazo.',
+  INVALID_STATE_TRANSITION: 'El caso ya estaba resuelto.',
+  VALIDATION_ERROR: 'Revisa los datos enviados.',
+  UPSTREAM_UNAVAILABLE: 'El servidor no está disponible.',
+  DATABASE_UNAVAILABLE: 'La base de datos no está disponible.',
+  NETWORK_ERROR: 'No se pudo contactar al servidor.',
+  DEMO_NO_UPLOAD: 'La demostración no procesa archivos. Inicia sesión para importar el extracto.',
+}
+
+export function errorLabel(code: string): string {
+  return ERRORS[code] ?? `No se pudo completar la acción (${code}).`
+}

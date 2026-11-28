@@ -1,0 +1,192 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { request } from '../api/http'
+import type { ReceiptStatus } from '../api/types'
+import { ErrorNote, Logo, StateChip } from '../components/ui'
+import { uuid } from '../lib/id'
+import { STAFF, useSession } from '../session'
+
+const STEPS = ['Recibido', 'Leído', 'Comprobación en el banco', 'Aplicado']
+const MAX_BYTES = 10 * 1024 * 1024
+
+export function Enviar() {
+  const { session, loginGuardian, logout } = useSession()
+  const staff = session !== null && STAFF.includes(session.role)
+
+  return (
+    <div className="mobile">
+      <header>
+        <Logo />
+        {session?.mode === 'demo' && <span className="demo-flag">Datos simulados</span>}
+      </header>
+      <main className="stack">
+        <h1>Enviar comprobante</h1>
+        {session ? <Upload staff={staff} /> : <Access onSubmit={loginGuardian} />}
+        <section className="card card-body">
+          <h2>Qué pasa después</h2>
+          <ol className="steps">
+            {STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="muted">Si algo no coincide, lo revisa una persona.</p>
+        </section>
+        {staff ? (
+          <Link to="/">Volver al inicio</Link>
+        ) : session ? (
+          <button type="button" className="button button-secondary" onClick={logout}>
+            Cerrar sesión
+          </button>
+        ) : (
+          <Link to="/login">Soy del colegio</Link>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Access({ onSubmit }: { onSubmit: (code: string) => Promise<unknown> }) {
+  const { enterDemo } = useSession()
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(undefined)
+    try {
+      await onSubmit(code.trim())
+    } catch (reason) {
+      setError(reason)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="card card-body stack" onSubmit={submit}>
+      <label className="field">
+        Código de acceso
+        <input required autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+      </label>
+      <p className="muted">Pídelo a colecturía. Sirve una sola vez y vence en 15 minutos.</p>
+      {error !== undefined && <ErrorNote error={error} />}
+      <button className="button" disabled={busy}>
+        Continuar
+      </button>
+      <button type="button" className="button button-secondary" onClick={enterDemo}>
+        Probar con datos simulados
+      </button>
+    </form>
+  )
+}
+
+function Upload({ staff }: { staff: boolean }) {
+  const { session, source, queue } = useSession()
+  const [familyCode, setFamilyCode] = useState('')
+  const [students, setStudents] = useState('')
+  const [file, setFile] = useState<File>()
+  const [sent, setSent] = useState<ReceiptStatus>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const [problem, setProblem] = useState('')
+  const key = useRef(uuid())
+  const changed = () => {
+    key.current = uuid()
+    setProblem('')
+  }
+
+  async function familyId(): Promise<string | null> {
+    if (!staff) return session?.familyId ?? null
+    if (session?.mode === 'demo') return familyCode
+    const found = await request<{ id: string; code: string }[]>(`/families?search=${encodeURIComponent(familyCode)}`)
+    return found.find((f) => f.code === familyCode)?.id ?? null
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!file) return
+    if (file.size > MAX_BYTES) {
+      setProblem('El archivo supera los 10 MB.')
+      return
+    }
+    setBusy(true)
+    setError(undefined)
+    try {
+      const family = await familyId()
+      if (!family) {
+        setProblem('No se encontró ese código de representante.')
+        return
+      }
+      setSent(await source.uploadReceipt(family, students.trim().toUpperCase(), file, key.current))
+      queue.reload()
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function refresh() {
+    if (!sent) return
+    try {
+      setSent(await source.receipt(sent.id))
+    } catch (reason) {
+      setError(reason)
+    }
+  }
+
+  if (sent) {
+    return (
+      <section className="card card-body stack" role="status">
+        <h2>Comprobante enviado</h2>
+        <StateChip state={sent.state} />
+        {error !== undefined && <ErrorNote error={error} />}
+        <button type="button" className="button" onClick={() => void refresh()}>
+          Actualizar estado
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => {
+            setSent(undefined)
+            setFile(undefined)
+            changed()
+          }}
+        >
+          Enviar otro
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <form className="card card-body stack" onSubmit={submit}>
+      {staff && (
+        <label className="field">
+          Código de representante
+          <input required pattern="[Rr][Ee][Pp]-\d{3}" placeholder="REP-000" value={familyCode} onChange={(e) => { setFamilyCode(e.target.value.toUpperCase()); changed() }} />
+        </label>
+      )}
+      <label className="field">
+        Código de estudiante
+        <input required placeholder="EST-000" value={students} onChange={(e) => { setStudents(e.target.value); changed() }} />
+        <small>Si son varios, sepáralos con coma.</small>
+      </label>
+      <label className="field">
+        Foto o PDF del comprobante
+        <input type="file" required accept="image/png,image/jpeg,application/pdf" onChange={(e) => { setFile(e.target.files?.[0]); changed() }} />
+        <small>Máximo 10 MB.</small>
+      </label>
+      {problem && (
+        <p className="note note-error" role="alert">
+          {problem}
+        </p>
+      )}
+      {error !== undefined && <ErrorNote error={error} />}
+      <button className="button" disabled={busy}>
+        {busy ? 'Enviando' : 'Enviar comprobante'}
+      </button>
+    </form>
+  )
+}
