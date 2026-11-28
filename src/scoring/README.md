@@ -116,6 +116,8 @@ Pruebas y estilo: `pip install -r src/scoring/requirements-dev.txt && pytest src
 Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puerto 8000.
 
 ## Endpoints
+Errores en `application/problem+json` con `code` estable (p. ej. `FAMILIA_NO_ENCONTRADA`).
+
 | Método | Ruta | Uso |
 |---|---|---|
 | GET | `/health` | estado |
@@ -128,6 +130,13 @@ Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puert
 | GET | `/equidad` | auditoría de equidad por género, NEE y beca |
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |
 | POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}], eventos:[{representante_codigo, mes, promesa_incumplida, abono_parcial}]}` (eventos opcionales) |
+| GET | `/panel-rector` | panel del rector (secciones A–F) en una llamada; contrato en `docs/ml/panel-rector.md` |
+| GET | `/retiro?min_nivel=MEDIO` | familias en riesgo de retiro y pensiones en juego (heurístico) |
+| GET | `/simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0` | ¿qué pasa si...? resto del año sin acción vs con la política |
+| POST | `/comprobantes/evaluar` | score 0–100 del comprobante con códigos de razón (campos OCR + contexto + imagen opcional) |
+| GET | `/comprobantes/reporte` | medición del detector en el set sintético |
+| GET | `/chatbot/herramientas` | definiciones de herramientas (function calling) por perfil |
+| POST | `/chatbot/ejecutar` | ejecuta una herramienta: `{nombre, perfil, argumentos}` (403 si el perfil no puede) |
 | POST | `/entrenar` | reentrena y devuelve métricas |
 
 ## Límites
