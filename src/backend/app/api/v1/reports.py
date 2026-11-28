@@ -2,6 +2,8 @@ import csv
 import io
 from collections.abc import Iterator
 from datetime import date
+from typing import Literal
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response, StreamingResponse
@@ -31,6 +33,33 @@ async def rector_panel(
     if str(principal.school_id) == get_settings().scoring_demo_school_id:
         panel = await scoring_request("GET", "/panel-rector")
     return {"reconciliation": counts, "scoring": panel}
+
+
+@router.get("/policy-simulation")
+async def policy_simulation(
+    cobertura: str = Query(
+        default="AMARILLO,ROJO",
+        pattern=r"^(VERDE|AMARILLO|ROJO)(,(VERDE|AMARILLO|ROJO)){0,2}$",
+    ),
+    canal: Literal["whatsapp", "sms", "llamada"] = "whatsapp",
+    descuento: float = Query(default=0.0, ge=0, le=0.2),
+    efectividad: float = Query(default=0.09, ge=0.03, le=0.15),
+    principal: Principal = Depends(require_roles("DIRECCION", "ADMIN")),
+) -> object:
+    """Simulador de políticas de cobranza. Es una estimación: no cambia nada en el sistema."""
+    if str(principal.school_id) != get_settings().scoring_demo_school_id:
+        raise AppError(404, "SIMULATION_UNAVAILABLE", "No hay simulador para este colegio")
+    query = urlencode(
+        {
+            "cobertura": cobertura,
+            "canal": canal,
+            "descuento": descuento,
+            "efectividad": efectividad,
+            "simulaciones": 60,
+        }
+    )
+    # La simulación Monte Carlo tarda bastante más que una consulta normal.
+    return await scoring_request("GET", f"/simular-politica?{query}", timeout=45)
 
 
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
