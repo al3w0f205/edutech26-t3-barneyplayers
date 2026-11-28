@@ -217,8 +217,37 @@ textarea {
   transform: scale(0.98);
 }
 .sidebar > ul > li > a.active {
-  background: var(--em-grafito-elevado);
   font-weight: 700;
+}
+/* La opción elegida la pinta .nav-indicator, que se desliza entre opciones. */
+.sidebar ul a {
+  position: relative;
+}
+.sidebar ul a:hover,
+.sidebar ul a:active {
+  transform: none;
+}
+.sidebar > ul > li > a.active,
+.sidebar .subcases a.viewing {
+  background: transparent;
+}
+.nav-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: var(--em-radio-control);
+  background: var(--em-grafito-elevado);
+}
+.nav-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+}
+.nav-label,
+.sidebar .subcases a > span:not(.nav-indicator) {
+  position: relative;
+  z-index: 1;
 }
 .sidebar .subcases {
   margin: 4px 0 0 20px;
@@ -233,9 +262,6 @@ textarea {
   padding: 6px 10px;
   font-weight: 400;
   line-height: 1.35;
-}
-.sidebar .subcases a.viewing {
-  background: var(--em-grafito-elevado);
 }
 .subcase-title {
   font-size: var(--em-texto-14);
