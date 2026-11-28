@@ -26,7 +26,9 @@ import json
 from typing import Any
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import chatbot, comprobantes, panel, predict, train
@@ -34,6 +36,34 @@ from . import proyeccion as proy
 from .features import cargar_csv
 
 app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
+
+
+def problema(status: int, code: str, detalle: str) -> HTTPException:
+    """Error de API con `code` estable en UPPER_SNAKE_CASE (AGENTS.md regla 13)."""
+    return HTTPException(status, {"code": code, "detail": detalle})
+
+
+def _problem_json(status: int, code: str, detalle: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        media_type="application/problem+json",
+        content={"type": "about:blank", "title": code, "status": status, "code": code, "detail": detalle},
+    )
+
+
+@app.exception_handler(HTTPException)
+async def _http_error(_: Request, exc: HTTPException) -> JSONResponse:
+    d = exc.detail
+    if isinstance(d, dict) and "code" in d:
+        return _problem_json(exc.status_code, str(d["code"]), str(d.get("detail", "")))
+    codigos = {404: "NO_ENCONTRADO", 405: "METODO_NO_PERMITIDO", 422: "PARAMETROS_INVALIDOS"}
+    return _problem_json(exc.status_code, codigos.get(exc.status_code, "ERROR"), str(d))
+
+
+@app.exception_handler(RequestValidationError)
+async def _validacion(_: Request, exc: RequestValidationError) -> JSONResponse:
+    campos = ", ".join(".".join(str(x) for x in e.get("loc", ())) for e in exc.errors()[:5])
+    return _problem_json(422, "VALIDACION_INVALIDA", f"Datos inválidos en: {campos}")
 
 
 @app.on_event("startup")
@@ -90,7 +120,7 @@ def score_familia(representante: str, mes: str | None = None) -> Any:
     s = predict.scorear(mes_objetivo=mes)
     fila = s[s["representante_codigo"] == representante.upper()]
     if fila.empty:
-        raise HTTPException(404, "Representante no encontrado")
+        raise problema(404, "FAMILIA_NO_ENCONTRADA", "Representante no encontrado")
     return _registros(fila)[0]
 
 
@@ -104,7 +134,7 @@ def accion_familia(representante: str, nombre_contacto: str = "colecturía", col
     try:
         return predict.accion_familia(representante, nombre_contacto, colegio)
     except KeyError:
-        raise HTTPException(404, "Representante no encontrado") from None
+        raise problema(404, "FAMILIA_NO_ENCONTRADA", "Representante no encontrado") from None
 
 
 class MovimientoIn(BaseModel):
@@ -119,7 +149,7 @@ class EvaluarComprobante(BaseModel):
 
     banco: str
     referencia: str
-    fecha: str
+    fecha: str | None = None  # None si el OCR no la leyó
     monto: str
     subido_en: str
     hora_transferencia: str | None = None
@@ -153,7 +183,7 @@ def evaluar_comprobante(e: EvaluarComprobante) -> Any:
     c = comprobantes.Comprobante(
         banco=e.banco,
         referencia=e.referencia,
-        fecha=e.fecha,
+        fecha=e.fecha or "",
         monto=e.monto,
         subido_en=e.subido_en,
         hora_transferencia=e.hora_transferencia,
@@ -173,7 +203,7 @@ def evaluar_comprobante(e: EvaluarComprobante) -> Any:
     try:
         r = comprobantes.evaluar(c, ctx)
     except ValueError as err:
-        raise HTTPException(422, str(err)) from err
+        raise problema(422, "COMPROBANTE_INVALIDO", str(err)) from err
     return {
         "score": r.score,
         "nivel": r.nivel,
@@ -192,7 +222,7 @@ def reporte_detector() -> Any:
     """Medición del detector sobre el set sintético (python -m src.scoring.comprobantes_sinteticos)."""
     ruta = train.MODELS_DIR / "detector_comprobantes.json"
     if not ruta.exists():
-        raise HTTPException(404, "Reporte no generado")
+        raise problema(404, "REPORTE_NO_GENERADO", "Reporte no generado")
     return json.loads(ruta.read_text())
 
 
@@ -206,7 +236,7 @@ def panel_rector() -> Any:
 def retiro(min_nivel: str = "MEDIO") -> Any:
     """Familias en riesgo de no terminar el año o no re-matricularse, con pensiones en juego."""
     if min_nivel not in ("BAJO", "MEDIO", "ALTO"):
-        raise HTTPException(422, "min_nivel debe ser BAJO, MEDIO o ALTO")
+        raise problema(422, "PARAMETROS_INVALIDOS", "min_nivel debe ser BAJO, MEDIO o ALTO")
     return predict.riesgo_retiro_colegio(min_nivel)
 
 
@@ -221,11 +251,11 @@ def simular_politica(
     """¿Qué pasa si...? Resto del año sin acción vs con la política (Monte Carlo pareado)."""
     niveles = tuple(x.strip().upper() for x in cobertura.split(",") if x.strip())
     if not set(niveles) <= {"VERDE", "AMARILLO", "ROJO"} or not 50 <= simulaciones <= 500:
-        raise HTTPException(422, "cobertura con VERDE/AMARILLO/ROJO y simulaciones entre 50 y 500")
+        raise problema(422, "PARAMETROS_INVALIDOS", "cobertura con VERDE/AMARILLO/ROJO y simulaciones entre 50 y 500")
     try:
         return proy.simular_politica(niveles, canal, descuento, efectividad, simulaciones=simulaciones)
     except ValueError as e:
-        raise HTTPException(422, str(e)) from e
+        raise problema(422, "PARAMETROS_INVALIDOS", str(e)) from e
 
 
 class LlamadaHerramienta(BaseModel):
@@ -246,18 +276,18 @@ def chatbot_ejecutar(llamada: LlamadaHerramienta) -> Any:
     try:
         return chatbot.ejecutar(llamada.nombre, llamada.perfil, llamada.argumentos)
     except PermissionError:
-        raise HTTPException(403, "PERFIL_NO_AUTORIZADO") from None
+        raise problema(403, "PERFIL_NO_AUTORIZADO", "El perfil no puede usar esta herramienta") from None
     except KeyError:
-        raise HTTPException(404, "NO_ENCONTRADO") from None
+        raise problema(404, "HERRAMIENTA_NO_ENCONTRADA", "Herramienta o familia no encontrada") from None
     except TypeError as e:
-        raise HTTPException(422, f"ARGUMENTOS_INVALIDOS: {e}") from None
+        raise problema(422, "ARGUMENTOS_INVALIDOS", str(e)) from None
 
 
 @app.get("/riesgo/top")
 def riesgo_top(n: int = 10, mes: str | None = None) -> Any:
     """Las n familias a contactar según la capacidad de colecturía (solo amarillo/rojo)."""
     if n < 0:
-        raise HTTPException(422, "n debe ser >= 0")
+        raise problema(422, "PARAMETROS_INVALIDOS", "n debe ser >= 0")
     s = predict.scorear(mes_objetivo=mes, capacidad=n)
     s = s[s["contactar"]].sort_values("prioridad")
     cols = ["prioridad", "representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion", "valor_total"]
@@ -268,7 +298,7 @@ def riesgo_top(n: int = 10, mes: str | None = None) -> Any:
 def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200) -> Any:
     """Recaudo esperado mes a mes del resto del año lectivo, con rango del 90 % (Monte Carlo)."""
     if not (1 <= n_meses <= 10 and 50 <= simulaciones <= 1000):
-        raise HTTPException(422, "n_meses debe estar entre 1 y 10 y simulaciones entre 50 y 1000")
+        raise problema(422, "PARAMETROS_INVALIDOS", "n_meses debe estar entre 1 y 10 y simulaciones entre 50 y 1000")
     return proy.proyectar_meses(n_meses, simulaciones)
 
 
@@ -276,7 +306,7 @@ def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200) -> Any:
 def roi(capacidad: int = 25, efectividad: float = proy.EFECTIVIDAD_CENTRAL) -> Any:
     """USD de no pago evitados contactando a las familias priorizadas vs. al azar."""
     if capacidad < 0 or not 0 <= efectividad <= 1:
-        raise HTTPException(422, "capacidad >= 0 y efectividad entre 0 y 1")
+        raise problema(422, "PARAMETROS_INVALIDOS", "capacidad >= 0 y efectividad entre 0 y 1")
     return proy.simular_roi(capacidad, efectividad)
 
 
@@ -291,7 +321,7 @@ def capacidad_optima(
     try:
         return proy.capacidad_optima(efectividad, minutos_por_contacto, costo_hora_usd, canal=canal)
     except ValueError as e:
-        raise HTTPException(422, str(e)) from e
+        raise problema(422, "PARAMETROS_INVALIDOS", str(e)) from e
 
 
 @app.get("/equidad")
@@ -299,7 +329,7 @@ def equidad() -> Any:
     """Auditoría de equidad por género, NEE y beca (generada por `python -m src.scoring.equidad`)."""
     ruta = train.MODELS_DIR / "equidad.json"
     if not ruta.exists():
-        raise HTTPException(404, "Auditoría no generada")
+        raise problema(404, "AUDITORIA_NO_GENERADA", "Auditoría no generada")
     return json.loads(ruta.read_text())
 
 
@@ -311,13 +341,13 @@ def proyeccion(mes: str | None = None) -> Any:
 @app.post("/recalcular")
 def recalcular(h: Historial) -> Any:
     if not h.pensiones:
-        raise HTTPException(422, "El historial de pensiones está vacío")
+        raise problema(422, "HISTORIAL_VACIO", "El historial de pensiones está vacío")
     _, estudiantes = cargar_csv()
     pensiones = pd.DataFrame([p.model_dump() for p in h.pensiones])
     try:
         s = predict.scorear(pensiones, estudiantes, h.mes_objetivo, eventos=[e.model_dump() for e in h.eventos])
     except ValueError as e:
-        raise HTTPException(422, str(e)) from e
+        raise problema(422, "PARAMETROS_INVALIDOS", str(e)) from e
     return {"proyeccion": predict.proyeccion_recaudo(s), "scores": _registros(s)}
 
 

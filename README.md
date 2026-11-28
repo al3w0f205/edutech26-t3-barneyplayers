@@ -352,7 +352,8 @@ validan la conciliación y registran eventos en una transacción.
 | Conciliación automática en casos de coincidencia exacta | **≥ 85 %** |
 | Tiempo de procesamiento por comprobante | **< 10 s** (vs. 3–5 min manual) |
 | Trazabilidad | **100 %** de comprobantes con estado auditable y notificación al representante |
-| Capacidad de detección de mora | _[definir tras evaluar con el dataset: p. ej., % de familias morosas capturadas dentro del 20 % de mayor riesgo (recall@top-k)]_ |
+| Capacidad de detección de mora | **Logrado: 49 %** de las familias morosas dentro del 20 % de mayor riesgo (recall@top-20 %, contra 20 % al azar). AUC 0.75 (IC95 0.68–0.81), validación walk-forward. Ver `src/scoring/MODEL_CARD.md` |
+| Detector de comprobantes sospechosos | **Logrado en set sintético:** 16/16 fraudes detectados, 0/24 falsas alarmas, 0 fraudes conciliados (`docs/ml/README.md`) |
 | Horas de conciliación ahorradas por mes | _[completar con la línea base de la entrevista]_ |
 
 ---
