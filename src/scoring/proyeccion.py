@@ -15,6 +15,7 @@ Uso (desde la raíz del repo):  python -m src.scoring.proyeccion
 
 import random
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 import pandas as pd
 
@@ -39,7 +40,9 @@ def _pct(valores: list[float], pct: float) -> float:
     return v[min(len(v) - 1, max(0, int(round(pct * (len(v) - 1)))))]
 
 
-def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7, politica: dict | None = None) -> dict:
+def proyectar_meses(
+    n_meses: int = 5, simulaciones: int = 300, semilla: int = 7, politica: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """`politica` (opcional) = {"cobertura": niveles contactados, "efecto": fracción de atrasos y
     no pagos evitados entre los contactados, "costo_contacto": USD por contacto, "descuento":
     fracción de la pensión descontada a quien paga a tiempo y fue contactado}."""
@@ -85,7 +88,7 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7,
                 h.append(riesgo.MesFamilia(mes, vencido, tardio, ult.valor_total, ult.hijos))
             resultados[mes].append((fact, a_tiempo, no_cob))
         costos.append(costo_sim)
-    salida = []
+    salida: list[dict[str, Any]] = []
     for mes in meses:
         fact = resultados[mes][0][0]
         at = [r[1] for r in resultados[mes]]
@@ -101,8 +104,8 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7,
                 "pct_cobrado": round((1 - sum(nc) / len(nc) / fact) * 100, 1),
             }
         )
-    total_fact = sum(Decimal(m["facturacion_usd"]) for m in salida)
-    total_nc = sum(Decimal(m["no_cobrado_usd"]) for m in salida)
+    total_fact = sum((Decimal(m["facturacion_usd"]) for m in salida), Decimal(0))
+    total_nc = sum((Decimal(m["no_cobrado_usd"]) for m in salida), Decimal(0))
     return {
         "meses": salida,
         "total": {
@@ -120,7 +123,7 @@ def proyectar_meses(n_meses: int = 5, simulaciones: int = 300, semilla: int = 7,
 
 def simular_roi(
     capacidad: int = 25, efectividad: float = EFECTIVIDAD_CENTRAL, scores: pd.DataFrame | None = None
-) -> dict:
+) -> dict[str, Any]:
     """USD de no pago evitados contactando a las familias priorizadas vs. al azar (mes objetivo).
 
     `efectividad`: fracción de familias contactadas que, gracias al contacto, sí pagan.
@@ -173,7 +176,7 @@ def simular_politica(
     efectividad: float = EFECTIVIDAD_CENTRAL,
     n_meses: int = 5,
     simulaciones: int = 200,
-) -> dict:
+) -> dict[str, Any]:
     """¿Qué pasa si...? Compara el resto del año sin acción vs con una política de cobranza.
 
     Misma semilla en ambos escenarios (comparación pareada). Con descuento por pronto pago se
@@ -216,7 +219,7 @@ def capacidad_optima(
     costo_hora_usd: float = COSTO_HORA_COLECTURIA_USD,
     scores: pd.DataFrame | None = None,
     canal: str = "llamada",
-) -> dict:
+) -> dict[str, Any]:
     """¿A cuántas familias conviene contactar este mes, y por qué canal?
 
     Beneficio de contactar a una familia = valor mensual × P(no pago) × efectividad.

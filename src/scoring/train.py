@@ -9,8 +9,11 @@ Uso (desde la raíz del repo):  python -m src.scoring.train
 
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+import pandas as pd
+from numpy.typing import NDArray
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
@@ -26,17 +29,17 @@ UMBRAL_AMARILLO = 0.20  # semáforo sobre la probabilidad calibrada
 UMBRAL_ROJO = 0.40
 
 
-def nuevo_modelo():
+def nuevo_modelo() -> Any:
     return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(max_iter=2000))
 
 
-def recall_precision_top(y, p, pct=TOP_PCT):
+def recall_precision_top(y: NDArray[Any], p: NDArray[Any], pct: float = TOP_PCT) -> tuple[float, float]:
     k = max(1, int(round(len(y) * pct)))
     top = np.argsort(-p)[:k]
-    return y[top].sum() / max(y.sum(), 1), y[top].mean()
+    return float(y[top].sum() / max(y.sum(), 1)), float(y[top].mean())
 
 
-def metricas(ys, ps, grupos):
+def metricas(ys: NDArray[Any], ps: NDArray[Any], grupos: NDArray[Any]) -> dict[str, Any]:
     rng = np.random.RandomState(0)
     boots = [roc_auc_score(ys[i], ps[i]) for i in (rng.randint(0, len(ys), len(ys)) for _ in range(1000))]
     # recall@top-k se calcula mes a mes (así opera colecturía) y se promedia
@@ -51,7 +54,7 @@ def metricas(ys, ps, grupos):
     }
 
 
-def curva_calibracion(y, p, bins: int = 5) -> list[dict]:
+def curva_calibracion(y: NDArray[Any], p: NDArray[Any], bins: int = 5) -> list[dict[str, Any]]:
     """Por quintiles de riesgo: probabilidad media predicha vs tasa real (reliability)."""
     orden = np.argsort(p)
     out = []
@@ -67,17 +70,26 @@ def curva_calibracion(y, p, bins: int = 5) -> list[dict]:
     return out
 
 
-def validacion_temporal(ds, meses_test, features=FEATURES, target="y", score_col="score_bayes"):
+def validacion_temporal(
+    ds: pd.DataFrame,
+    meses_test: list[str],
+    features: list[str] = FEATURES,
+    target: str = "y",
+    score_col: str = "score_bayes",
+) -> dict[str, Any]:
     """Walk-forward: entrena con meses < t y evalúa en t."""
-    ys, pm, pb, gr = [], [], [], []
+    ys_l: list[Any] = []
+    pm_l: list[Any] = []
+    pb_l: list[Any] = []
+    gr_l: list[str] = []
     for t in meses_test:
         tr, te = ds[ds.mes_objetivo < t], ds[ds.mes_objetivo == t]
         m = nuevo_modelo().fit(tr[features], tr[target])
-        ys += list(te[target])
-        gr += [t] * len(te)
-        pm += list(m.predict_proba(te[features])[:, 1])
-        pb += list(te[score_col])
-    ys, pm, pb, gr = map(np.array, (ys, pm, pb, gr))
+        ys_l += list(te[target])
+        gr_l += [t] * len(te)
+        pm_l += list(m.predict_proba(te[features])[:, 1])
+        pb_l += list(te[score_col])
+    ys, pm, pb, gr = np.array(ys_l), np.array(pm_l), np.array(pb_l), np.array(gr_l)
     return {
         "modelo": metricas(ys, pm, gr),
         "solo_bayes": metricas(ys, pb, gr),
@@ -89,11 +101,11 @@ def validacion_temporal(ds, meses_test, features=FEATURES, target="y", score_col
     }
 
 
-def entrenar(pensiones=None, estudiantes=None):
-    if pensiones is None:
+def entrenar(pensiones: pd.DataFrame | None = None, estudiantes: pd.DataFrame | None = None) -> dict[str, Any]:
+    if pensiones is None or estudiantes is None:
         pensiones, estudiantes = cargar_csv()
     ds = dataset_entrenamiento(familia_mes(preparar(pensiones, estudiantes)))
-    meses = sorted(ds.mes_objetivo.unique())
+    meses = [str(m) for m in sorted(ds.mes_objetivo.unique())]
     reporte = validacion_temporal(ds, meses[1:])
     reporte["no_pago"] = validacion_temporal(ds, meses[1:], FEATURES_NO_PAGO, "y_v", "score_bayes_v")
     modelo = nuevo_modelo().fit(ds[FEATURES], ds.y)
@@ -111,7 +123,7 @@ def entrenar(pensiones=None, estudiantes=None):
     return reporte
 
 
-def _logit(modelo, ds, features) -> dict:
+def _logit(modelo: Any, ds: pd.DataFrame, features: list[str]) -> dict[str, Any]:
     """Coeficientes de una regresión logística estandarizada, listos para `riesgo.probabilidad`."""
     if ds[features].isna().any().any():
         raise ValueError("Hay nulos en las features; el scorer puro no imputa")
@@ -125,7 +137,7 @@ def _logit(modelo, ds, features) -> dict:
     }
 
 
-def exportar_params(modelo, ds, reporte) -> dict:
+def exportar_params(modelo: Any, ds: pd.DataFrame, reporte: dict[str, Any]) -> dict[str, Any]:
     """Parámetros portables (JSON) que consume `riesgo.py`, sin sklearn ni pickle."""
     return {
         "version": f"mora-{ds.mes_objetivo.max()}-v2",
@@ -139,7 +151,9 @@ def exportar_params(modelo, ds, reporte) -> dict:
     }
 
 
-def recalibrar(params: dict, filas: list[dict], tasa_objetivo: float, clave: str | None = None) -> dict:
+def recalibrar(
+    params: dict[str, Any], filas: list[dict[str, Any]], tasa_objetivo: float, clave: str | None = None
+) -> dict[str, Any]:
     """Ajusta el intercepto para que el riesgo medio de `filas` sea `tasa_objetivo`.
 
     Para llevar el modelo a un colegio real cuya tasa de atraso conocida difiere de la del

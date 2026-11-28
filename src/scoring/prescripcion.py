@@ -137,6 +137,129 @@ def mejor_accion(
 
 
 @dataclass(frozen=True)
+class Pago:
+    fecha: str  # AAAA-MM-DD
+    monto: Decimal
+    concepto: str
+
+
+@dataclass(frozen=True)
+class PlanPagos:
+    patron: str  # PUNTUAL | OCASIONAL | ATRASO_FIJO | ALTERNADO | ACUMULA | DETERIORO
+    patron_descripcion: str
+    tipo: str  # ESTANDAR | PAGO_DIVIDIDO | QUINCENAL | REGULARIZACION
+    descripcion: str
+    calendario: tuple[Pago, ...]
+    requiere_aprobacion: bool
+    justificacion: str
+
+
+def _mediana(xs: Sequence[int]) -> float:
+    v = sorted(xs)
+    n = len(v)
+    return float(v[n // 2]) if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def patron_pago(historial: Sequence[MesFamilia]) -> tuple[str, str, int | None]:
+    """Clasifica CÓMO paga la familia (reglas explicables). Devuelve (código, descripción, día típico)."""
+    meses = sorted(historial, key=lambda m: m.mes)
+    malos = [m.malo for m in meses]
+    vencidos = [m.vencido for m in meses]
+    dias_tarde = [m.dia_pago_max for m in meses if m.tardio and m.dia_pago_max]
+    if not any(malos):
+        return "PUNTUAL", "paga a tiempo todos los meses", None
+    consecutivos = any(a and b for a, b in zip(vencidos, vencidos[1:], strict=False))
+    if sum(vencidos) >= 3 or consecutivos:
+        return "ACUMULA", "deja acumular pensiones vencidas", None
+    if len(dias_tarde) >= 2 and max(dias_tarde) - min(dias_tarde) <= 6:
+        dia = int(_mediana(dias_tarde))
+        return "ATRASO_FIJO", f"suele pagar alrededor del día {dia}, después de la fecha límite", dia
+    ult4 = malos[-4:]
+    if len(ult4) == 4 and sum(ult4) == 2 and (ult4 in ([True, False, True, False], [False, True, False, True])):
+        return "ALTERNADO", "paga a tiempo un mes sí y otro no", None
+    if len(malos) >= 4 and sum(malos[-2:]) > sum(malos[:2]) and sum(malos) >= 2:
+        return "DETERIORO", "sus atrasos aumentan en los meses recientes", None
+    return "OCASIONAL", "atraso ocasional", None
+
+
+def _siguientes(mes: str, n: int) -> list[str]:
+    anio, m = map(int, mes.split("-"))
+    out = []
+    for _ in range(n):
+        out.append(f"{anio:04d}-{m:02d}")
+        anio, m = (anio + 1, 1) if m == 12 else (anio, m + 1)
+    return out
+
+
+def plan_recomendado(
+    ev: Evaluacion,
+    historial: Sequence[MesFamilia],
+    mes_objetivo: str,
+    meses_restantes: int = 5,
+    dia_limite: int = 10,
+) -> PlanPagos:
+    """Plan de pagos ajustado al patrón de la familia, con calendario concreto (Decimal).
+
+    Siempre es una PROPUESTA: el colegio define si permite pagos divididos o cambio de fecha, y
+    colecturía aprueba (AGENTS.md reglas 6 y 8). El total del mes nunca cambia: solo cómo y cuándo.
+    """
+    meses = sorted(historial, key=lambda m: m.mes)
+    pension = _usd(meses[-1].valor_total)
+    codigo, desc, dia = patron_pago(meses)
+    calendario_meses = _siguientes(mes_objetivo, max(1, min(meses_restantes, 5)))
+    pagos: list[Pago] = []
+    if codigo in ("ACUMULA", "DETERIORO") and deuda_vencida(meses) > 0:
+        deuda = deuda_vencida(meses)
+        opciones = opciones_plan(deuda, pension, float(ev.prob_no_pago or ev.prob_mora), len(calendario_meses))
+        plan = opciones[0]
+        restante = deuda
+        for i, m in enumerate(calendario_meses):
+            pagos.append(Pago(f"{m}-{dia_limite:02d}", pension, "pensión del mes"))
+            if i < plan.cuotas and restante > 0:
+                cuota = restante if i == plan.cuotas - 1 else min(plan.valor_cuota, restante)
+                pagos.append(Pago(f"{m}-{dia_limite:02d}", cuota, f"cuota {i + 1}/{plan.cuotas} de la deuda"))
+                restante -= cuota
+        tipo = "REGULARIZACION"
+        descripcion = f"Pensión al día más {plan.cuotas} cuota(s) de USD {plan.valor_cuota} para ponerse al día."
+        justif = (
+            f"Deuda de USD {deuda}; cuota extra no mayor a una pensión. P(cumplir) estimada "
+            f"{plan.prob_cumplimiento:.0%}."
+        )
+    elif codigo == "ATRASO_FIJO" and dia is not None:
+        dia2 = min(dia, 28)
+        mitad = _usd(pension / 2)
+        for m in calendario_meses:
+            pagos.append(Pago(f"{m}-{dia_limite:02d}", mitad, "primera parte de la pensión"))
+            pagos.append(Pago(f"{m}-{dia2:02d}", pension - mitad, "segunda parte de la pensión"))
+        tipo = "PAGO_DIVIDIDO"
+        descripcion = f"Pensión en dos partes: día {dia_limite} y día {dia2} (cuando suele tener liquidez)."
+        justif = f"Paga habitualmente cerca del día {dia}: dividir el pago alinea la fecha con su ingreso."
+    elif codigo in ("ALTERNADO", "DETERIORO"):
+        mitad = _usd(pension / 2)
+        for m in calendario_meses:
+            pagos.append(Pago(f"{m}-{dia_limite:02d}", mitad, "pago quincenal 1/2"))
+            pagos.append(Pago(f"{m}-25", pension - mitad, "pago quincenal 2/2"))
+        tipo = "QUINCENAL"
+        descripcion = "Pensión en dos pagos quincenales (días 10 y 25) para no acumular."
+        justif = "Su patrón sugiere que le cuesta reunir la pensión completa de una vez."
+    else:
+        for m in calendario_meses:
+            pagos.append(Pago(f"{m}-{dia_limite:02d}", pension, "pensión del mes"))
+        tipo = "ESTANDAR"
+        descripcion = f"Pago normal el día {dia_limite} con recordatorio previo."
+        justif = "No necesita un plan especial."
+    return PlanPagos(
+        patron=codigo,
+        patron_descripcion=desc,
+        tipo=tipo,
+        descripcion=descripcion,
+        calendario=tuple(pagos),
+        requiere_aprobacion=tipo != "ESTANDAR",
+        justificacion=justif,
+    )
+
+
+@dataclass(frozen=True)
 class RiesgoRetiro:
     nivel: str  # BAJO | MEDIO | ALTO
     puntos: int
@@ -187,7 +310,7 @@ def como_dict(r: Recomendacion | RiesgoRetiro) -> dict[str, Any]:
     def conv(v: Any) -> Any:
         if isinstance(v, Decimal):
             return str(v)
-        if isinstance(v, OpcionPlan):
+        if isinstance(v, (OpcionPlan, Pago)):
             return {k: conv(x) for k, x in v.__dict__.items()}
         if isinstance(v, tuple):
             return [conv(x) for x in v]
@@ -196,4 +319,17 @@ def como_dict(r: Recomendacion | RiesgoRetiro) -> dict[str, Any]:
     return {k: conv(v) for k, v in r.__dict__.items()}
 
 
-__all__ = ["NIVEL_ROJO", "mejor_accion", "opciones_plan", "riesgo_retiro", "como_dict"]
+def plan_como_dict(p: PlanPagos) -> dict[str, Any]:
+    d: dict[str, Any] = {k: v for k, v in p.__dict__.items() if k != "calendario"}
+    d["calendario"] = [{"fecha": x.fecha, "monto": str(x.monto), "concepto": x.concepto} for x in p.calendario]
+    d["total_por_mes"] = {}
+    for x in p.calendario:
+        mes = x.fecha[:7]
+        d["total_por_mes"][mes] = str(Decimal(d["total_por_mes"].get(mes, "0")) + x.monto)
+    return d
+
+
+__all__ = [
+    "NIVEL_ROJO", "mejor_accion", "opciones_plan", "riesgo_retiro", "como_dict",
+    "patron_pago", "plan_recomendado", "plan_como_dict",
+]  # fmt: skip
