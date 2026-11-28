@@ -168,15 +168,18 @@ export function Login() {
       <aside className="login-panel" aria-labelledby="login-claim">
         <div className="login-panel-inner">
           <div id="login-claim">
+            <span className="sr-only">
+              Cada transferencia se compara con el extracto del banco antes de aplicarse.
+            </span>
             <BlurText
               text="Cada transferencia se compara con el extracto del banco antes de aplicarse."
               className="login-claim"
               animateBy="words"
               direction="bottom"
-              delay={45}
-              stepDuration={0.28}
-              blur={6}
-              distance={14}
+              delay={20}
+              stepDuration={0.18}
+              blur={4}
+              distance={10}
               trigger="load"
             />
           </div>

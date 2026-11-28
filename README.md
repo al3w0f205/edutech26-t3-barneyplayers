@@ -83,7 +83,7 @@ La entrevista inicial validó cualitativamente el dolor operativo (conciliación
 - No integramos pasarela bancaria en producción; trabajamos con extractos bancarios sintéticos en CSV y conciliación asistida.
 - No aprobamos pagos automáticamente sin respaldo en el extracto bancario.
 - No manejamos datos personales reales ni tomamos decisiones sancionatorias: el score de riesgo **prioriza ayuda y contacto preventivo**, y toda decisión sobre una familia la toma una persona.
-- WhatsApp Business queda fuera del MVP (requiere aprobación de Meta); el canal de demostración del chatbot es Telegram/web.
+- WhatsApp Business queda fuera del MVP (requiere aprobación de Meta); el canal de demostración del chatbot y autoservicio para familias y colecturía es la **aplicación web** (`https://edumatch.rondira.com`).
 
 ---
 
@@ -123,16 +123,15 @@ Todo el stack se **autohospeda** con Docker Compose; lo único externo es el pro
 ```mermaid
 flowchart TB
     subgraph Usuarios
-        P["Representante<br/>web o Telegram"]
+        P["Representante<br/>portal y chatbot web"]
         C["Colecturía<br/>panel web"]
-        D["Dirección<br/>reportes"]
+        D["Dirección<br/>reportes y panel rector"]
     end
 
     FE["Frontend web<br/>React + Vite"]
-    BOT["Chatbot<br/>Telegram"]
 
     subgraph Orquestacion["Orquestación (autohospedado)"]
-        N8N["n8n<br/>OCR de comprobantes"]
+        N8N["n8n (n8n/workflows/edumatch-ocr.json)<br/>OCR de comprobantes"]
     end
 
     subgraph Backend["Backend · FastAPI (autohospedado)"]
@@ -142,6 +141,7 @@ flowchart TB
         WK["Worker<br/>cola de trabajos + outbox"]
     end
 
+    SC["Scoring ML<br/>FastAPI (src/scoring/)"]
     DB[("PostgreSQL 16")]
     FS[("Almacenamiento<br/>de comprobantes")]
     AI["Gemini OCR en n8n<br/>DeepSeek chat en backend"]
@@ -149,13 +149,11 @@ flowchart TB
     P --> FE
     C --> FE
     D --> FE
-    P --> BOT
-    C --> BOT
     FE --> API
-    BOT --> N8N
-    N8N -->|"extracción OCR firmada"| API
+    N8N -->|"extracción OCR firmada HMAC"| API
     API --> SVC
     SVC --> DOM
+    SVC --> SC
     SVC --> DB
     SVC --> FS
     SVC -->|"redacta chat"| AI
@@ -164,7 +162,7 @@ flowchart TB
     WK -->|"correo SMTP"| P
 ```
 
-**Principio central:** n8n solo hace OCR. El backend concilia, gestiona planes, calcula un score de reglas, responde por chat con DeepSeek y envía avisos por SMTP. La IA extrae campos o redacta texto; nunca decide dinero.
+**Principio central:** n8n solo hace OCR (`n8n/workflows/edumatch-ocr.json`). El backend concilia, gestiona planes, consulta el servicio de scoring ML, responde por chat web con DeepSeek y envía avisos por SMTP. La IA extrae campos o redacta texto; nunca decide dinero. Si las claves de Gemini fallan o se agota la cuota, n8n rota claves/modelos de respaldo y, en último caso, devuelve `confidence: 0` (`model: "sin-ocr"`) para derivar el comprobante a revisión humana (`NEEDS_REVIEW`) sin inventar datos.
 
 #### Flujo principal: del comprobante a la acción preventiva
 
@@ -310,8 +308,8 @@ Tablas de soporte: `school_settings` (reglas por colegio), `audit_event` (solo-i
 
 #### Guía de PostgreSQL y entidades para el equipo de base de datos
 
-El esquema ejecutable está en la rama `feat/backend`: `src/backend/app/models/tables.py`
-y las migraciones `src/backend/alembic/versions/`. PostgreSQL 16 se inicializa con
+El esquema ejecutable está en `src/backend/app/models/tables.py`
+y las migraciones en `src/backend/alembic/versions/`. PostgreSQL 16 se inicializa con
 `alembic upgrade head`; cualquier cambio posterior exige una migración nueva. La API y
 el worker comparten la misma base. Cada entidad tiene `id` UUID, `created_at` y
 `updated_at` con zona horaria. Todas salvo `school` tienen `school_id` FK a `school.id`.
@@ -406,8 +404,21 @@ validan la conciliación y registran eventos en una transacción.
 **Optimización de costos**
 - Cuando el volumen lo justifique, sustituir el OCR/LLM por API por un modelo propio cuantizado en GPU dedicada.
 
-**Modelo de negocio (hipótesis a validar)**
-- Suscripción mensual por estudiante, o porcentaje de la mora recuperada.
+**Estimación de ahorro e impacto económico (Track 3 · colegio modelo de 240 estudiantes / 204 familias)**
+
+> *Nota metodológica:* cifras paramétricas calculadas sobre el colegio sintético oficial (240 estudiantes / 204 familias) como estimación de viabilidad para validar con la línea base real en el piloto Fase 1 (`docs/guion_entrevista.md` y `docs/backend/benchmark-reconciliation.md`).
+
+| Dimensión | Proceso manual actual | Con EduMatch (estimado) | Impacto / ahorro |
+|---|---|---|---|
+| **Tiempo de conciliación mensual** (~204 pagos/mes) | 3–5 min por comprobante = **10.2–17.0 h/mes** | ≥ 85 % automático (< 10 s) + 15 % revisión 1 clic = **~1.5–2.5 h/mes** | **~8–14 horas/mes ahorradas** (reducción del ~75–85 % del tiempo de cruce) |
+| **Recuperación preventiva de mora** | Reactiva (cuando ya hay cuotas vencidas) | Contacto preventivo priorizado (simulación ML: WhatsApp a riesgo alto/medio) | **+USD 1,704 estimados** feb–jun frente a **~USD 12** en mensajería (2.2× vs. contactar al azar) |
+| **Costo operativo autohospedado** | Horas de personal + errores/reprocesos | VPS/LXC (2 vCPU, 4–6 GB RAM: ~USD 12–20/mes) + API OCR/Chat (~USD 2–5/mes) | **~USD 15–25/mes** por institución |
+
+**Adopción y modelo de negocio (hipótesis a validar)**
+- **Quién la usa:** Analista de colecturía (operación diaria), representantes legales (carga de comprobante y chatbot web) y dirección/rectorado (panel de salud financiera y proyección de caja).
+- **Quién paga y sostiene:** La administración/rectorado de la unidad educativa particular.
+- **Precio objetivo (hipótesis):** Suscripción mensual de **USD 0.50–1.00 por estudiante** (~USD 120–240/mes en un colegio de 240 estudiantes), con margen positivo desde el primer plantel frente al costo operativo (~USD 15–25/mes).
+- **Siguiente paso concreto:** Piloto controlado de 3 meses en 1 unidad educativa particular en Quito (Fase 1) con acuerdo LOPDP, medición cronometrada de línea base y evaluación de tasa de recuperación.
 - **Licencia:** n8n Community usa la licencia *Sustainable Use*; antes de comercializar como servicio a terceros se evaluará la licencia comercial correspondiente.
 
 ---
@@ -504,7 +515,10 @@ llegue el extracto. Nunca acusa: marca "requiere verificación".
 
 ---
 
-## 9. Cómo ejecutarlo
+## 9. Cómo ejecutarlo y demo en vivo
+
+- **Demo desplegada en vivo:** <https://edumatch.rondira.com/login> (incluye botón *"Ver demostración con datos simulados"* sin necesidad de credenciales y portal de representantes en `/enviar`).
+- **Workflow OCR de n8n exportado:** [`n8n/workflows/edumatch-ocr.json`](n8n/workflows/edumatch-ocr.json) (importable con `infra/scripts/n8n-import.sh`).
 
 Desde la raíz del repositorio, con Docker Compose y Bash disponibles, levanta
 PostgreSQL, FastAPI, la interfaz web React (`src/frontend/`) y el servicio de
@@ -554,10 +568,11 @@ verifica los casos técnicos; la medición de tiempo activo con colecturía qued
 ├── AI_USAGE.md        # uso de herramientas de IA
 ├── LICENSE            # MIT
 ├── .env.example
-├── docs/              # arquitectura y guías técnicas
-├── n8n/               # carpeta reservada para exportar el workflow OCR
-├── data/              # README.md con origen de datos sintéticos
-└── src/               # frontend, backend y servicio de scoring
+├── docs/              # arquitectura (arquitectura.png), guías técnicas y pitch
+├── n8n/               # workflow OCR exportado (n8n/workflows/edumatch-ocr.json)
+├── infra/             # Docker Compose, Caddy, scripts de despliegue y backup
+├── data/              # README.md con origen de datos sintéticos, extractos y comprobantes
+└── src/               # frontend (React), backend (FastAPI) y servicio de scoring (ML)
 ```
 
 ---

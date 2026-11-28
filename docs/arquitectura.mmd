@@ -1,11 +1,11 @@
 flowchart LR
-    U["Representante y colectur?a"] --> A["FastAPI: comprobantes y extractos"]
-    A --> D[("PostgreSQL 16: cargos, pagos, auditor?a y outbox")]
-    A --> F["Volumen de comprobantes"]
-    A --> M["Scoring interno: detector y panel"]
-    A --> R["Conciliado, en revisi?n o pendiente de extracto"]
-    D --> W["Worker FastAPI"]
-    W -. "Evento firmado" .-> N["n8n + Gemini: OCR pendiente de exportar"]
-    N -. "Extracci?n firmada; simulada en la demo" .-> A
-    W --> S["SMTP: avisos"]
-    A --> C["DeepSeek: chat"]
+    U["Usuarios (Web)<br/>Representante · Colecturía · Dirección"] --> FE["Frontend<br/>React + Vite (Caddy)"]
+    FE --> A["Backend · FastAPI<br/>API REST /api/v1 · Conciliación · Planes · Auth"]
+    A --> D[("PostgreSQL 16<br/>Cargos, pagos, auditoría y outbox")]
+    A --> F["Volumen<br/>Comprobantes"]
+    A --> M["Scoring ML (src/scoring/)<br/>Riesgo de mora · Detector fraude · Panel rector"]
+    A --> C["DeepSeek API<br/>Chatbot web autorizado"]
+    D --> W["Worker FastAPI<br/>Outbox y reintentos"]
+    W -->|"Evento OCR firmado HMAC"| N["n8n (edumatch-ocr.json)<br/>Gemini OCR + fallback seguro"]
+    N -->|"Extracción firmada HMAC"| A
+    W --> S["SMTP / Mailpit<br/>Confirmaciones y avisos"]

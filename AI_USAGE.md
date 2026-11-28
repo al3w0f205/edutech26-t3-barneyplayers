@@ -11,7 +11,7 @@ En cumplimiento de las reglas del Hackathon EduTech Eight Academy 2026, declaram
 
 ## 2. IA dentro del producto (EduMatch)
 * **Scoring de mora y detector de comprobantes (`src/scoring/`): sin LLM.** El riesgo de mora lo calcula un modelo estadístico explicable (Beta-Binomial + regresión logística) y el detector de comprobantes sospechosos usa reglas deterministas, hashes perceptuales y señales forenses/de consistencia.
-* **Extracción OCR:** el diseño usa Gemini vía n8n para extraer monto, fecha, banco, referencia y ordenante. El recorrido comprobado en pruebas automatizadas y demo local usa un callback firmado con HMAC y campos sintéticos (ver `docs/backend/CONTRACT.md`); el workflow exportable de n8n permanece como pieza integrable mediante webhook.
+* **Extracción OCR:** workflow exportado en `n8n/workflows/edumatch-ocr.json` usando Gemini vía n8n para extraer monto, fecha, banco, referencia y ordenante con firma HMAC, rotación de claves/modelos ante `429`/`5xx` y respaldo seguro (`confidence: 0`, `model: "sin-ocr"` → `NEEDS_REVIEW`) si las claves fallan. Las pruebas automatizadas usan callbacks firmados con HMAC y campos sintéticos (ver `docs/backend/CONTRACT.md`).
 * **Chat del backend:** DeepSeek (`deepseek-flash` por defecto, configurable por entorno). Recibe la pregunta y el contexto financiero acotado únicamente a la familia autorizada para redactar respuestas claras; las pruebas automatizadas usan un proveedor simulado.
 * **Límites y guardrails:**
   * La conciliación numérica, los saldos derivados, los planes de pago y la detección de duplicados son **100 % deterministas** (no delegadas a ningún LLM).

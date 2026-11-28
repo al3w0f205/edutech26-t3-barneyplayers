@@ -455,7 +455,7 @@ form.card-body,
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   background: var(--em-divisor);
 }
@@ -788,12 +788,29 @@ tbody tr:hover {
   padding-left: 20px;
 }
 
+@media (max-width: 1180px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .queue-table th,
+  .queue-table td {
+    padding: 6px 12px;
+  }
+  .queue-table .button {
+    padding: 0 12px;
+  }
+}
 @media (max-width: 1040px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }
   .decision {
     order: -1;
+  }
+}
+@media (max-width: 560px) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 800px) {
