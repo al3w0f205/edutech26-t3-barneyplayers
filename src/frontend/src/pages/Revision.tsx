@@ -1,14 +1,16 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { cobranza, type OpenCharge } from '../api/cobranza'
 import type { Resolution, ReviewCase } from '../api/types'
 import { Lifeline } from '../components/Lifeline'
 import { MotionCard, RevealPanel } from '../components/motion'
 import { ReceiptImage } from '../components/ReceiptImage'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
-import { money, monthName } from '../lib/format'
+import { capitalize, money, monthName, sameAmount } from '../lib/format'
 import { uuid } from '../lib/id'
-import { PRIORITIES, RECEIPT_STATES, reasonLabel } from '../lib/labels'
+import { EARLY_PAYMENT_REASONS, PRIORITIES, RECEIPT_STATES, reasonLabel } from '../lib/labels'
+import { useLoad } from '../lib/useLoad'
 import { useSession } from '../session'
 
 export function Revision() {
@@ -80,6 +82,8 @@ function Case({ item, position, cases, onResolved }: Props) {
           <p className="head-meta">
             <StateChip state={item.state} />
             {item.priority && PRIORITIES[item.priority] && <span className="chip chip-priority">{PRIORITIES[item.priority]}</span>}
+            {item.reasons.includes('EARLY_PAYMENT_CANDIDATE') && <span className="chip chip-attention chip-early">ProntoPago</span>}
+            {item.reasons.includes('EARLY_PAYMENT_APPLIED') && <span className="chip chip-done chip-early">ProntoPago aplicado</span>}
             <span>
               Caso {position + 1} de {cases.length}
             </span>
@@ -136,6 +140,81 @@ function Case({ item, position, cases, onResolved }: Props) {
   )
 }
 
+/**
+ * Pronto pago: el movimiento coincide con el neto con descuento de un cargo.
+ * Se toma de la ficha de la familia; los montos los calcula el backend y aquí solo se muestran.
+ */
+function useEarlyPaymentCharge(item: ReviewCase, movementAmount: string | undefined) {
+  const candidate = item.reasons.includes('EARLY_PAYMENT_CANDIDATE') && !!item.familyId
+  const { data, error, loading } = useLoad(
+    () => (candidate && item.familyId ? cobranza.overview(item.familyId) : Promise.resolve(undefined)),
+    [candidate, item.familyId],
+  )
+  const charges = data?.open_charges ?? []
+  const eligible = charges.filter((c) => c.early_payment?.eligible)
+  const charge: OpenCharge | undefined =
+    eligible.find((c) => sameAmount(c.early_payment?.net_usd, movementAmount)) ?? eligible[0]
+  // Sin cargo elegible se muestra el motivo del primer cargo con información de pronto pago.
+  const blocked = charge ? undefined : charges.find((c) => c.early_payment && !c.early_payment.eligible)
+  return { candidate, charge, blocked, error, loading: candidate && loading }
+}
+
+function EarlyPaymentBox({
+  early,
+  busy,
+  onApprove,
+}: {
+  early: ReturnType<typeof useEarlyPaymentCharge>
+  busy: boolean
+  onApprove: (charge: OpenCharge) => void
+}) {
+  if (!early.candidate) return null
+  const quote = early.charge?.early_payment
+  return (
+    <div className="early-box" aria-label="Pago con descuento por pronto pago">
+      <p className="early-box-head">
+        <span className="chip chip-attention chip-early">ProntoPago</span>
+        <span>El monto pagado coincide con el neto con descuento.</span>
+      </p>
+      {early.loading && <Loading />}
+      {early.error !== undefined && <ErrorNote error={early.error} />}
+      {early.charge && quote && (
+        <>
+          <dl className="early-figures">
+            <div>
+              <dt>Monto original</dt>
+              <dd className="early-original">{money(early.charge.balance_usd)}</dd>
+            </div>
+            <div>
+              <dt>Descuento ({quote.discount_pct} %)</dt>
+              <dd>-{money(quote.discount_usd)}</dd>
+            </div>
+            <div>
+              <dt>Neto a aplicar</dt>
+              <dd>
+                <strong>{money(quote.net_usd)}</strong>
+              </dd>
+            </div>
+          </dl>
+          <p className="muted">
+            {capitalize(early.charge.concept.toLowerCase())}, {monthName(early.charge.period)}.
+          </p>
+          <button type="button" className="button" disabled={busy} onClick={() => onApprove(early.charge!)}>
+            Aprobar con descuento
+          </button>
+        </>
+      )}
+      {!early.loading && early.error === undefined && !early.charge && (
+        <p className="muted">
+          {early.blocked?.early_payment
+            ? `El descuento ya no aplica: ${(EARLY_PAYMENT_REASONS[early.blocked.early_payment.reason_code] ?? early.blocked.early_payment.reason_code).toLowerCase()}.`
+            : 'No hay un cargo con descuento vigente. Puedes aprobar el pago sin descuento.'}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** La persona decide; el backend valida montos, cargos y movimiento. */
 function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: string) => void }) {
   const { source } = useSession()
@@ -148,6 +227,7 @@ function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: 
   // Una clave por contenido: reintentar la misma decisión no la duplica.
   const keys = useMemo(() => new Map<string, string>(), [])
   const movement = item.candidates.find((m) => m.id === movementId)
+  const early = useEarlyPaymentCharge(item, movement?.amount)
 
   async function send(resolution: Resolution) {
     const signature = JSON.stringify(resolution)
@@ -173,10 +253,23 @@ function Decision({ item, onResolved }: { item: ReviewCase; onResolved: (state: 
     void send({ action: 'APPROVE', movementId, allocations: filled })
   }
 
+  function approveWithDiscount(charge: OpenCharge) {
+    const net = charge.early_payment?.net_usd
+    if (!net || !movementId) return
+    void send({
+      action: 'APPROVE',
+      movementId,
+      allocations: { [charge.id]: net },
+      applyEarlyPaymentChargeIds: [charge.id],
+    })
+  }
+
   return (
     <section className="card decision">
       <h2 className="card-title">¿Qué hacemos con este comprobante?</h2>
       {error !== undefined && <ErrorNote error={error} />}
+
+      <EarlyPaymentBox early={early} busy={busy || !movementId} onApprove={approveWithDiscount} />
 
       <div className="option">
         <button type="button" className="button" aria-expanded={panel === 'approve'} disabled={busy || item.candidates.length === 0} onClick={() => setPanel(panel === 'approve' ? undefined : 'approve')}>

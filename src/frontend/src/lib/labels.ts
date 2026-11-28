@@ -23,6 +23,25 @@ const REASONS: Record<string, string> = {
   NO_BANK_MOVEMENT: 'No hay un movimiento en el extracto',
   DETECTOR_REVIEW: 'El detector pide revisar el comprobante',
   SCORING_UNAVAILABLE: 'El detector no respondió',
+  EARLY_PAYMENT_CANDIDATE: 'Pago con descuento por pronto pago, espera tu aprobación',
+  EARLY_PAYMENT_APPLIED: 'Descuento por pronto pago aplicado',
+}
+
+/** Por qué un cargo tiene o no descuento por pronto pago. */
+export const EARLY_PAYMENT_REASONS: Record<string, string> = {
+  ELIGIBLE: 'Aplica el descuento por pronto pago',
+  DISABLED: 'El colegio no tiene activo el pronto pago',
+  CONCEPT_EXCLUDED: 'Este rubro no tiene descuento',
+  PARTIAL_CHARGE_NOT_ELIGIBLE: 'El cargo ya tiene un abono parcial',
+  HAS_OVERDUE_DEBT: 'Hay pensiones vencidas pendientes',
+  PAST_CUTOFF: 'Pasó la fecha límite del descuento',
+}
+
+/** Nombre legible de la entidad de un evento de la bitácora del colegio. */
+export const AUDIT_ENTITIES: Record<string, string> = {
+  receipt: 'Comprobante',
+  charge_adjustment: 'Ajuste de cargo',
+  school_settings: 'Configuración del colegio',
 }
 
 export function reasonLabel(code: string): string {
@@ -35,6 +54,8 @@ export const PRIORITIES: Record<string, string> = { HIGH: 'Prioridad alta', ELEV
 export function eventLabel(action: string, oldState?: string | null, newState?: string | null): string {
   if (action === 'received') return 'Comprobante recibido'
   if (action === 'detector_evaluated') return 'Revisado por el detector de comprobantes'
+  if (action === 'early_payment_applied') return 'Descuento por pronto pago aplicado'
+  if (action === 'early_payment_updated') return 'Política de pronto pago actualizada'
   if (action === 'state_changed') {
     if (newState === 'RECEIVED' && oldState === 'NEEDS_REVIEW') return 'Se pidió un nuevo envío'
     const labels: Record<string, string> = {
@@ -80,6 +101,9 @@ const ERRORS: Record<string, string> = {
   ALLOCATION_INVALID: 'El reparto no es válido: debe sumar el movimiento sin superar cada saldo.',
   MOVEMENT_ALREADY_USED: 'Ese movimiento ya se usó en otro pago.',
   MOVEMENT_REQUIRED: 'Elige un movimiento del extracto.',
+  EARLY_PAYMENT_NOT_ELIGIBLE: 'El descuento por pronto pago ya no aplica a este cargo. Aprueba sin descuento o pide un nuevo envío.',
+  EARLY_PAYMENT_ALREADY_APPLIED: 'El descuento por pronto pago ya se había aplicado.',
+  IDEMPOTENCY_KEY_REQUIRED: 'No se pudo identificar el envío. Inténtalo de nuevo.',
   REASON_REQUIRED: 'Escribe el motivo del rechazo.',
   INVALID_STATE_TRANSITION: 'El caso ya estaba resuelto.',
   VALIDATION_ERROR: 'Revisa los datos enviados.',

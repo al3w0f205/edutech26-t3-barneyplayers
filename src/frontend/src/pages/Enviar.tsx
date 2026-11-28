@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { cobranza } from '../api/cobranza'
 import { request } from '../api/http'
 import type { ReceiptStatus } from '../api/types'
 import { FamilyChat } from '../components/FamilyChat'
@@ -7,7 +8,9 @@ import { FamilyPlans } from '../components/FamilyPlans'
 import { PaymentConfirmation } from '../components/PaymentConfirmation'
 import { FilePicker } from '../components/FilePicker'
 import { ErrorNote, Logo, StateChip } from '../components/ui'
+import { capitalize, dateShort, money, monthName } from '../lib/format'
 import { uuid } from '../lib/id'
+import { useLoad } from '../lib/useLoad'
 import { STAFF, useSession } from '../session'
 
 const STEPS = ['Recibido', 'Leído', 'Comprobación en el banco', 'Aplicado']
@@ -25,6 +28,9 @@ export function Enviar() {
       </header>
       <main className="stack">
         <h1>Enviar comprobante</h1>
+        {session?.mode === 'live' && session.role === 'GUARDIAN' && session.familyId && (
+          <EarlyPaymentOffer familyId={session.familyId} />
+        )}
         {session ? <Upload staff={staff} /> : <Access onSubmit={loginGuardian} />}
         {session?.mode === 'live' && session.role === 'GUARDIAN' && session.familyId && (
           <FamilyPlans familyId={session.familyId} />
@@ -50,6 +56,54 @@ export function Enviar() {
         )}
       </main>
     </div>
+  )
+}
+
+/** Cargos con descuento por pronto pago vigente. Los montos los calcula el backend. */
+function EarlyPaymentOffer({ familyId }: { familyId: string }) {
+  const { data } = useLoad(() => cobranza.overview(familyId), [familyId])
+  const offers = (data?.open_charges ?? []).filter((c) => c.early_payment?.eligible)
+  // Un fallo al cargar la ficha no impide enviar el comprobante: simplemente no se muestra la oferta.
+  if (offers.length === 0) return null
+  return (
+    <>
+      {offers.map((charge) => {
+        const quote = charge.early_payment!
+        return (
+          <section key={charge.id} className="card card-body stack early-offer" aria-label="Descuento por pronto pago">
+            <span className="chip chip-attention chip-early">ProntoPago</span>
+            <h2>
+              Paga antes del {dateShort(quote.cutoff_date)} y ahorra {money(quote.discount_usd)}
+            </h2>
+            <p className="muted">
+              {capitalize(charge.concept.toLowerCase())}, {monthName(charge.period)}. Descuento del {quote.discount_pct} %.
+            </p>
+            <dl className="early-figures">
+              <div>
+                <dt>Monto original</dt>
+                <dd className="early-original">{money(charge.balance_usd)}</dd>
+              </div>
+              <div>
+                <dt>Ahorras</dt>
+                <dd className="early-saving">{money(quote.discount_usd)}</dd>
+              </div>
+              <div>
+                <dt>Fecha límite</dt>
+                <dd>{dateShort(quote.cutoff_date)}</dd>
+              </div>
+            </dl>
+            <p>
+              Monto exacto a transferir
+              <br />
+              <span className="early-amount">{money(quote.net_usd)}</span>
+            </p>
+            <p className="muted">
+              Transfiere exactamente ese valor y envía el comprobante aquí. El descuento se confirma al conciliar tu pago con el banco.
+            </p>
+          </section>
+        )
+      })}
+    </>
   )
 }
 

@@ -109,6 +109,7 @@ async function detail(id: string, familyCodes: Map<string, string>): Promise<Rev
   const studentCodes = idName(students ?? [])
   return {
     id,
+    familyId,
     familyCode: familyCodes.get(familyId) ?? null,
     studentCodes: data.receipt.student_codes,
     state: data.receipt.state,
@@ -214,7 +215,14 @@ export const live: DataSource = {
   async resolve(id, resolution, key) {
     const body =
       resolution.action === 'APPROVE'
-        ? { action: 'APPROVE', movement_id: resolution.movementId, allocations: resolution.allocations }
+        ? {
+            action: 'APPROVE',
+            movement_id: resolution.movementId,
+            allocations: resolution.allocations,
+            ...(resolution.applyEarlyPaymentChargeIds?.length
+              ? { apply_early_payment_charge_ids: resolution.applyEarlyPaymentChargeIds }
+              : {}),
+          }
         : resolution
     const result = await request<{ state: string }>(`/review-queue/${id}/resolve`, {
       method: 'POST',

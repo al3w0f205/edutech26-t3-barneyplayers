@@ -17,7 +17,7 @@ export const token = {
 }
 
 interface Options {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT'
   json?: unknown
   form?: FormData
   idempotencyKey?: string
@@ -32,7 +32,7 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
   if (current) headers.Authorization = `Bearer ${current}`
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
   // El backend la exige en las escrituras hechas con la cookie de sesión.
-  if (options.method === 'POST') headers['X-CSRF-Protection'] = '1'
+  if (options.method === 'POST' || options.method === 'PUT') headers['X-CSRF-Protection'] = '1'
   if (options.json !== undefined) headers['Content-Type'] = 'application/json'
 
   let response: Response

@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { settings, type EarlyPaymentSettings } from '../api/settings'
 import { rector, type CashMonth, type PlanSimulation, type Policy, type RectorPanel, type Simulation } from '../api/rector'
 import { MotionCard } from '../components/motion'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading } from '../components/ui'
 import { capitalize, money, monthName } from '../lib/format'
+import { uuid } from '../lib/id'
 import { useLoad } from '../lib/useLoad'
 import { useSession } from '../session'
 
@@ -39,6 +41,7 @@ export function Direccion() {
             : 'Tu rol no tiene acceso a esta sección.'}
         </p>
       )}
+      {allowed && <EarlyPaymentPolicy />}
       {allowed && loading && <Loading />}
       {error !== undefined && <ErrorNote error={error} />}
       {allowed && !loading && error === undefined && !data && (
@@ -149,6 +152,129 @@ function Panel({ data }: { data: RectorPanel }) {
 
       <p className="muted">{data.f_confianza.limites.join(' ')}</p>
     </>
+  )
+}
+
+/** Política activa de ProntoPago: Dirección la lee y la ajusta; cada cambio queda en la bitácora. */
+function EarlyPaymentPolicy() {
+  const [version, setVersion] = useState(0)
+  const { data, error: loadError, loading } = useLoad(() => settings.earlyPayment(), [version])
+  const [draft, setDraft] = useState<EarlyPaymentSettings>()
+  const [concepts, setConcepts] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (!data) return
+    setDraft(data)
+    setConcepts(data.concepts.join(', '))
+  }, [data])
+
+  function change(next: Partial<EarlyPaymentSettings>) {
+    if (!draft) return
+    setDraft({ ...draft, ...next })
+    setSaved(false)
+    setError(undefined)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!draft) return
+    setBusy(true)
+    setError(undefined)
+    setSaved(false)
+    try {
+      const body: EarlyPaymentSettings = {
+        ...draft,
+        discount_pct: draft.discount_pct.trim().replace(',', '.'),
+        concepts: concepts.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean),
+      }
+      // Clave nueva en cada envío: el backend la exige y evita duplicar el cambio en un reintento de red.
+      await settings.saveEarlyPayment(body, uuid())
+      setSaved(true)
+      setVersion((v) => v + 1)
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card" aria-label="Política activa de ProntoPago">
+      <h2 className="card-title">Política activa de ProntoPago</h2>
+      {loading && !draft && <div className="card-body"><Loading /></div>}
+      {loadError !== undefined && !draft && <div className="card-body"><ErrorNote error={loadError} retry={() => setVersion((v) => v + 1)} /></div>}
+      {draft && (
+        <form className="card-body stack" onSubmit={submit}>
+          <p className="muted">
+            {data?.enabled
+              ? `Activa: ${data.discount_pct} % de descuento si se paga hasta ${data.days_before_due} días antes del vencimiento.`
+              : 'El descuento por pronto pago está desactivado.'}
+          </p>
+          <fieldset className="early-policy-grid" disabled={busy}>
+            <label className="check">
+              <input type="checkbox" checked={draft.enabled} onChange={(e) => change({ enabled: e.target.checked })} />
+              Activar descuento por pronto pago
+            </label>
+            <label className="field">
+              Porcentaje de descuento
+              <input
+                required
+                inputMode="decimal"
+                pattern="(50([.,]0{1,2})?|[1-4]?\d([.,]\d{1,2})?)"
+                value={draft.discount_pct}
+                onChange={(e) => change({ discount_pct: e.target.value })}
+              />
+              <small>Entre 0 y 50 %.</small>
+            </label>
+            <label className="field">
+              Días antes del vencimiento
+              <input
+                required
+                type="number"
+                min={1}
+                max={25}
+                step={1}
+                value={draft.days_before_due}
+                onChange={(e) => change({ days_before_due: Number(e.target.value) })}
+              />
+              <small>Entre 1 y 25 días.</small>
+            </label>
+            <label className="field">
+              Rubros con descuento
+              <input required value={concepts} onChange={(e) => { setConcepts(e.target.value); setSaved(false) }} />
+              <small>Separados por coma, por ejemplo PENSION.</small>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={draft.require_no_overdue} onChange={(e) => change({ require_no_overdue: e.target.checked })} />
+              Solo familias sin mora previa
+            </label>
+            <fieldset>
+              <legend>Cómo se aplica</legend>
+              <label className="check">
+                <input type="radio" name="early-mode" checked={!draft.auto_reconcile} onChange={() => change({ auto_reconcile: false })} />
+                Revisión humana: colecturía aprueba cada descuento
+              </label>
+              <label className="check">
+                <input type="radio" name="early-mode" checked={draft.auto_reconcile} onChange={() => change({ auto_reconcile: true })} />
+                Automático cuando el pago coincide con el neto
+              </label>
+            </fieldset>
+          </fieldset>
+          {error !== undefined && <ErrorNote error={error} />}
+          {saved && (
+            <p className="note note-done" role="status">
+              Política guardada. El cambio quedó en la bitácora.
+            </p>
+          )}
+          <button className="button fit" disabled={busy}>
+            {busy ? 'Guardando' : 'Guardar política'}
+          </button>
+        </form>
+      )}
+    </section>
   )
 }
 

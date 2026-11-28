@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { money, monthName } from './format'
-import { errorLabel, reasonLabel } from './labels'
+import { dateShort, money, monthName, sameAmount } from './format'
+import { errorLabel, eventLabel, reasonLabel } from './labels'
 import { uuid } from './id'
 
 describe('money', () => {
@@ -25,5 +25,22 @@ describe('textos', () => {
   })
   it('genera UUID v4', () => {
     expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+})
+
+describe('pronto pago', () => {
+  it('formatea la fecha límite como dd/mm/aaaa', () => {
+    expect(dateShort('2026-02-05')).toBe('05/02/2026')
+  })
+  it('compara montos en texto sin convertirlos a número', () => {
+    expect(sameAmount('85.5', '85.50')).toBe(true)
+    expect(sameAmount('85.50', '90.00')).toBe(false)
+    expect(sameAmount(undefined, '1.00')).toBe(false)
+  })
+  it('nombra los eventos y razones nuevos en español', () => {
+    expect(eventLabel('early_payment_applied')).toBe('Descuento por pronto pago aplicado')
+    expect(eventLabel('early_payment_updated')).toBe('Política de pronto pago actualizada')
+    expect(reasonLabel('EARLY_PAYMENT_CANDIDATE')).not.toBe('EARLY_PAYMENT_CANDIDATE')
+    expect(errorLabel('EARLY_PAYMENT_NOT_ELIGIBLE')).toContain('pronto pago')
   })
 })

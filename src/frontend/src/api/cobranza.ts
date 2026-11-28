@@ -14,6 +14,26 @@ export interface OpenCharge {
   due_date: string
   balance_usd: string
   overdue: boolean
+  /** Descuento por pronto pago calculado por el backend. Montos y porcentaje como texto decimal. */
+  early_payment?: EarlyPayment
+}
+
+export type EarlyPaymentReason =
+  | 'ELIGIBLE'
+  | 'DISABLED'
+  | 'CONCEPT_EXCLUDED'
+  | 'PARTIAL_CHARGE_NOT_ELIGIBLE'
+  | 'HAS_OVERDUE_DEBT'
+  | 'PAST_CUTOFF'
+
+export interface EarlyPayment {
+  eligible: boolean
+  reason_code: EarlyPaymentReason | string
+  discount_pct: string
+  discount_usd: string
+  net_usd: string
+  /** "YYYY-MM-DD": último día para pagar con descuento. */
+  cutoff_date: string
 }
 
 export interface RiskInfo {
