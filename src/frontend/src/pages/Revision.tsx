@@ -1,13 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Resolution, ReviewCase } from '../api/types'
-import { RevealPanel } from '../components/motion'
+import { Lifeline } from '../components/Lifeline'
+import { MotionCard, RevealPanel } from '../components/motion'
 import { ReceiptImage } from '../components/ReceiptImage'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
-import { dateTime, money, monthName } from '../lib/format'
+import { money, monthName } from '../lib/format'
 import { uuid } from '../lib/id'
-import { RECEIPT_STATES, reasonLabel } from '../lib/labels'
+import { PRIORITIES, RECEIPT_STATES, reasonLabel } from '../lib/labels'
 import { useSession } from '../session'
 
 export function Revision() {
@@ -78,6 +79,7 @@ function Case({ item, position, cases, onResolved }: Props) {
         <div>
           <p className="head-meta">
             <StateChip state={item.state} />
+            {item.priority && PRIORITIES[item.priority] && <span className="chip chip-priority">{PRIORITIES[item.priority]}</span>}
             <span>
               Caso {position + 1} de {cases.length}
             </span>
@@ -97,13 +99,13 @@ function Case({ item, position, cases, onResolved }: Props) {
 
       <div className="split">
         <div className="stack">
-          <section className="card">
+          <MotionCard>
             <h2 className="card-title">Comprobante enviado</h2>
             <div className="card-body">
               <ReceiptImage receiptId={item.id} />
             </div>
-          </section>
-          <section className="card">
+          </MotionCard>
+          <MotionCard delay={0.06}>
             <h2 className="card-title">Comprobante y banco, campo por campo</h2>
             <div className="table-wrap">
               <table>
@@ -125,20 +127,8 @@ function Case({ item, position, cases, onResolved }: Props) {
                 </tbody>
               </table>
             </div>
-          </section>
-          {item.history.length > 0 && (
-            <section className="card">
-              <h2 className="card-title">Historial</h2>
-              <ol className="history">
-                {item.history.map((event, i) => (
-                  <li key={i}>
-                    <time dateTime={event.at}>{dateTime(event.at)}</time>
-                    <span>{event.newState ? (RECEIPT_STATES[event.newState]?.label ?? event.newState) : event.action}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          </MotionCard>
+          <Lifeline item={item} delay={0.12} />
         </div>
         <Decision item={item} onResolved={onResolved} />
       </div>

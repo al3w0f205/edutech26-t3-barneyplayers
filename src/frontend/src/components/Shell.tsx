@@ -1,5 +1,6 @@
+import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { Link, NavLink, useLocation, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { money } from '../lib/format'
 import { reasonLabel } from '../lib/labels'
 import { useSession } from '../session'
@@ -8,11 +9,31 @@ import { ErrorNote, Icon, Logo } from './ui'
 
 const ROLE_NAMES = { ADMIN: 'Administración', COLECTURIA: 'Colecturía', DIRECCION: 'Dirección', GUARDIAN: 'Representante' }
 
-export function Shell({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
-  const { session, queue, logout, logoutError } = useSession()
+/** Fondo de la opción elegida: al compartir layoutId, se desliza de una opción a otra. */
+function Indicator({ id }: { id: string }) {
+  return <motion.span layoutId={id} className="nav-indicator" aria-hidden="true" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />
+}
+
+function Item({ to, icon, end, children }: { to: string; icon: string; end?: boolean; children: ReactNode }) {
+  return (
+    <NavLink to={to} end={end}>
+      {({ isActive }) => (
+        <>
+          {isActive && <Indicator id="nav-actual" />}
+          <span className="nav-label">
+            <Icon name={icon} /> {children}
+          </span>
+        </>
+      )}
+    </NavLink>
+  )
+}
+
+/** Barra lateral única para las pantallas del colegio: no se vuelve a montar al navegar. */
+export function StaffLayout() {
+  const { session, queue, logout } = useSession()
   const { id } = useParams()
   const { pathname } = useLocation()
-  const role = session ? ROLE_NAMES[session.role] : ''
   const canReview = session?.role !== 'DIRECCION'
   const current = id ?? queue.cases[0]?.id
 
@@ -22,26 +43,27 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
         <Logo subtitle="Conciliación escolar" />
         <ul>
           <li>
-            <NavLink to="/" end>
-              <Icon name="home" /> Inicio
-            </NavLink>
+            <Item to="/" icon="home" end>
+              Inicio
+            </Item>
           </li>
           {canReview && (
             <li>
-              <NavLink to="/revision">
-                <Icon name="inbox" /> <span className="grow">Cola de revisión</span>
+              <Item to="/revision" icon="inbox">
+                <span className="grow">Cola de revisión</span>
                 {queue.cases.length > 0 && (
                   <span className="count" aria-label={`${queue.cases.length} casos`}>
                     {queue.cases.length}
                   </span>
                 )}
-              </NavLink>
+              </Item>
               <ul className="subcases">
                 {queue.cases.map((item) => {
                   const viewing = pathname.startsWith('/revision') && item.id === current
                   return (
                     <li key={item.id}>
                       <Link to={`/revision/${item.id}`} className={viewing ? 'viewing' : undefined} aria-current={viewing ? 'true' : undefined}>
+                        {viewing && <Indicator id="caso-actual" />}
                         <span className="subcase-title">{reasonLabel(item.reasons[0] ?? item.state)}</span>
                         <span className="subcase-meta">
                           {item.studentCodes.join(', ')} {item.extraction.amount && money(item.extraction.amount)}
@@ -55,34 +77,40 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
             </li>
           )}
           <li>
-            <NavLink to="/extractos">
-              <Icon name="bank" /> Extractos
-            </NavLink>
+            <Item to="/extractos" icon="bank">
+              Extractos
+            </Item>
           </li>
           <li>
-            <NavLink to="/familias">
-              <Icon name="users" /> Familias
-            </NavLink>
+            <Item to="/familias" icon="users">
+              Familias
+            </Item>
           </li>
           <li>
-            <NavLink to="/planes">
-              <Icon name="calendar" /> Planes de pago
-            </NavLink>
+            <Item to="/planes" icon="calendar">
+              Planes de pago
+            </Item>
           </li>
           <li>
-            <NavLink to="/cobranza">
-              <Icon name="bell" /> Cobranza preventiva
-            </NavLink>
+            <Item to="/cobranza" icon="bell">
+              Cobranza preventiva
+            </Item>
           </li>
           <li>
-            <NavLink to="/reportes">
-              <Icon name="chart" /> Reportes
-            </NavLink>
+            <Item to="/reportes" icon="chart">
+              Reportes
+            </Item>
           </li>
+          {(session?.role === 'DIRECCION' || session?.role === 'ADMIN') && (
+            <>
+              <li><Item to="/direccion" icon="chart">Panel de dirección</Item></li>
+              <li><Item to="/auditoria" icon="clock">Bitácora</Item></li>
+            </>
+          )}
           <li>
-            <NavLink to="/asistente">
-              <Icon name="chat" /> Asistente
-            </NavLink>
+            <Item to="/asistente" icon="chat">
+              Asistente
+            </Item>
           </li>
         </ul>
         <button type="button" className="sidebar-exit" onClick={logout}>
@@ -90,27 +118,37 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
         </button>
       </nav>
 
-      <div className="main">
-        <header className="topbar">
-          <div className="topbar-inner">
-            <h1>{title}</h1>
-            <div className="topbar-end">
-              {session?.mode === 'demo' && <span className="demo-flag">Datos simulados</span>}
-              <span className="user">
-                <span className="avatar" aria-hidden="true">
-                  {role.slice(0, 2).toUpperCase()}
-                </span>
-                {role}
+      <Outlet />
+    </div>
+  )
+}
+
+export function Shell({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  const { session, logout, logoutError } = useSession()
+  const { pathname } = useLocation()
+  const role = session ? ROLE_NAMES[session.role] : ''
+
+  return (
+    <div className="main">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <h1>{title}</h1>
+          <div className="topbar-end">
+            {session?.mode === 'demo' && <span className="demo-flag">Datos simulados</span>}
+            <span className="user">
+              <span className="avatar" aria-hidden="true">
+                {role.slice(0, 2).toUpperCase()}
               </span>
-              {actions}
-            </div>
+              {role}
+            </span>
+            {actions}
           </div>
-        </header>
-        <main className="content">
-          {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
-          <PageTransition routeKey={pathname}>{children}</PageTransition>
-        </main>
-      </div>
+        </div>
+      </header>
+      <main className="content">
+        {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
+        <PageTransition routeKey={pathname}>{children}</PageTransition>
+      </main>
     </div>
   )
 }

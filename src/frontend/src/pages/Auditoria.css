@@ -1,0 +1,6 @@
+.audit-filters form { padding: var(--em-esp-3); }
+.audit-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--em-esp-2); }
+.audit-actions, .audit-pagination { display: flex; align-items: center; gap: var(--em-esp-2); flex-wrap: wrap; }
+.audit-actions { margin-top: var(--em-esp-3); }
+.audit-pagination { justify-content: flex-end; padding: var(--em-esp-2) var(--em-esp-3); border-top: 1px solid var(--em-divisor); }
+.audit-id { display: block; color: var(--em-texto-secundario); font-size: var(--em-texto-13); overflow-wrap: anywhere; }
