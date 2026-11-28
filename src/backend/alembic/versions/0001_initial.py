@@ -15,9 +15,23 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+# Tablas que existían en esta revisión. Las posteriores las crea su propia migración
+# (0003+ con DDL explícito); sin esta lista, una base nueva las crearía aquí y la
+# migración que las introduce fallaría.
+INITIAL_TABLES = (
+    "school", "school_settings", "family", "guardian", "student", "charge",
+    "bank_statement", "bank_movement", "receipt", "receipt_extraction", "match",
+    "payment", "payment_allocation", "payment_plan", "installment", "promise",
+    "risk_assessment", "audit_event", "outbox_event", "app_user",
+    "guardian_access_token", "chat_identity", "idempotency_record", "api_usage",
+)  # fmt: skip
+
+
 def upgrade() -> None:
     bind = op.get_bind()
-    Base.metadata.create_all(bind=bind)
+    Base.metadata.create_all(
+        bind=bind, tables=[Base.metadata.tables[name] for name in INITIAL_TABLES]
+    )
     op.execute("""
         CREATE VIEW v_charge_balance AS
         SELECT c.id, c.school_id, c.student_id, c.amount,

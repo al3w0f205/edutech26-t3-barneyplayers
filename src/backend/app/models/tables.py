@@ -53,6 +53,10 @@ class SchoolSettings(ScopedMixin, Base):
         Numeric(3, 2), default=Decimal("0.85")
     )
     manual_minutes_per_receipt: Mapped[int] = mapped_column(Integer, default=4)
+    # Cobranza preventiva (migración 0005)
+    reminder_days_before_due: Mapped[int] = mapped_column(Integer, default=5)
+    contact_min_days_between: Mapped[int] = mapped_column(Integer, default=7)
+    plan_offer_min_days_overdue: Mapped[int] = mapped_column(Integer, default=15)
 
 
 class Family(ScopedMixin, Base):
@@ -127,7 +131,17 @@ class Receipt(ScopedMixin, Base):
     mime_type: Mapped[str] = mapped_column(String(50))
     state: Mapped[str] = mapped_column(String(30), default="RECEIVED", index=True)
     source: Mapped[str] = mapped_column(String(30), default="web")
+    # Copia de compatibilidad; la relación normalizada está en receipt_student (0005).
     student_codes: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    fraud_score: Mapped[int | None] = mapped_column(Integer)
+    fraud_reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+
+
+class ReceiptStudent(Base):
+    __tablename__ = "receipt_student"
+    school_id: Mapped[UUID] = mapped_column(ForeignKey("school.id"), index=True)
+    receipt_id: Mapped[UUID] = mapped_column(ForeignKey("receipt.id"), primary_key=True)
+    student_id: Mapped[UUID] = mapped_column(ForeignKey("student.id"), primary_key=True)
 
 
 class ReceiptExtraction(ScopedMixin, Base):
@@ -177,6 +191,9 @@ class PaymentPlan(ScopedMixin, Base):
     family_id: Mapped[UUID] = mapped_column(ForeignKey("family.id"), index=True)
     state: Mapped[str] = mapped_column(String(30), default="PROPOSED")
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # Origen (GUARDIAN | ML | MANUAL) y justificación del plan recomendado (0005)
+    source: Mapped[str] = mapped_column(String(20), default="GUARDIAN")
+    rationale: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
 class Installment(ScopedMixin, Base):
@@ -187,9 +204,20 @@ class Installment(ScopedMixin, Base):
     state: Mapped[str] = mapped_column(String(30), default="PENDING")
 
 
+class PaymentPlanCharge(Base):
+    """Cargos vencidos que cubre un plan y cuánto de cada uno (0005)."""
+
+    __tablename__ = "payment_plan_charge"
+    school_id: Mapped[UUID] = mapped_column(ForeignKey("school.id"), index=True)
+    plan_id: Mapped[UUID] = mapped_column(ForeignKey("payment_plan.id"), primary_key=True)
+    charge_id: Mapped[UUID] = mapped_column(ForeignKey("charge.id"), primary_key=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+
 class Promise(ScopedMixin, Base):
     __tablename__ = "promise"
     family_id: Mapped[UUID] = mapped_column(ForeignKey("family.id"), index=True)
+    plan_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment_plan.id"))
     due_date: Mapped[date] = mapped_column(Date)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     state: Mapped[str] = mapped_column(String(30), default="PENDING")
@@ -206,6 +234,31 @@ class RiskAssessment(ScopedMixin, Base):
     calculated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class ContactLog(ScopedMixin, Base):
+    """Cada contacto de cobranza enviado a una familia (política de contacto, LODC art. 49)."""
+
+    __tablename__ = "contact_log"
+    family_id: Mapped[UUID] = mapped_column(ForeignKey("family.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    channel: Mapped[str] = mapped_column(String(20))
+    period: Mapped[str] = mapped_column(String(10))
+    message: Mapped[str] = mapped_column(Text, default="")
+    model_version: Mapped[str | None] = mapped_column(String(50))
+    outbox_event_id: Mapped[UUID | None] = mapped_column()
+
+
+class ServiceBlock(ScopedMixin, Base):
+    """Bloqueo de un servicio NO académico (transporte, comedor, extracurricular)."""
+
+    __tablename__ = "service_block"
+    family_id: Mapped[UUID] = mapped_column(ForeignKey("family.id"), index=True)
+    student_id: Mapped[UUID | None] = mapped_column(ForeignKey("student.id"))
+    service: Mapped[str] = mapped_column(String(30))
+    state: Mapped[str] = mapped_column(String(20), default="BLOCKED")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    unblocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AuditEvent(ScopedMixin, Base):

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.domain.receipts import InvalidTransition, validate_transition
-from app.models.tables import Receipt, ReceiptExtraction
+from app.models.tables import Receipt, ReceiptExtraction, ReceiptStudent
 from app.repositories.store import Store
 from app.schemas.receipts import ExtractionInput
 
@@ -107,6 +107,13 @@ async def submit_receipt(
         )
         store.add(receipt)
         await store.flush()
+        for student_id, code in await store.family_students(family_id):
+            if code in student_codes:
+                store.add(
+                    ReceiptStudent(
+                        school_id=school_id, receipt_id=receipt.id, student_id=student_id
+                    )
+                )
         store.audit("receipt", receipt.id, "received", actor, None, "RECEIVED")
         store.event(
             "receipt.received", {"receipt_id": str(receipt.id), "school_id": str(school_id)}

@@ -1,5 +1,7 @@
+import base64
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +15,7 @@ from app.models.tables import Match, Payment, PaymentAllocation, Receipt
 from app.repositories.store import Store
 from app.schemas.receipts import ResolveInput
 from app.services.receipts import set_state
+from app.services.service_blocks import unblock_if_current
 
 
 async def _apply_match(
@@ -72,6 +75,26 @@ async def _apply_match(
             "payment_id": str(payment.id),
         },
     )
+    # Desbloqueo automático de servicios no académicos si la familia quedó al día
+    await unblock_if_current(store, receipt.family_id, actor)
+    # El worker recalcula el riesgo de la familia con el pago ya registrado
+    store.event(
+        "risk.recompute",
+        {"school_id": str(store.school_id), "family_id": str(receipt.family_id)},
+    )
+
+
+def receipt_image_b64(receipt: Receipt) -> str | None:
+    """Imagen del comprobante para el análisis forense (solo imágenes de hasta 2 MB)."""
+    if not receipt.mime_type.startswith("image/"):
+        return None
+    path = Path(receipt.file_path)
+    try:
+        if path.stat().st_size > 2_000_000:
+            return None
+        return base64.b64encode(path.read_bytes()).decode()
+    except OSError:
+        return None
 
 
 async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: UUID) -> str:
@@ -137,7 +160,8 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
             family_code=family.code,
         )
         detector: dict[str, object] = {}
-        if get_settings().scoring_url and decision.state != "NEEDS_REVIEW":
+        if get_settings().scoring_url:
+            # Se evalúa siempre (también lo que ya va a revisión) para priorizar la bandeja.
             try:
                 response = await scoring_request(
                     "POST",
@@ -150,6 +174,7 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
                         "subido_en": receipt.created_at.isoformat(),
                         "confianza_ocr": str(extraction.confidence),
                         "hoy": today_guayaquil().isoformat(),
+                        "imagen_base64": receipt_image_b64(receipt),
                         "extracto": [
                             {
                                 "banco": item.bank,
@@ -166,12 +191,21 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
                 score = response["score"]
                 if not 0 <= score <= 100:
                     raise ValueError("Score fuera de rango")
-                detector = {"score": score, "reasons": response.get("razones", [])}
+                reasons = response.get("razones", [])
+                detector = {"score": score, "reasons": reasons}
+                receipt.fraud_score = score
+                receipt.fraud_reasons = (
+                    [item for item in reasons if isinstance(item, dict)]
+                    if isinstance(reasons, list)
+                    else []
+                )
             except (AppError, ValueError):
                 detector = {"error": "SCORING_UNAVAILABLE"}
             store.audit("receipt", receipt.id, "detector_evaluated", "system", payload=detector)
         detector_score = detector.get("score")
-        if "error" in detector or (isinstance(detector_score, int) and detector_score > 30):
+        if decision.state != "NEEDS_REVIEW" and (
+            "error" in detector or (isinstance(detector_score, int) and detector_score > 30)
+        ):
             from app.domain.reconciliation import MatchDecision
 
             reason = "SCORING_UNAVAILABLE" if "error" in detector else "DETECTOR_REVIEW"

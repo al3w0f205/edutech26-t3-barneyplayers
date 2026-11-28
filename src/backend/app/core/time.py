@@ -7,4 +7,10 @@ def now_utc() -> datetime:
 
 
 def today_guayaquil() -> date:
+    """Fecha de negocio. Con BUSINESS_DATE (demo) todo el sistema calcula vencimientos a ese día."""
+    from app.core.config import get_settings
+
+    fixed = get_settings().business_date
+    if fixed is not None:
+        return fixed
     return now_utc().astimezone(ZoneInfo("America/Guayaquil")).date()

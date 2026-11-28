@@ -19,16 +19,30 @@ def month_bounds(month: str) -> tuple[date, date]:
     return start, end
 
 
-async def summary(session: AsyncSession, school_id: UUID) -> dict[str, object]:
+def as_of_for(month: str | None, as_of: date | None) -> date:
+    """Fecha de corte: la explícita, el último día del mes pedido (si ya pasó) o hoy."""
     today = today_guayaquil()
+    if as_of is not None:
+        return min(as_of, today)
+    if month:
+        _, end = month_bounds(month)
+        return min(today, date.fromordinal(end.toordinal() - 1))
+    return today
+
+
+async def summary(
+    session: AsyncSession, school_id: UUID, as_of: date | None = None
+) -> dict[str, object]:
+    today = as_of or today_guayaquil()
     start, end = month_bounds(f"{today.year:04d}-{today.month:02d}")
-    raw = await ReportsRepository(session, school_id).summary(start, end)
+    raw = await ReportsRepository(session, school_id).summary(start, end, today)
     states = raw["receipt_states"]
     receipt_count = sum(states.values())
     families = raw["families"]
     settings = await Store(session, school_id).settings()
     return {
         "month": start.strftime("%Y-%m"),
+        "as_of": today.isoformat(),
         "revenue_usd": str(raw["revenue"]),
         "overdue_usd": str(raw["overdue"]),
         "families_current_pct": str(
@@ -56,6 +70,8 @@ async def summary(session: AsyncSession, school_id: UUID) -> dict[str, object]:
 
 async def projection(session: AsyncSession, school_id: UUID, month: str) -> dict[str, str]:
     start, end = month_bounds(month)
-    rows = await ReportsRepository(session, school_id).projection_rows(start, end)
+    rows = await ReportsRepository(session, school_id).projection_rows(
+        start, end, as_of_for(month, None)
+    )
     values = project_collection([(balance, score) for _, balance, score in rows])
     return {"month": month, **{key: str(value) for key, value in values.items()}}

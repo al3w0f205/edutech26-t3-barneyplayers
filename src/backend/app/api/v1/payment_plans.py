@@ -6,8 +6,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.security import Principal, current_principal, require_family, require_roles
+from app.models.tables import PaymentPlan
 from app.repositories.store import Store
-from app.services.payment_plans import create_plan, decide_plan, options
+from app.services.payment_plans import (
+    PlanProposal,
+    create_plan,
+    decide_plan,
+    options,
+    recommended,
+    suggest_plan,
+)
 
 router = APIRouter(tags=["payment-plans"])
 
@@ -87,12 +95,80 @@ async def reject(
     return {"id": str(plan.id), "state": plan.state}
 
 
+async def plan_view(store: Store, plan: PaymentPlan, guardian: bool) -> dict[str, object]:
+    rationale = dict(plan.rationale or {})
+    if guardian:
+        rationale.pop("nivel_riesgo", None)  # el representante nunca ve su riesgo
+    return {
+        "id": str(plan.id),
+        "family_id": str(plan.family_id),
+        "state": plan.state,
+        "source": plan.source,
+        "total": str(plan.total),
+        "rationale": rationale,
+        "created_at": plan.created_at.isoformat(),
+        "installments": [
+            {"due_date": part.due_date.isoformat(), "amount": str(part.amount), "state": part.state}
+            for part in await store.installments(plan.id)
+        ],
+    }
+
+
 @router.get("/families/{family_id}/payment-plans")
 async def family_plans(
     family_id: UUID,
     principal: Principal = Depends(current_principal),
     session: AsyncSession = Depends(get_session),
-) -> list[dict[str, str]]:
+) -> list[dict[str, object]]:
     require_family(principal, family_id)
-    plans = await Store(session, principal.school_id).family_plans(family_id)
-    return [{"id": str(plan.id), "state": plan.state, "total": str(plan.total)} for plan in plans]
+    store = Store(session, principal.school_id)
+    plans = await store.family_plans(family_id)
+    return [await plan_view(store, plan, principal.role == "GUARDIAN") for plan in plans]
+
+
+@router.get("/families/{family_id}/payment-plans/recommended")
+async def recommended_plan(
+    family_id: UUID,
+    principal: Principal = Depends(current_principal),
+    session: AsyncSession = Depends(get_session),
+) -> PlanProposal:
+    """Plan según la tendencia de pago (ML) con los montos del saldo vencido real."""
+    require_family(principal, family_id)
+    result = await recommended(session, principal.school_id, family_id)
+    if principal.role == "GUARDIAN":
+        result["rationale"].pop("nivel_riesgo", None)
+    return result
+
+
+@router.post("/families/{family_id}/payment-plans/suggest")
+async def suggest(
+    family_id: UUID,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+    principal: Principal = Depends(require_roles("COLECTURIA", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    """Guarda el plan recomendado como SUGGESTED; luego se aprueba o rechaza en 1 clic."""
+    plan = await suggest_plan(
+        session, principal.school_id, family_id, str(principal.id), idempotency_key
+    )
+    if plan is None:
+        return {"created": False, "reason": "SIN_DEUDA_O_PLAN_ABIERTO"}
+    return {"created": True, **await plan_view(Store(session, principal.school_id), plan, False)}
+
+
+@router.get("/payment-plans")
+async def plans_by_state(
+    state: str = "SUGGESTED",
+    principal: Principal = Depends(require_roles("COLECTURIA", "DIRECCION", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, object]]:
+    """Bandeja de planes por estado (por defecto, los sugeridos que esperan decisión)."""
+    store = Store(session, principal.school_id)
+    plans = await store.plans_by_state(state)
+    result: list[dict[str, object]] = []
+    for plan in plans:
+        view = await plan_view(store, plan, False)
+        family = await store.family(plan.family_id)
+        view["family_code"] = family.code if family else None
+        result.append(view)
+    return result

@@ -54,3 +54,81 @@ def simulate_plans(balance: Decimal, today: date, rules: PlanRules) -> tuple[Pla
             )
         options.append(PlanOption(tuple(installments), balance))
     return tuple(options)
+
+
+@dataclass(frozen=True)
+class MlPlanShape:
+    """Estructura que propone el ML: cuántas cuotas y en qué fechas. Los montos los fija el
+    backend con su propio saldo (la IA/ML nunca decide dinero)."""
+
+    due_dates: tuple[date, ...]
+    plan_type: str
+    pattern: str
+    description: str
+    rationale: str
+
+
+def ml_plan_shape(action: dict[str, object], today: date, rules: PlanRules) -> MlPlanShape | None:
+    """Extrae del resultado de /accion las fechas de las cuotas de la deuda.
+
+    1. Si el plan recomendado es una regularización, usa sus cuotas de deuda.
+    2. Si no, usa la opción más corta de `mejor_accion.opciones_plan` en los próximos meses.
+    """
+    plan = action.get("plan_recomendado")
+    best = action.get("mejor_accion")
+    if not isinstance(plan, dict):
+        return None
+    dates: list[date] = []
+    calendar = plan.get("calendario")
+    if isinstance(calendar, list):
+        for item in calendar:
+            if isinstance(item, dict) and "de la deuda" in str(item.get("concepto", "")):
+                try:
+                    dates.append(date.fromisoformat(str(item["fecha"])))
+                except (KeyError, ValueError):
+                    return None
+    if not dates and isinstance(best, dict):
+        options = best.get("opciones_plan")
+        if isinstance(options, list) and options and isinstance(options[0], dict):
+            count = options[0].get("cuotas")
+            if type(count) is int and count > 0:
+                dates = [add_months(today, index, rules.due_day) for index in range(1, count + 1)]
+    dates = sorted({max(day, today) for day in dates})[: max(1, rules.max_installments)]
+    if not dates:
+        return None
+    return MlPlanShape(
+        tuple(dates),
+        str(plan.get("tipo", "")),
+        str(plan.get("patron", "")),
+        str(plan.get("descripcion", "")),
+        str(plan.get("justificacion", "")),
+    )
+
+
+def split_amount(total: Decimal, dates: tuple[date, ...]) -> tuple[ProposedInstallment, ...]:
+    """Reparte `total` en cuotas iguales; la última absorbe el redondeo (suma exacta)."""
+    if total <= 0 or not dates:
+        return ()
+    count = len(dates)
+    regular = (total / Decimal(count)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    parts = [ProposedInstallment(day, regular) for day in dates[:-1]]
+    parts.append(ProposedInstallment(dates[-1], total - regular * (count - 1)))
+    if any(part.amount <= 0 for part in parts):
+        return (ProposedInstallment(dates[-1], total),)
+    return tuple(parts)
+
+
+def cover_charges(
+    total: Decimal, open_charges: list[tuple[str, Decimal]]
+) -> list[tuple[str, Decimal]]:
+    """Qué cargos cubre un plan: del más antiguo al más reciente hasta completar `total`."""
+    covered: list[tuple[str, Decimal]] = []
+    remaining = total
+    for charge_id, balance in open_charges:
+        if remaining <= 0:
+            break
+        take = min(balance, remaining)
+        if take > 0:
+            covered.append((charge_id, take))
+            remaining -= take
+    return covered
