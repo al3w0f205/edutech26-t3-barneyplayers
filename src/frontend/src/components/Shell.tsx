@@ -79,6 +79,13 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               <Icon name="chart" /> Reportes
             </NavLink>
           </li>
+          {(session?.role === 'DIRECCION' || session?.role === 'ADMIN') && (
+            <li>
+              <NavLink to="/direccion">
+                <Icon name="chart" /> Panel de dirección
+              </NavLink>
+            </li>
+          )}
           <li>
             <NavLink to="/asistente">
               <Icon name="chat" /> Asistente

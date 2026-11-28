@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Acceso } from './pages/Acceso'
 import { Chat } from './pages/Chat'
 import { Cobranza } from './pages/Cobranza'
+import { Direccion } from './pages/Direccion'
 import { Enviar } from './pages/Enviar'
 import { Extractos } from './pages/Extractos'
 import { Familias } from './pages/Familias'
@@ -40,6 +41,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/revision/:id?" element={<Staff><Revision /></Staff>} />
             <Route path="/extractos" element={<Staff><Extractos /></Staff>} />
             <Route path="/reportes" element={<Staff><Reportes /></Staff>} />
+            <Route path="/direccion" element={<Staff><Direccion /></Staff>} />
             <Route path="/familias" element={<Staff><Familias /></Staff>} />
             <Route path="/planes" element={<Staff><Planes /></Staff>} />
             <Route path="/cobranza" element={<Staff><Cobranza /></Staff>} />

@@ -36,3 +36,23 @@ async def test_rector_panel_rejects_guardian() -> None:
             "/api/v1/reports/rector-panel", headers={"Authorization": f"Bearer {token}"}
         )
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_policy_simulation_is_for_direction_only_and_validates_input() -> None:
+    school = uuid4()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/reports"
+    ) as client:
+
+        async def get(role: str, query: str = "") -> int:
+            token = create_token(Principal(uuid4(), school, role))
+            response = await client.get(
+                f"/policy-simulation{query}", headers={"Authorization": f"Bearer {token}"}
+            )
+            return response.status_code
+
+        assert await get("COLECTURIA") == 403
+        assert await get("DIRECCION", "?descuento=0.5") == 422
+        assert await get("DIRECCION", "?cobertura=AZUL") == 422
+        assert await get("DIRECCION") == 404  # no es el colegio de la demo
