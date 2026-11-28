@@ -21,6 +21,8 @@ interface Options {
   json?: unknown
   form?: FormData
   idempotencyKey?: string
+  signal?: AbortSignal
+  quietAuth?: boolean
 }
 
 /** Llama al backend con rutas relativas. El colegio sale del token, nunca del cliente. */
@@ -37,6 +39,8 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
   try {
     response = await fetch(`/api/v1${path}`, {
       method: options.method ?? 'GET',
+      credentials: 'same-origin',
+      signal: options.signal,
       headers,
       body: options.form ?? (options.json !== undefined ? JSON.stringify(options.json) : undefined),
     })
@@ -48,7 +52,9 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
   if (!response.ok) {
     // Caddy responde UPSTREAM_UNAVAILABLE como application/json; el backend, como problem+json.
     const code = (body as { code?: string } | null)?.code ?? `HTTP_${response.status}`
-    if (code === 'INVALID_TOKEN' || code === 'AUTH_REQUIRED') window.dispatchEvent(new Event('edumatch:expired'))
+    if (!options.quietAuth && (code === 'INVALID_TOKEN' || code === 'AUTH_REQUIRED')) {
+      window.dispatchEvent(new Event('edumatch:expired'))
+    }
     throw new ApiError(code, response.status, Number(response.headers.get('Retry-After')) || undefined)
   }
   if (body === null) throw new ApiError('UPSTREAM_UNAVAILABLE', response.status)

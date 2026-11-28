@@ -9,7 +9,7 @@ import { Inicio } from './pages/Inicio'
 import { Login } from './pages/Login'
 import { Reportes } from './pages/Reportes'
 import { Revision } from './pages/Revision'
-import { SessionProvider, STAFF, useSession } from './session'
+import { prepareStaffAuthReturn, SessionProvider, STAFF, useSession } from './session'
 import './styles/tokens.css'
 import './styles/app.css'
 
@@ -19,6 +19,8 @@ function Staff({ children }: { children: ReactElement }) {
   if (!STAFF.includes(session.role)) return <Navigate to="/enviar" replace />
   return children
 }
+
+prepareStaffAuthReturn(window.location.pathname, window.location.search)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

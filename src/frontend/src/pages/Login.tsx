@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/http'
+import { googleStartUrl } from '../api/login-navigation'
 import { ErrorNote, Icon, Logo } from '../components/ui'
 import { SCHOOL_ID, useSession } from '../session'
 
@@ -21,7 +22,7 @@ export function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
-  const [mfa, setMfa] = useState(params.has('mfa'))
+  const [mfa, setMfa] = useState(params.get('mfa') === '1')
   const [appCode, setAppCode] = useState('')
   const [emailCode, setEmailCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,7 +41,7 @@ export function Login() {
     return () => window.clearTimeout(timer)
   }, [error])
 
-  if (session) return <Navigate to={session.role === 'GUARDIAN' ? '/enviar' : '/'} replace />
+  if (session && !mfa) return <Navigate to={session.role === 'GUARDIAN' ? '/enviar' : '/'} replace />
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true)
@@ -57,16 +58,23 @@ export function Login() {
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
-      if (mfa) return verifyMfa(appCode, emailCode)
+      if (mfa) {
+        await verifyMfa(appCode, emailCode)
+        setMfa(false)
+        return
+      }
       if ((await login(email.trim(), password)) === 'mfa') {
         setPassword('')
         setMfa(true)
+        setParams({ mfa: '1' }, { replace: true })
       }
     })
   }
 
   function restart() {
     setMfa(false)
+    setAppCode('')
+    setEmailCode('')
     setError(undefined)
     setParams({}, { replace: true })
   }
@@ -101,7 +109,7 @@ export function Login() {
               <button className="button" disabled={busy || blocked}>
                 {busy ? 'Verificando' : 'Verificar'}
               </button>
-              <button type="button" className="link-button fit" onClick={restart}>
+              <button type="button" className="link-button fit" disabled={busy} onClick={restart}>
                 Empezar de nuevo
               </button>
             </form>
@@ -125,7 +133,7 @@ export function Login() {
                 <button className="button" disabled={busy || blocked}>
                   {busy ? 'Entrando' : 'Iniciar sesión'}
                 </button>
-                <button type="button" className="button button-secondary" disabled={busy} onClick={() => window.location.assign(`/api/v1/auth/google/start?school_id=${SCHOOL_ID}`)}>
+                <button type="button" className="button button-secondary" disabled={busy || blocked} onClick={() => window.location.assign(googleStartUrl(SCHOOL_ID))}>
                   <GoogleMark /> Continuar con Google
                 </button>
                 <Link className="login-link fit" to="/acceso">

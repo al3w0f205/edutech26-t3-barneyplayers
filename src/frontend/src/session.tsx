@@ -1,11 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { demo } from './api/demo'
-import { request, token } from './api/http'
+import { ApiError, request, token } from './api/http'
 import { live } from './api/live'
+import { isStaffAuthReturn } from './api/login-navigation'
 import { Loading } from './components/ui'
 import type { DataSource, ReviewCase, Role, Session } from './api/types'
 
 const SESSION_KEY = 'edumatch.session'
+
+export function prepareStaffAuthReturn(path: string, search: string) {
+  if (!isStaffAuthReturn(path, search)) return
+  token.clear()
+  sessionStorage.removeItem(SESSION_KEY)
+}
 // UUID público del colegio sintético (README, sección 9). Configurable al compilar.
 export const SCHOOL_ID = import.meta.env.VITE_SCHOOL_ID ?? '900cb965-4e11-55ba-8e09-07281583c7df'
 export const STAFF: Role[] = ['ADMIN', 'COLECTURIA', 'DIRECCION']
@@ -35,20 +42,21 @@ const endCookieSession = () => request('/auth/logout', { method: 'POST' })
 
 const Context = createContext<Value | null>(null)
 
-function stored(): Session | null {
+function storedDemo(): Session | null {
   try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null
+    const previous = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null
+    return previous?.mode === 'demo' ? previous : null
   } catch {
     return null
   }
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(stored)
+  const [session, setSession] = useState<Session | null>(storedDemo)
   const source = session?.mode === 'demo' ? demo : live
 
   const save = useCallback((next: Session | null) => {
-    if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next))
+    if (next?.mode === 'demo') sessionStorage.setItem(SESSION_KEY, JSON.stringify(next))
     else sessionStorage.removeItem(SESSION_KEY)
     setSession(next)
   }, [])
@@ -80,13 +88,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [save])
 
   // Al cargar (también al volver de Google) se pregunta al servidor quién es.
-  const [ready, setReady] = useState(() => stored()?.mode === 'demo')
+  const [ready, setReady] = useState(() => storedDemo() !== null)
   useEffect(() => {
     if (ready) return
-    start()
-      .catch(expire)
-      .finally(() => setReady(true))
-  }, [ready, start, expire])
+    const controller = new AbortController()
+    request<{ role: Role; family_id: string | null }>('/me', {
+      signal: controller.signal,
+      quietAuth: true,
+    }).then(
+      (me) => {
+        if (!controller.signal.aborted) save({ mode: 'live', role: me.role, familyId: me.family_id })
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted && error instanceof ApiError && error.status === 401) expire()
+      },
+    ).finally(() => {
+      if (!controller.signal.aborted) setReady(true)
+    })
+    return () => controller.abort()
+  }, [ready, save, expire])
 
   const queue = useQueue(source, session !== null && STAFF.includes(session.role) && session.role !== 'DIRECCION')
 

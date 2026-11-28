@@ -31,12 +31,25 @@ Genera antes `.env` con `infra/scripts/gen-env.sh` y completa esos valores (sust
 
 ```bash
 docker compose --profile backend --profile frontend --profile scoring up -d --build
-docker compose --profile seed run --rm backend-seed
+docker compose --profile backend --profile seed run --rm backend-seed
 docker compose --profile backend exec backend python -m scripts.staff_access invite \
   --school 900cb965-4e11-55ba-8e09-07281583c7df --email CORREO --role ADMIN
 ```
 
-El último comando devuelve un código para `/acceso`. Con ese correo ya autorizado también funciona Google. Con `npm run dev`, `CORS_ORIGINS` debe ser `http://localhost:3000`.
+El último comando devuelve un código para `/acceso`. Autoriza solo los correos del
+personal y asigna el rol que corresponda. Google vincula el correo verificado a
+la cuenta autorizada de EduMatch. Usa `GOOGLE_WORKSPACE_DOMAIN` para limitarlo a un
+dominio administrado. Sin ese valor se admiten cuentas Gmail y Workspace ya autorizadas.
+
+Con `npm run dev`, configura `CORS_ORIGINS=http://localhost:3000` y
+`GOOGLE_REDIRECT_URI=http://localhost:3000/api/v1/auth/google/callback`. Registra
+exactamente esa URI en el cliente OAuth de Google. En producción usa el origen HTTPS
+de EduMatch. Las credenciales de Google van solo en el backend.
+
+Si la cuenta está inscrita en MFA, prueba que el retorno a `/login?mfa=1`
+muestre ambos campos antes de abrir el panel. Comprueba el retorno desde un
+navegador con una sesión demo o de representante previa, y repite con una cuenta
+de personal sin MFA para verificar el retorno directo a través de `/login?google=1`.
 
 ## Alcance
 
