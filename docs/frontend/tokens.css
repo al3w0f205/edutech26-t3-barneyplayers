@@ -1,0 +1,71 @@
+/*
+ * EduMatch: tokens de diseño.
+ * Fuente de verdad de la identidad visual (ver identidad-visual.md).
+ * Pensado para copiarse en src/frontend cuando se inicialice el proyecto React.
+ */
+
+:root {
+  /* Color base */
+  --em-grafito: #22262b;
+  --em-grafito-elevado: #3a4047;
+  --em-linea-oscura: #454b53;
+  --em-fondo: #e8eaed;
+  --em-superficie: #ffffff;
+  --em-superficie-suave: #f6f7f8;
+  --em-borde: #d3d7dc;
+  --em-divisor: #d5d8dd;
+  --em-borde-control: #9aa0a7;
+  --em-borde-campo: #7b828a;
+
+  /* Texto */
+  --em-texto: #22262b;
+  --em-texto-secundario: #5b6168;
+  --em-texto-deshabilitado: #6b727b;
+  --em-texto-sobre-oscuro: #b4bac2;
+
+  /* Acento: espera a una persona */
+  --em-miel: #e9a83b;
+  --em-miel-tinta: #2a1c00;
+  --em-miel-texto: #8a5300;
+  --em-miel-tinte: #fbf1de;
+  --em-miel-sobre-oscuro: #f2c46d;
+
+  /* Acción destructiva */
+  --em-rechazo: #a1312b;
+
+  /* Chips de estado */
+  --em-chip-neutro: #edeff1;
+
+  /* Tipografía */
+  --em-fuente: "Hanken Grotesk", "Segoe UI", Arial, sans-serif;
+  --em-texto-13: 0.8125rem;
+  --em-texto-14: 0.875rem;
+  --em-texto-15: 0.9375rem;
+  --em-texto-16: 1rem;
+  --em-texto-18: 1.125rem;
+  --em-texto-20: 1.25rem;
+  --em-texto-28: 1.75rem;
+  --em-texto-32: 2rem;
+
+  /* Forma */
+  --em-radio-contenedor: 16px;
+  --em-radio-control: 10px;
+  --em-radio-pildora: 999px;
+
+  /* Espaciado (rejilla de 8 px) */
+  --em-esp-1: 8px;
+  --em-esp-2: 16px;
+  --em-esp-3: 24px;
+  --em-esp-4: 32px;
+  --em-esp-5: 40px;
+  --em-esp-6: 48px;
+
+  /* Medidas */
+  --em-alto-control: 44px;
+  --em-alto-fila: 56px;
+  --em-alto-barra-superior: 64px;
+
+  /* Foco */
+  --em-foco: 3px solid var(--em-grafito);
+  --em-foco-separacion: 2px;
+}
