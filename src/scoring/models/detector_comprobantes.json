@@ -1,0 +1,79 @@
+{
+  "casos": 40,
+  "fraudes": 16,
+  "legitimos": 24,
+  "deteccion_fraudes": 1.0,
+  "falsas_alarmas_legitimos": 0.0,
+  "legitimos_conciliados_automaticamente": 22,
+  "fraudes_conciliados_por_error": 0,
+  "por_tipo": [
+    {
+      "tipo": "DUPLICADO_RECORTADO",
+      "n": 2,
+      "score_medio": 60.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "EDITADO_PHOTOSHOP",
+      "n": 2,
+      "score_medio": 100.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "FECHA_FUTURA",
+      "n": 2,
+      "score_medio": 100.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "FECHA_IMPOSIBLE",
+      "n": 2,
+      "score_medio": 100.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "LEGITIMO",
+      "n": 22,
+      "score_medio": 0.0,
+      "detectados": 0
+    },
+    {
+      "tipo": "LEGITIMO_PENDIENTE",
+      "n": 2,
+      "score_medio": 0.0,
+      "detectados": 0
+    },
+    {
+      "tipo": "MONTO_EDITADO",
+      "n": 2,
+      "score_medio": 100.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "REENVIO_RECOMPRIMIDO",
+      "n": 2,
+      "score_medio": 60.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "REFERENCIA_FORMATO",
+      "n": 2,
+      "score_medio": 90.0,
+      "detectados": 2
+    },
+    {
+      "tipo": "REFERENCIA_INVENTADA",
+      "n": 2,
+      "score_medio": 60.0,
+      "detectados": 2
+    }
+  ],
+  "ela_legitimos_max": 3.79,
+  "ela_editados": [
+    3.65,
+    3.66,
+    3.4,
+    3.4
+  ],
+  "nota": "Set 100 % sintético; mide ataques burdos. La capa decisiva es el cruce con el extracto."
+}
