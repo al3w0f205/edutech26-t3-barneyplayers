@@ -3,6 +3,18 @@
 Todos los números salen del dataset sintético oficial del colegio (204 familias) con validación
 temporal: el modelo predice meses que no vio.
 
+## La idea en grande
+> "EduMatch no solo te dice quién va a pagar tarde: te dice **qué hacer** con cada familia y te
+> avisa **antes de perder un alumno**."
+
+- **Predice:** riesgo de atraso y de no pago, calibrado.
+- **Decide:** mejor acción y plan de pago asequible por familia, por valor esperado.
+- **Anticipa:** 15 familias (23 estudiantes, **USD 59,801 en pensiones en juego**) con señales de
+  riesgo de retiro. Es un indicador heurístico, sin validar.
+- **Simula:** "WhatsApp a todos recupera USD 1,704 hasta junio; un descuento general del 3 % le
+  cuesta dinero al colegio."
+- **Conversa:** un chatbot con herramientas por perfil. El padre ve su plan, nunca su "riesgo".
+
 ## Una frase
 > "Llamando solo al 20 % de las familias encontramos a la mitad de los morosos, proyectamos la caja
 > con 91 % de cobro y auditamos que el modelo no discrimine. Además, nunca decide solo: sugiere un

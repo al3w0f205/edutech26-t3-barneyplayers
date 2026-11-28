@@ -38,6 +38,33 @@ Escucha en `0.0.0.0:8000`. Caddy lo publica en `/scoring/*` (solo GET) y recorta
 No necesita variables de entorno ni base de datos: lee el CSV oficial de
 `data/dataset-ficticio-colegio/` o el historial que le envía el backend en `POST /recalcular`.
 
+## De predecir a decidir (capa prescriptiva)
+- **Mejor acción por familia** (`prescripcion.mejor_accion`). Compara el valor esperado de cada
+  opción: sin acción, recordatorio por WhatsApp, llamada personal o descuento por pronto pago. El
+  valor es el dinero que se evita perder menos el costo de la acción. Si hay deuda, calcula el
+  **plan de pago** más corto en que la cuota extra no supera una pensión, con su probabilidad de
+  cumplirse. Todo es determinista con `Decimal` y siempre lo aprueba colecturía.
+- **Riesgo de retiro** (`prescripcion.riesgo_retiro`, `/retiro`): un indicador heurístico de
+  familias que podrían no terminar el año o no re-matricularse, con las pensiones en juego. Se
+  apoya en que ~50 % de los retiros son por razones económicas (Mattilda 2025). **No está
+  validado**, porque no hay datos de retiros: sirve para acompañar a la familia, nunca para sancionar.
+- **¿Qué pasa si...?** (`/simular-politica`): resto del año sin acción frente a una política de
+  cobranza, con Monte Carlo pareado. Resultado en el dataset de febrero a junio:
+
+| Política | Neto para el colegio |
+|---|---|
+| WhatsApp a todas las familias | **+USD 1,704** |
+| WhatsApp a amarillo y rojo | +USD 959 |
+| Llamada solo a los rojos | +USD 395 |
+| Descuento general de 3 % por pronto pago | **−USD 23**: lo cobran también los que igual iban a pagar |
+
+- **Chatbot** (`chatbot.py`, `/chatbot/herramientas`, `/chatbot/ejecutar`): herramientas de solo
+  lectura en formato de *function calling* para el LLM del backend, separadas por perfil.
+  - **El representante nunca ve su semáforo, su score ni su riesgo de retiro.** Ve su pensión, la
+    fecha límite, su deuda y los planes que puede solicitar.
+  - **Colecturía y dirección** ven el detalle.
+  - El perfil lo pone el backend desde la sesión, nunca el usuario.
+
 ## Qué expone
 | Método | Ruta | Para quién |
 |---|---|---|
@@ -47,6 +74,10 @@ No necesita variables de entorno ni base de datos: lee el CSV oficial de
 | GET | `/proyeccion` · `/proyeccion/meses` | dirección |
 | GET | `/roi` · `/capacidad-optima` | pitch / dirección |
 | GET | `/equidad` | auditoría |
+| GET | `/scores/{REP}/accion` | colecturía: mejor acción, plan, fecha de contacto, borrador de mensaje, riesgo de retiro |
+| GET | `/retiro` | dirección: familias en riesgo de retiro y pensiones en juego |
+| GET | `/simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&descuento=0` | dirección: ¿qué pasa si...? |
+| GET | `/chatbot/herramientas` · POST `/chatbot/ejecutar` | backend: herramientas del chatbot por perfil |
 | POST | `/recalcular` | backend, interno: historial conciliado → scores |
 | POST | `/entrenar` | interno |
 
