@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>M · Cola de revisión</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#22262B}a:hover{color:#000000}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #22262B;outline-offset:2px}
+[data-dark] a{color:#FFFFFF}[data-dark] a:hover{color:#F2C46D}
+[data-dark] a:focus-visible,[data-dark] button:focus-visible{outline-color:#F2C46D}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:1000px;box-sizing:border-box;background:#E8EAED;font-family:'Hanken Grotesk','Segoe UI',Arial,sans-serif;color:#22262B;font-size:15px;font-weight:500;line-height:1.5;font-variant-numeric:tabular-nums lining-nums">
+
+<nav data-dark="1" aria-label="Navegación principal" style="flex:1 1 248px;box-sizing:border-box;padding:20px 12px 16px;background:#22262B;color:#FFFFFF;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:12px;min-height:40px;padding:0 8px">
+<svg width="32" height="32" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#FFFFFF"></rect><path d="M11 14h11M11 20h18M11 26h11" stroke="#22262B" stroke-width="2.6" stroke-linecap="round"></path><circle cx="28" cy="26" r="3.6" fill="#E9A83B"></circle></svg>
+<div style="display:flex;flex-direction:column;line-height:1.25"><span style="font-weight:700;font-size:16px;letter-spacing:-.01em">EduMatch</span><span style="font-size:13px;color:#B4BAC2">Colegio de demostración</span></div>
+</div>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px">
+<li><a href="M-Inicio.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:600;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>Inicio</a></li>
+<li style="display:flex;flex-direction:column;gap:2px">
+<a href="M-Revision.dc.html" aria-current="page" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:700;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"></path><path d="M4 13h5l1.5 2h3l1.5-2h5"></path></svg><span style="flex:1">Cola de revisión</span><span style="position:relative;min-width:24px;height:22px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#E9A83B;box-sizing:border-box;color:#2A1C00;font-weight:700;font-size:13px">3<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"> casos</span></span></a>
+<ul aria-label="Casos en la cola" style="list-style:none;margin:0 0 4px 21px;padding:0 0 0 10px;border-left:1px solid #454B53;display:flex;flex-direction:column;gap:2px">
+<li><button type="button" aria-pressed="true" style="width:100%;text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:4px 10px;box-sizing:border-box;border-radius:10px;background:#3A4047;border:0;color:#FFFFFF;line-height:1.3"><span style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px">Abono parcial<span aria-hidden="true" style="width:6px;height:6px;border-radius:999px;background:#F2C46D"></span></span><span style="font-size:13px;color:#D5D9DE;white-space:nowrap">EST-024, $100.00</span></button></li>
+<li><button type="button" aria-pressed="false" style="width:100%;text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:4px 10px;box-sizing:border-box;border-radius:10px;background:transparent;border:0;color:#FFFFFF;line-height:1.3"><span style="font-weight:600;font-size:14px">Posible duplicado</span><span style="font-size:13px;color:#B4BAC2;white-space:nowrap">EST-015, $185.00</span></button></li>
+<li><button type="button" aria-pressed="false" style="width:100%;text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:4px 10px;box-sizing:border-box;border-radius:10px;background:transparent;border:0;color:#FFFFFF;line-height:1.3"><span style="font-weight:600;font-size:14px">Pago de hermanos</span><span style="font-size:13px;color:#B4BAC2;white-space:nowrap">REP-006, $370.00</span></button></li>
+</ul>
+</li>
+<li><a href="M-Inicio.dc.html#extractos" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:600;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6"></path><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"></path></svg>Extractos</a></li>
+<li><a href="M-Inicio.dc.html#actividad" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:600;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg>Comprobantes</a></li>
+<li><a href="M-Inicio.dc.html#prevencion" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:600;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z"></path></svg>Prevención</a></li>
+<li><a href="M-Reportes.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:600;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"></path></svg>Reportes</a></li>
+</ul>
+<div style="margin-top:auto;padding-top:12px;border-top:1px solid #454B53">
+<a href="M-Login.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;box-sizing:border-box;border-radius:10px;color:#FFFFFF;font-weight:600;text-decoration:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5"></path><path d="M14 8l4 4-4 4M18 12H9"></path></svg>Cerrar sesión</a>
+</div>
+</nav>
+
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;display:flex;flex-direction:column">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:64px;padding:10px 32px;box-sizing:border-box;background:#FFFFFF;border-bottom:1px solid #D3D7DC">
+<nav aria-label="Ruta" style="display:flex;align-items:center;gap:8px;font-size:15px">
+<a href="M-Inicio.dc.html" style="display:inline-flex;align-items:center;min-height:44px;color:#5B6168;font-weight:600;text-underline-offset:3px">Inicio</a>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+<span aria-current="page" style="font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.01em">Cola de revisión</span>
+</nav>
+<button type="button" aria-haspopup="listbox" aria-label="Periodo: Enero 2026" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;font:inherit;font-weight:600;color:#22262B;background:#FFFFFF;border:1px solid #B9BEC5;border-radius:10px;cursor:pointer">Enero 2026<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div style="flex:1 1 280px;max-width:380px;margin-left:auto;position:relative">
+<label for="m-buscar" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">Buscar</label>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6168" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="position:absolute;left:12px;top:13px"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+<input id="m-buscar" type="search" placeholder="Buscar código EST, REP o referencia" style="box-sizing:border-box;width:100%;height:44px;padding:0 12px 0 40px;font:inherit;color:#22262B;background:#F6F7F8;border:1px solid #B9BEC5;border-radius:10px">
+</div>
+<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#5B6168;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>Datos simulados</span>
+<button type="button" aria-haspopup="menu" aria-label="Menú de usuario, Colecturía" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 6px;font:inherit;font-weight:600;color:#22262B;background:transparent;border:0;border-radius:10px;cursor:pointer"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;background:#22262B;color:#FFFFFF;font-size:13px;font-weight:700">CO</span>Colecturía<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</header>
+
+<div style="box-sizing:border-box;padding:24px 32px 48px;display:flex;flex-direction:column;gap:24px;max-width:1240px">
+
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px">
+<div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px">
+<span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:#FBF1DE;color:#8A5300;font-size:13px;font-weight:600;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"></path></svg>Abono parcial</span>
+<span style="font-size:14px;color:#5B6168">Caso 1 de 3</span>
+</div>
+<h1 id="m-caso" style="margin:0;font-size:28px;line-height:1.25;font-weight:700;letter-spacing:-.02em">El monto es menor que la pensión pendiente</h1>
+<p style="margin:0;color:#3E444B"><span style="white-space:nowrap;font-weight:600;color:#22262B">EST-024 / REP-021</span>. Banco Pichincha, ref. <span style="white-space:nowrap">TRX-20260200</span>, <span style="white-space:nowrap">2026-01-28</span>.</p>
+</div>
+<div role="group" aria-label="Moverse entre casos" style="display:flex;align-items:center;gap:8px">
+<button type="button" disabled aria-disabled="true" style="min-height:44px;padding:0 14px;font:inherit;font-weight:600;color:#6B727B;background:#EEF0F2;border:1px solid #D3D7DC;border-radius:10px;display:inline-flex;align-items:center;gap:6px;cursor:not-allowed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Anterior</button>
+<button type="button" style="min-height:44px;padding:0 14px;font:inherit;font-weight:700;color:#22262B;background:#FFFFFF;border:1px solid #9AA0A7;border-radius:10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;outline:3px solid #22262B;outline-offset:2px">Siguiente caso<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</div>
+
+<article aria-labelledby="m-caso" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px">
+
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section aria-label="Montos del caso">
+<dl style="margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#FFFFFF;border:1px solid #D3D7DC;border-radius:16px;overflow:hidden">
+<div style="display:flex;flex-direction:column;gap:4px;padding:20px 24px"><dt style="font-size:14px;font-weight:600;color:#5B6168">Este comprobante</dt><dd style="margin:0;font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.02em;white-space:nowrap">$100.00</dd></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:20px 24px;border-left:1px solid #D5D8DD"><dt style="font-size:14px;font-weight:600;color:#5B6168">Pensión de enero esperada</dt><dd style="margin:0;font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.02em;white-space:nowrap">$166.50</dd></div>
+<div style="display:flex;flex-direction:column;gap:4px;padding:20px 24px;border-left:1px solid #D5D8DD;background:#FBF1DE"><dt style="font-size:14px;font-weight:600;color:#8A5300">Diferencia</dt><dd style="margin:0;font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.02em;color:#8A5300;white-space:nowrap">$66.50</dd></div>
+</dl>
+</section>
+
+<section aria-labelledby="m-cmp" style="background:#FFFFFF;border:1px solid #D3D7DC;border-radius:16px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;min-height:44px;padding:16px 24px 12px">
+<h2 id="m-cmp" style="margin:0;font-size:18px;line-height:1.3;font-weight:700">Comprobante y banco, campo por campo</h2>
+<span style="font-size:14px;color:#5B6168"><strong style="color:#22262B;font-weight:600">4 de 4</strong> datos coinciden</span>
+</div>
+<div style="overflow-x:auto">
+<table style="width:100%;min-width:620px;border-collapse:collapse;font-size:15px">
+<thead>
+<tr style="border-top:1px solid #D5D8DD;border-bottom:1px solid #D5D8DD;background:#F6F7F8;vertical-align:middle">
+<th scope="col" style="padding:8px 16px 8px 24px;text-align:left;font-size:13px;font-weight:600;color:#5B6168">Dato</th>
+<th scope="col" style="padding:8px 16px;text-align:left;line-height:1.35"><span style="display:block;font-size:14px;font-weight:700;color:#22262B">Comprobante</span><span style="display:block;font-size:13px;font-weight:500;color:#5B6168">Lectura automática, confianza 96 %</span></th>
+<th scope="col" style="padding:8px 16px;text-align:left;line-height:1.35"><span style="display:block;font-size:14px;font-weight:700;color:#22262B">Movimiento del extracto</span><span style="display:block;font-size:13px;font-weight:500;color:#5B6168;overflow-wrap:anywhere">extracto_bancario_dia2.csv</span></th>
+<th scope="col" style="padding:8px 24px 8px 16px;text-align:left;font-size:13px;font-weight:600;color:#5B6168">Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-bottom:1px solid #D5D8DD">
+<th scope="row" style="height:52px;padding:0 16px 0 24px;text-align:left;font-weight:600;color:#5B6168">Banco</th>
+<td style="height:52px;padding:0 16px">Banco Pichincha</td>
+<td style="height:52px;padding:0 16px">Banco Pichincha</td>
+<td style="height:52px;padding:0 24px 0 16px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:#EDEFF1;color:#22262B;font-size:13px;font-weight:600;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Coincide</span></td>
+</tr>
+<tr style="border-bottom:1px solid #D5D8DD">
+<th scope="row" style="height:52px;padding:0 16px 0 24px;text-align:left;font-weight:600;color:#5B6168">Referencia</th>
+<td style="height:52px;padding:0 16px;white-space:nowrap">TRX-20260200</td>
+<td style="height:52px;padding:0 16px;white-space:nowrap">TRX-20260200</td>
+<td style="height:52px;padding:0 24px 0 16px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:#EDEFF1;color:#22262B;font-size:13px;font-weight:600;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Coincide</span></td>
+</tr>
+<tr style="border-bottom:1px solid #D5D8DD">
+<th scope="row" style="height:52px;padding:0 16px 0 24px;text-align:left;font-weight:600;color:#5B6168">Fecha</th>
+<td style="height:52px;padding:0 16px;white-space:nowrap">2026-01-28</td>
+<td style="height:52px;padding:0 16px;white-space:nowrap">2026-01-28</td>
+<td style="height:52px;padding:0 24px 0 16px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:#EDEFF1;color:#22262B;font-size:13px;font-weight:600;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Coincide</span></td>
+</tr>
+<tr style="border-bottom:1px solid #D5D8DD">
+<th scope="row" style="height:52px;padding:0 16px 0 24px;text-align:left;font-weight:600;color:#5B6168">Monto</th>
+<td style="height:52px;padding:0 16px;font-weight:600;white-space:nowrap">$100.00</td>
+<td style="height:52px;padding:0 16px;font-weight:600;white-space:nowrap">$100.00</td>
+<td style="height:52px;padding:0 24px 0 16px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:#EDEFF1;color:#22262B;font-size:13px;font-weight:600;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Coincide</span></td>
+</tr>
+<tr>
+<th scope="row" style="height:52px;padding:0 16px 0 24px;text-align:left;font-weight:600;color:#5B6168">Descripción</th>
+<td style="height:52px;padding:0 16px;color:#5B6168">No la incluye</td>
+<td style="height:52px;padding:0 16px">ABONO PARCIAL <span style="white-space:nowrap">EST-024</span></td>
+<td style="height:52px;padding:0 24px 0 16px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;box-sizing:border-box;border-radius:999px;background:#FFFFFF;border:1px dashed #7B828A;color:#3E444B;font-size:13px;font-weight:600;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Solo en el banco</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-labelledby="m-rec" style="display:flex;flex-direction:column;gap:16px;padding:16px 24px 24px;background:#FFFFFF;border:1px solid #D3D7DC;border-radius:16px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px">
+<h2 id="m-rec" style="margin:0;font-size:18px;line-height:1.3;font-weight:700">Recorrido del comprobante</h2>
+<span style="font-size:14px;color:#5B6168">Paso 3 de 4</span>
+</div>
+<ol style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
+<li style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<span aria-hidden="true" style="height:4px;border-radius:2px;background:#22262B"></span>
+<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Recibido</span>
+<span style="font-size:14px;color:#5B6168">10:36</span>
+</li>
+<li style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<span aria-hidden="true" style="height:4px;border-radius:2px;background:#22262B"></span>
+<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Leído</span>
+<span style="font-size:14px;color:#5B6168">10:36</span>
+</li>
+<li aria-current="step" style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<span aria-hidden="true" style="height:4px;border-radius:2px;background:#E9A83B"></span>
+<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#8A5300"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"></path></svg>Comprobación</span>
+<span style="font-size:14px;color:#8A5300">En revisión desde 11:05</span>
+</li>
+<li style="display:flex;flex-direction:column;gap:8px;min-width:0">
+<span aria-hidden="true" style="height:0;margin:1px 0;border-top:2px dashed #9AA0A7"></span>
+<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#5B6168"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"></circle></svg>Aplicado</span>
+<span style="font-size:14px;color:#5B6168">Pendiente</span>
+</li>
+</ol>
+<ol aria-label="Historial" style="list-style:none;margin:0;padding:0;border-top:1px solid #D5D8DD;font-size:15px">
+<li style="display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:44px;border-bottom:1px solid #D5D8DD"><span style="color:#5B6168">10:36</span><span>Recibido</span></li>
+<li style="display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:44px;border-bottom:1px solid #D5D8DD"><span style="color:#5B6168">10:36</span><span>Datos leídos</span></li>
+<li style="display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:44px;border-bottom:1px solid #D5D8DD"><span style="color:#5B6168">10:37</span><span>Pendiente de extracto</span></li>
+<li style="display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:44px;border-bottom:1px solid #D5D8DD"><span style="color:#5B6168">11:05</span><span>Extracto cargado</span></li>
+<li style="display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:44px"><span style="color:#5B6168">11:05</span><span style="font-weight:600">Enviado a revisión</span></li>
+</ol>
+</section>
+</div>
+
+<aside style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:24px">
+
+<section aria-labelledby="m-dec" style="display:flex;flex-direction:column;gap:16px;padding:20px 24px 24px;background:#FFFFFF;border:1px solid #22262B;border-radius:16px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<h2 id="m-dec" style="margin:0;font-size:18px;line-height:1.3;font-weight:700">Decisión</h2>
+<p style="margin:0;font-size:14px;color:#5B6168">Decide una persona: nada se aplica hasta que elijas. Queda en el historial y se avisa a <span style="white-space:nowrap">REP-021</span>.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<button type="button" style="width:100%;min-height:44px;padding:0 16px;box-sizing:border-box;font:inherit;font-weight:700;color:#FFFFFF;background:#22262B;border:1px solid #22262B;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Aprobar como abono parcial</button>
+<p style="margin:0;font-size:14px;color:#3E444B">Pasa a Aplicado. Quedan <span style="white-space:nowrap">$66.50</span> por pagar en enero.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<button type="button" style="width:100%;min-height:44px;padding:0 16px;box-sizing:border-box;font:inherit;font-weight:700;color:#22262B;background:#FFFFFF;border:1px solid #9AA0A7;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5"></path><path d="M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"></path></svg>Pedir nuevo envío</button>
+<p style="margin:0;font-size:14px;color:#3E444B">Vuelve a Recibido y se pide otro comprobante.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<button type="button" style="width:100%;min-height:44px;padding:0 16px;box-sizing:border-box;font:inherit;font-weight:700;color:#A1312B;background:#FFFFFF;border:1px solid #A1312B;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>Rechazar comprobante</button>
+<p style="margin:0;font-size:14px;color:#3E444B">No se aplica ningún monto. Se envía el motivo.</p>
+</div>
+</section>
+
+<section aria-labelledby="m-datos" style="display:flex;flex-direction:column;gap:8px;padding:16px 24px 16px;background:#FFFFFF;border:1px solid #D3D7DC;border-radius:16px">
+<h2 id="m-datos" style="margin:0;font-size:16px;line-height:1.3;font-weight:700">Datos del caso</h2>
+<dl style="margin:0;display:flex;flex-direction:column;font-size:14px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid #D5D8DD"><dt style="color:#5B6168">Estudiante</dt><dd style="margin:0;font-weight:600;white-space:nowrap">EST-024</dd></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid #D5D8DD"><dt style="color:#5B6168">Representante</dt><dd style="margin:0;font-weight:600;white-space:nowrap">REP-021</dd></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid #D5D8DD"><dt style="color:#5B6168">Recibido</dt><dd style="margin:0;font-weight:600;white-space:nowrap">28 ene, 10:36</dd></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px"><dt style="color:#5B6168">Extracto cargado</dt><dd style="margin:0;font-weight:600;white-space:nowrap">28 ene, 11:05</dd></div>
+</dl>
+</section>
+</aside>
+
+</article>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
