@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.time import today_guayaquil
+from app.domain.reconciliation import reference_key
 from app.domain.risk import ChargeHistory
 from app.models.tables import (
     ApiUsage,
@@ -25,6 +26,7 @@ from app.models.tables import (
     Payment,
     PaymentAllocation,
     PaymentPlan,
+    PaymentPlanCharge,
     Promise,
     Receipt,
     ReceiptExtraction,
@@ -142,7 +144,8 @@ class Store:
             .where(
                 BankMovement.school_id == self.school_id,
                 BankMovement.bank == bank,
-                BankMovement.reference == reference,
+                func.upper(func.regexp_replace(BankMovement.reference, r"[\s.\-]", "", "g"))
+                == reference_key(reference),
             )
             .with_for_update()
         )
@@ -291,6 +294,15 @@ class Store:
             .where(PaymentPlan.school_id == self.school_id, PaymentPlan.id == plan_id)
             .with_for_update()
         )
+
+    async def plan_charges(self, plan_id: UUID) -> list[PaymentPlanCharge]:
+        result = await self.session.scalars(
+            select(PaymentPlanCharge).where(
+                PaymentPlanCharge.school_id == self.school_id,
+                PaymentPlanCharge.plan_id == plan_id,
+            )
+        )
+        return list(result.all())
 
     async def plans_by_state(self, state: str, limit: int = 100) -> list[PaymentPlan]:
         result = await self.session.scalars(

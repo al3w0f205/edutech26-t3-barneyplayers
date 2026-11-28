@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.core.time import today_guayaquil
+from app.core.time import now_utc, today_guayaquil
 from app.domain.payment_plans import (
     PlanOption,
     PlanRules,
@@ -281,4 +281,29 @@ async def suggest_plan(
         )  # fmt: skip
         if idempotency_key:
             store.record_idempotency("suggest_plan", idempotency_key, {"plan_id": str(plan.id)})
+        return plan
+
+
+async def accept_plan(
+    session: AsyncSession,
+    school_id: UUID,
+    plan_id: UUID,
+    family_id: UUID,
+    actor: str,
+) -> PaymentPlan:
+    """La familia acepta el plan ofrecido. Repetirlo no cambia nada."""
+    store = Store(session, school_id)
+    async with session.begin():
+        plan = await store.plan(plan_id)
+        if plan is None or plan.family_id != family_id:
+            raise AppError(404, "PLAN_NOT_FOUND", "Plan no encontrado")
+        if plan.state != "APPROVED":
+            raise AppError(409, "PLAN_STATE_INVALID", "El plan no está disponible para aceptar")
+        rationale = dict(plan.rationale or {})
+        if "aceptado_en" in rationale:
+            return plan
+        rationale["aceptado_en"] = now_utc().isoformat()
+        plan.rationale = rationale
+        store.audit("payment_plan", plan.id, "accepted_by_guardian", actor, plan.state, plan.state)
+        store.event("payment_plan.accepted", {"school_id": str(school_id), "plan_id": str(plan.id)})
         return plan

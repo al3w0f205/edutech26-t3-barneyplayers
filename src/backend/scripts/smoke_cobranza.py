@@ -33,7 +33,7 @@ from app.repositories.store import Store
 from app.services import ml
 from app.services.chat import chat_reply
 from app.services.collections import run_collections
-from app.services.payment_plans import decide_plan, recommended, suggest_plan
+from app.services.payment_plans import accept_plan, decide_plan, recommended, suggest_plan
 from app.services.reports import summary
 from app.services.risk import recompute_school
 from app.services.service_blocks import block_service, release_orphans
@@ -161,6 +161,17 @@ async def run() -> None:
             )
         )
         assert offered is not None and "cuota" in offered.payload["message"]
+    # La familia acepta el plan ofrecido; otra familia no puede
+    async with session_factory() as session:
+        try:
+            await accept_plan(session, SCHOOL_ID, plan.id, uuid4(), "smoke")
+            raise AssertionError("otra familia aceptó el plan")
+        except AppError as exc:
+            assert exc.code == "PLAN_NOT_FOUND"
+    for _ in range(2):
+        async with session_factory() as session:
+            accepted = await accept_plan(session, SCHOOL_ID, plan.id, family_id, "smoke")
+        assert accepted.state == "APPROVED" and "aceptado_en" in (accepted.rationale or {})
 
     # 4. Recordatorios preventivos: solo amarillo/rojo, una vez por periodo
     async with session_factory() as session:

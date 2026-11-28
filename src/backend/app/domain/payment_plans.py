@@ -136,3 +136,33 @@ def cover_charges(
             covered.append((charge_id, take))
             remaining -= take
     return covered
+
+
+@dataclass(frozen=True)
+class PlanProgress:
+    paid: Decimal
+    pending: Decimal
+    installment_pending: tuple[Decimal, ...]
+
+
+def plan_progress(
+    covered: list[tuple[str, Decimal]],
+    balances: dict[str, Decimal],
+    installments: tuple[Decimal, ...],
+) -> PlanProgress:
+    """Cuánto del plan ya se pagó según el saldo actual de los cargos que cubre.
+
+    Lo pagado se descuenta de las cuotas en orden. Un cargo sin saldo no figura en `balances`.
+    """
+    zero = Decimal("0.00")
+    pending = sum(
+        (min(amount, max(zero, balances.get(charge, zero))) for charge, amount in covered), zero
+    )
+    paid = sum((amount for _, amount in covered), zero) - pending
+    remaining = paid
+    left: list[Decimal] = []
+    for amount in installments:
+        applied = min(amount, remaining)
+        remaining -= applied
+        left.append(amount - applied)
+    return PlanProgress(paid, pending, tuple(left))
