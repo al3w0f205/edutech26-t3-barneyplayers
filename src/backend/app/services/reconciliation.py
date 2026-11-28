@@ -45,12 +45,16 @@ async def _apply_match(
     )
     store.add(payment)
     await store.flush()
+    store.audit("payment", payment.id, "reconciled", actor, None, "MATCHED")
+    if any(amount < by_id[charge_id] for charge_id, amount in allocations.items()):
+        store.audit("payment", payment.id, "partial", actor)
     for charge_id, amount in allocations.items():
         store.add(
             PaymentAllocation(
                 school_id=store.school_id, payment_id=payment.id, charge_id=charge_id, amount=amount
             )
         )
+    await store.flush()
     set_state(store, receipt, "MATCHED", actor)
     existing = await store.match(receipt.id)
     if existing:

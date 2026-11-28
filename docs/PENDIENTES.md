@@ -12,8 +12,8 @@ Antes de empezar, revisa si hay ramas nuevas: `git fetch --all --prune` y
 | Rama | Qué trae | Por qué no se unió | Qué hacer | Dueño |
 |---|---|---|---|---|
 | `frontend` (`f94143e`, `01b4dd7`) | Página `Auditoria.tsx` más completa (unas 360 líneas) y su propio backend de auditoría y parsers | `main` ya tiene otra versión del backend (`services/audit.py`, `c6417c9`, `49804c9`) y adaptó la página (`3694ab9`). Unir la rama da conflictos en 21 archivos y deja dos backends de auditoría | Portar las mejoras de `Auditoria.tsx` sobre el contrato `/audit` de `main`, sin traer `01b4dd7`. Después, `git merge origin/main` en `frontend` | Yupa |
-| `feat/frontend-login` (`ae73ce9`) | Otra implementación de cobranza: `service_access` (migración `0006_service_access`), `scoring_history`, `reconcile_services` y un `recompute` distinto en `api/v1/risk.py` | `main` ya cubre lo mismo con `domain/service_blocks.py`, `services/ml.py` (`school_scores`), `recompute_school` y el chat con opciones de pago (`cbea752`). Unirla da 8 conflictos y deja dos sistemas para lo mismo | Rescatar sobre `service_blocks` lo que falte (por ejemplo, el aviso por SMTP al reactivar un servicio) y borrar la rama | Alejo |
-| `fix/portal-planes`, `fix/assistant-readability`, `integracion/final` | Nada nuevo (ya están en `main`) | — | Se pueden borrar | Alejo / Emilio |
+| ~~`feat/frontend-login` (`ae73ce9`)~~ | ~~Otra implementación de cobranza~~ | **Resuelto**: `service_blocks` en `main` ya envía `service.unblocked` por SMTP; se rescató `scripts/reconcile_services.py` (en `daily.sh`) y auditoría de pagos en `reconciliation.py`. Rama eliminada | — | Alejo |
+| ~~`fix/portal-planes`, `fix/assistant-readability`, `integracion/final`~~ | Ya estaban en `main` | — | Eliminadas | Alejo / Emilio |
 
 ## 2. Afinamiento del producto
 
@@ -33,11 +33,11 @@ Antes de empezar, revisa si hay ramas nuevas: `git fetch --all --prune` y
 
 | # | Pendiente | Dueño |
 |---|---|---|
-| E1 | `docs/pitch.pdf` (no existe en `main`) | Felix |
-| E2 | Números finales de `docs/ml/pitch.md` revisados con ML | Felix + Arthur |
-| E3 | Origen de `datos_mora_v6.csv` en `PRIOR_WORK.md` | Arthur |
-| E4 | README, `AI_USAGE.md` y `PRIOR_WORK.md` al día (roles, cómo ejecutarlo, Telegram descartado) | Todos |
-| E5 | Tag `entrega` sobre `main`, sin moverlo después (`git tag entrega && git push origin entrega`) | Alejo |
+| E1 | ~~`docs/pitch.pdf`~~ **Hecho** en `main` (`8a23836`, 7 diapositivas) | Felix |
+| E2 | Números finales de `docs/ml/pitch.md` y `docs/pitch.pdf` revisados con ML | Felix + Arthur |
+| E3 | ~~Origen de `datos_mora_v6.csv` en `PRIOR_WORK.md`~~ **Hecho** en `main` (`8a23836`, confirmar con Arthur si desea añadir algo) | Arthur |
+| E4 | ~~README, `AI_USAGE.md`, `PRIOR_WORK.md`, `data/README.md`, `docs/arquitectura.png` al día~~ **Hecho** en `main` (`8a23836`, Telegram descartado + tabla T3) | Todos |
+| E5 | Tag `entrega` sobre `main` antes de las 14:00, sin moverlo después (`git tag entrega && git push origin entrega`) | Alejo |
 
 ## 4. Infra (a mano, en el host)
 

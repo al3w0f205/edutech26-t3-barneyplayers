@@ -17,6 +17,10 @@ if backend_up; then
   run cleanup_files docker compose exec -T backend python -m scripts.cleanup_files
   # Promesas de pago vencidas → incumplidas
   run reconcile_promises docker compose exec -T backend python -m scripts.reconcile_promises
+  # Bloqueos huérfanos de servicios no académicos (familia al día)
+  if docker compose exec -T backend test -f scripts/reconcile_services.py; then
+    run reconcile_services docker compose exec -T backend python -m scripts.reconcile_services
+  fi
   # Riesgo con el ML (lo repite run_collections; aquí queda aunque la cobranza no corra)
   if docker compose exec -T backend test -f scripts/recompute_risk.py; then
     run recompute_risk docker compose exec -T backend python -m scripts.recompute_risk
