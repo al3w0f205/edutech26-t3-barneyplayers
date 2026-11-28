@@ -75,13 +75,13 @@ Usa el túnel existente `GNRL_prps_tunnel`: el conector corre en la LXC `cloudfl
 | Hostname | Destino en el túnel | Estado |
 |---|---|---|
 | `https://edumatch.rondira.com` | `http://192.168.100.116:80` (Caddy) | **activo**: front, `/api`, `/scoring`, `/webhook` |
-| `https://edumatch-n8n.rondira.com` | `http://192.168.100.116:5678` (editor n8n) | **pendiente**: publicar solo cuando ya exista la cuenta de dueño de n8n |
+| `https://edumatch-n8n.rondira.com` | `http://192.168.100.116:5678` (editor n8n) | **activo**: cuenta de dueño creada; los demás entran por invitación |
 
 - n8n anuncia sus webhooks como `https://edumatch.rondira.com/webhook/...` (`PUBLIC_WEBHOOK_URL`).
 - Caddy confía en los encabezados `X-Forwarded-*` y `Cf-Connecting-Ip` que llegan desde la red privada, así que n8n y el backend ven `https` y la IP real del cliente.
 - Cloudflare reemplaza las respuestas `502` del origen por su propia página; por eso Caddy devuelve `503` cuando un servicio no está levantado.
 
-Al publicar el editor: en `.env` poner `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.com` y `N8N_SECURE_COOKIE=true`, luego `docker compose up -d n8n`. Se recomienda protegerlo además con Cloudflare Access.
+El `.env` del despliegue usa `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.com`, `N8N_PROTOCOL=https` y `N8N_SECURE_COOKIE=true` (con `true` no se puede iniciar sesión por `http` en la LAN; usar la URL pública). Para sumar al equipo: *Settings → Users → Invite* en n8n. Opcional: protegerlo además con Cloudflare Access.
 
 **Alternativa sin la LXC 100** (otro host u otra cuenta): perfil `tunnel` del compose con `CLOUDFLARE_TUNNEL_TOKEN` en `.env`, y el túnel apuntando a `http://caddy:80`.
 
@@ -94,7 +94,7 @@ Al publicar el editor: en `.env` poner `N8N_EDITOR_BASE_URL=https://edumatch-n8n
 | IP | `192.168.100.116` (DHCP, conviene reservarla en el router) |
 | Ruta | `/opt/edumatch` |
 | Panel / API | `https://edumatch.rondira.com` · LAN `http://192.168.100.116/` |
-| Editor n8n | LAN `http://192.168.100.116:5678` (la primera visita crea la cuenta de dueño) |
+| Editor n8n | `https://edumatch-n8n.rondira.com` (dueño: Emilio; credencial en `/root/n8n-owner.txt` de la LXC) |
 
 ## Seguridad
 
