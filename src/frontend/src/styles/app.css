@@ -804,9 +804,6 @@ tbody tr:hover {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }
-  .decision {
-    order: -1;
-  }
 }
 @media (max-width: 560px) {
   .metrics {
@@ -834,6 +831,16 @@ tbody tr:hover {
     flex-direction: row;
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    padding-bottom: 2px;
+  }
+  .sidebar > ul::-webkit-scrollbar {
+    display: none;
+  }
+  .sidebar > ul > li {
+    scroll-snap-align: start;
   }
   .sidebar > ul > li > a {
     gap: var(--em-esp-1);
@@ -881,11 +888,43 @@ tbody tr:hover {
   .queue-table td:last-child .button {
     width: 100%;
   }
+  .card-title {
+    padding: 16px var(--em-esp-2) 10px;
+  }
+  .card-body,
+  .metric {
+    padding: 16px var(--em-esp-2);
+  }
+  .card-foot {
+    padding: 10px var(--em-esp-2);
+  }
+  th,
+  td {
+    padding: 8px 10px;
+    font-size: var(--em-texto-14);
+  }
+  .rector-chart {
+    min-width: 0;
+  }
+  .chat-turn {
+    max-width: 92%;
+  }
+  .head-nav {
+    width: 100%;
+  }
+  .head-nav .button {
+    flex: 1;
+  }
+  .login-alt a {
+    display: inline-block;
+    padding: 8px 0;
+  }
 }
 
 /* Asistente (chat) */
 .chat { max-height: 60vh; overflow-y: auto; }
 .chat-turn { max-width: 80%; padding: 10px 14px; border-radius: 14px; white-space: pre-line; }
+@media (max-width: 600px) { .chat-turn { max-width: 92%; } }
 .chat-turn p { margin: 0 0 4px; }
 .chat-copy { display: grid; gap: 0.65rem; white-space: normal; overflow-wrap: anywhere; }
 .chat-copy p, .chat-copy ol, .chat-copy ul { margin: 0; }
@@ -910,7 +949,7 @@ blockquote.note { margin: 0; font-style: italic; }
 iframe.receipt-file { height: 520px; }
 
 /* Panel de dirección */
-.rector-chart { width: 100%; min-width: 520px; height: auto; display: block; }
+.rector-chart { width: 100%; height: auto; display: block; }
 .rector-chart text { font-size: 12px; fill: var(--em-texto-secundario); }
 .sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--em-esp-3); }
 fieldset.sim-grid, .sim-grid fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
