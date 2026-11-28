@@ -408,6 +408,86 @@ validan la conciliación y registran eventos en una transacción.
 
 _Pendiente de confirmar: responsable del frontend y de la infraestructura (Docker Compose, despliegue)._
 
+### 8.1 Reparto de las nuevas funcionalidades
+
+Estas tres funcionalidades amplían EduMatch: el padre paga fácil, el colegio concilia y reactiva
+servicios solo, y el rector ve el futuro y decide. Cada una tiene un responsable principal; las
+que cruzan áreas indican qué entrega cada parte.
+
+| # | Funcionalidad | Área principal | Responsable |
+|---|---|---|---|
+| 1 | Desbloqueo automático al pagar | **Backend** | Miguel (`@al3w0f205`) |
+| 2 | Detector de comprobantes falsos | **ML + Backend + n8n** | Arthur (score), Miguel (cruce con extracto), Mathias (OCR) |
+| 3 | Panel de salud financiera del rector | **Frontend + ML** | _[responsable de frontend]_ (pantalla), Arthur (endpoint de datos) |
+
+#### 1. Desbloqueo automático al pagar · Backend
+**Problema:** el padre paga, pero un servicio sigue bloqueado hasta que reclama por mensaje.
+**Solución:** al conciliar un pago, el servicio se reactiva solo y se avisa al padre.
+
+- **Backend (Miguel):**
+  - Escuchar el evento `payment.reconciled` (outbox) y reactivar el servicio con un conector por
+    servicio (transporte, comedor, extracurriculares).
+  - Notificar al representante: "su pago fue confirmado y su acceso está activo".
+  - Revisión nocturna de **bloqueos huérfanos** (familia al día pero todavía bloqueada): se
+    desbloquea y se alerta a colecturía.
+  - Registrar cada desbloqueo en `audit_event`.
+  - Métrica: tiempo desde que se concilia el pago hasta el desbloqueo (meta: < 1 minuto).
+- ⚠️ **Límite legal:** EduMatch **solo gestiona servicios no académicos**. El Reglamento LOEI
+  prohíbe conculcar el derecho a la educación por deuda, así que nunca se bloquean el aula virtual,
+  las notas, las clases ni los documentos. Si el colegio ya bloquea algo académico, EduMatch lo
+  levanta en cuanto se concilia el pago.
+
+#### 2. Detector de comprobantes falsos · ML + Backend + n8n
+**Principio:** un comprobante nunca se aprueba solo por verse bien. La fuente de verdad es el
+extracto del banco. El detector prioriza la revisión humana y detecta el fraude antes de que
+llegue el extracto. Nunca acusa: marca "requiere verificación".
+
+| Capa | Qué revisa | Quién |
+|---|---|---|
+| A. Contra el banco (decisiva) | El movimiento existe en el extracto con el mismo monto, fecha y referencia | **Backend** |
+| B. Duplicados | Hash exacto (SHA-256), hash perceptual de la imagen, referencia ya usada | **ML** (Backend guarda los hashes con `UNIQUE`) |
+| C. Consistencia de datos | Formato de referencia por banco, fecha imposible o futura, monto vs pensión, confianza del OCR | **ML** (n8n entrega los campos y la confianza) |
+| D. Forense de imagen | Metadatos de software de edición, análisis de niveles de error (ELA) | **ML** |
+| E. Comportamiento | Muchos comprobantes seguidos, subido antes de la hora de la transferencia, rechazos previos | **ML** |
+
+- **ML (Arthur):**
+  - Función `score_comprobante(...)` → score 0–100 con códigos de razón (`NO_EN_EXTRACTO`,
+    `DUPLICADO_PERCEPTUAL`, `REFERENCIA_FORMATO_INVALIDO`, `EDITADO_SOFTWARE`, `FECHA_IMPOSIBLE`…).
+  - Niveles: 🟢 0–30 (se concilia **solo si el extracto lo confirma**), 🟡 31–70 (revisión
+    humana), 🔴 71–100 (revisión prioritaria y sin aviso de "pago recibido").
+  - Set sintético de comprobantes legítimos y alterados para medir detección y falsas alarmas.
+- **n8n (Mathias):** el OCR entrega `monto`, `fecha`, `banco`, `referencia`, `ordenante` y la
+  confianza de cada campo.
+- **Backend (Miguel):**
+  - Cruce con el extracto (capa A).
+  - Guardar el score y las razones en el comprobante.
+  - Enviar los 🟡/🔴 a la cola de revisión humana.
+
+#### 3. Panel de salud financiera del rector · Frontend + ML
+**Para quién:** la dirección, que decide y paga la suscripción. Una pantalla que responde
+"¿cómo estamos?, ¿cómo cerraremos el año?, ¿a quién podemos perder? y ¿qué hago?".
+
+| Sección | Contenido | Fuente de datos (ML, `src/scoring`) |
+|---|---|---|
+| A. ¿Cómo estamos? | Cobrado del mes, mora del colegio vs Ecuador (6.1 %, Mattilda 2025), familias por semáforo, % de conciliación automática | `/proyeccion`, `/scores` + backend (conciliación) |
+| B. ¿Cómo cerraremos el año? | Caja mensual de febrero a junio con rango del 90 % | `/proyeccion/meses` |
+| C. ¿A quién podemos perder? | Familias en riesgo de retiro, estudiantes y pensiones en juego (indicador preventivo, no sanción) | `/retiro` |
+| D. ¿Qué hago? | Simulador con controles: canal, a quién contactar, descuento por pronto pago → caja recalculada y beneficio neto | `/simular-politica` |
+| E. Esta semana | Top de familias a contactar con acción y borrador de mensaje, planes por aprobar, comprobantes sospechosos | `/riesgo/top`, `/scores/{REP}/accion`, detector |
+| F. Confianza | Métricas del modelo, equidad y "decisiones siempre humanas" (LOPDP art. 20) | `/health`, `/equidad` |
+
+- **ML (Arthur):** endpoint `/panel-rector` que entrega las secciones A–F en una sola llamada.
+- **Frontend (_[responsable de frontend]_):** la pantalla, los gráficos (caja con banda de rango)
+  y los controles deslizables del simulador.
+- **Backend (Miguel):** el dato de conciliación automática y el proxy hacia el scoring
+  (`SCORING_URL`).
+- **Guion de demo (60 s):**
+  1. "16 % de mora, casi el triple que el promedio del país."
+  2. "Sin hacer nada, se pierden ~USD 17k hasta junio."
+  3. "23 estudiantes en riesgo de retiro, ~USD 60k en juego."
+  4. Se mueve el control a "WhatsApp a todos": "+USD 1,700, por USD 12".
+  5. Se prueba un descuento del 3 %: "pierde dinero; EduMatch evita una mala decisión".
+
 ---
 
 ## 9. Cómo ejecutarlo
