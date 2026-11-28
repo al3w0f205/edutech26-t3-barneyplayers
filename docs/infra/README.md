@@ -1,6 +1,6 @@
 # Infraestructura · EduMatch
 
-Rama: `infra` · Responsable: Emilio Cuenca (`@cripsitorey`)
+Ramas: `infra` (base) · `infra-deploy` (despliegue de `main`) · Responsable: Emilio Cuenca (`@cripsitorey`)
 
 Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, laptop o VPS). Lo único externo es el proveedor de IA por API.
 
@@ -9,11 +9,11 @@ Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, lapt
 | Servicio | Imagen / build | Perfil | Expuesto | Dueño |
 |---|---|---|---|---|
 | `postgres` | `pgvector/pgvector:0.8.7-pg16` | base | **no** (solo red interna) | infra |
-| `n8n` | `n8nio/n8n:2.49.8` | base | vía Caddy `:5678` (editor) y `:80/webhook/*` | infra (servicio) · n8n (workflow de OCR) |
-| `caddy` | `caddy:2.11.9-alpine` | base | `:80`, `:5678` | infra |
+| `n8n` | `n8nio/n8n:2.49.8` | base | editor vía Caddy `:5678`; webhooks solo en la red interna | infra (servicio) · n8n (workflow de OCR) |
+| `caddy` | `caddy:2.11.9-alpine` · IP fija `172.31.250.10` | base | `:80`, `:5678` | infra |
 | `backend-migrate` | `./src/backend` (Alembic) | `backend` | no | back + infra |
 | `backend-seed` | `./src/backend` (datos sintéticos) | `seed` | no | back + infra |
-| `backend` | `./src/backend` (Dockerfile) | `backend` | `:80/api/*` | back |
+| `backend` | `./src/backend` (Dockerfile) · healthcheck `GET /ready` | `backend` | `:80/api/*` | back |
 | `backend-worker` | misma imagen del backend | `backend` | no | back + infra |
 | `frontend` | `./src/frontend` (Dockerfile) | `frontend` | `:80/` | front |
 | `scoring` | `src/scoring/Dockerfile` | `scoring` | red interna | ML |
@@ -26,11 +26,13 @@ Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code"
 | Ruta | Destino |
 |---|---|
 | `GET /healthz` | Caddy responde `{"ok":true}` |
-| `/webhook/*`, `/webhook-test/*` | `n8n:5678` |
+| `/api/v1/auth/*` | `backend:8000`, cuerpo máximo 16 KB |
 | `/api/*` | `backend:8000` (la ruta `/api` **no** se recorta) |
 | `/scoring/*` | Responde 404. Dirección consulta el panel protegido del backend. |
 | `/` | `frontend:3000` |
-| `:5678` | editor de n8n |
+| `:5678` | editor de n8n (`/webhook/*` responde 404; `/webhook-test/*` queda para depurar) |
+
+Los webhooks de producción de n8n no se publican: el worker del backend llama a `http://n8n:5678/webhook/edumatch-ocr` y n8n responde a `http://backend:8000` por la red interna. Por eso `PUBLIC_WEBHOOK_URL=http://n8n:5678/`.
 
 ## Contrato para cada equipo
 
@@ -109,11 +111,11 @@ Usa el túnel existente `GNRL_prps_tunnel`: el conector corre en la LXC `cloudfl
 
 | Hostname | Destino en el túnel | Estado |
 |---|---|---|
-| `https://edumatch.rondira.com` | `http://192.168.100.116:80` (Caddy) | **activo**: front, `/api`, `/scoring`, `/webhook` |
+| `https://edumatch.rondira.com` | `http://192.168.100.116:80` (Caddy) | **activo**: front y `/api` |
 | `https://edumatch-n8n.rondira.com` | `http://192.168.100.116:5678` (editor n8n) | **activo**: cuenta de dueño creada; los demás entran por invitación |
 
-- n8n anuncia sus webhooks como `https://edumatch.rondira.com/webhook/...` (`PUBLIC_WEBHOOK_URL`).
-- Caddy confía en los encabezados `X-Forwarded-*` y `Cf-Connecting-Ip` que llegan desde la red privada, así que n8n y el backend ven `https` y la IP real del cliente.
+- Regla de **rate limiting** de Cloudflare (la única del plan gratis): más de 10 `POST` a `edumatch.rondira.com/api/v1/auth/*` en 10 s desde una IP la bloquean 10 s.
+- **IP real del cliente.** Caddy solo acepta `Cf-Connecting-Ip`/`X-Forwarded-*` del conector cloudflared (`TRUSTED_PROXIES=192.168.100.24/32`); a un cliente de la LAN que los envíe se le ignoran. Hacia el backend, Caddy reescribe `X-Forwarded-For` con la IP ya resuelta, y uvicorn solo confía en la IP fija de Caddy (`FORWARDED_ALLOW_IPS=172.31.250.10`). Sin esto, el límite de login del backend contaba a todos los usuarios como una sola IP (la de Caddy).
 - Cloudflare reemplaza las respuestas `502` del origen por su propia página; por eso Caddy devuelve `503` cuando un servicio no está levantado.
 
 El `.env` del despliegue usa `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.com`, `N8N_PROTOCOL=https` y `N8N_SECURE_COOKIE=true` (con `true` no se puede iniciar sesión por `http` en la LAN; usar la URL pública). Para sumar al equipo: *Settings → Users → Invite* en n8n. Opcional: protegerlo además con Cloudflare Access.
@@ -125,9 +127,11 @@ El `.env` del despliegue usa `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.c
 | Dato | Valor |
 |---|---|
 | Host | Proxmox `pve`, LXC **111** `edumatch` (Debian 12, sin privilegios, `nesting=1,keyctl=1`) |
-| Recursos | 2 vCPU · 4 GB RAM · 30 GB (`local-lvm`) · inicia con el host |
+| Recursos | 2 vCPU · 6 GB RAM · 30 GB (`local-lvm`) · inicia con el host |
 | IP | `192.168.100.116` (DHCP, conviene reservarla en el router) |
-| Ruta | `/opt/edumatch` |
+| Ruta | `/opt/edumatch`, rama local `deploy` = `origin/infra-deploy` + `origin/frontend` (hasta que `frontend` entre a `main`) |
+| Perfiles | `COMPOSE_PROFILES=backend,scoring,frontend` en `.env` |
+| Respaldos | `/var/backups/edumatch` (7 días). Diario a las 03:15 una vez instalado el cron (pendiente 9) · log `/var/log/edumatch-daily.log` |
 | Panel / API | `https://edumatch.rondira.com` · LAN `http://192.168.100.116/` |
 | Editor n8n | `https://edumatch-n8n.rondira.com` (dueño: Emilio; credencial en `/root/n8n-owner.txt` de la LXC) |
 
@@ -137,4 +141,45 @@ El `.env` del despliegue usa `N8N_EDITOR_BASE_URL=https://edumatch-n8n.rondira.c
 - `.env` está en `.gitignore`, con permisos `600`; los secretos los genera `gen-env.sh`.
 - Caddy: cuerpo máximo de 10 MB, `nosniff`, oculta la cabecera `Server` y no abre su API de administración.
 - Logs de Docker rotados (3 × 10 MB por servicio); n8n purga las ejecuciones de más de 7 días.
+- Webhooks de producción de n8n fuera del público; solo los llama el backend por la red interna.
 - `N8N_ENCRYPTION_KEY` cifra las credenciales guardadas en n8n: **si se pierde, hay que volver a cargar las credenciales**. Respáldala aparte.
+
+## Operación diaria
+
+`infra/scripts/install-cron.sh` instala `/etc/cron.d/edumatch`, que corre `infra/scripts/daily.sh` a las 03:15:
+
+| Tarea | Qué hace |
+|---|---|
+| `backup.sh` | `pg_dump` de `edumatch` y `n8n`, workflows de n8n, volumen `receipt_files` y `.env` en `$BACKUP_DIR` (por defecto `/var/backups/edumatch`), con 7 días de retención |
+| `scripts.cleanup_files` | Borra los comprobantes conciliados o rechazados con más de 30 días (README §6) |
+| `scripts.reconcile_promises` | Marca como incumplidas las promesas vencidas |
+| `scripts.staff_access purge` | Limpia sesiones y enlaces vencidos (solo si esa versión del backend lo trae) |
+
+Cada tarea queda registrada como `OK`/`FAIL` en `/var/log/edumatch-daily.log`, y un fallo no detiene las demás.
+
+### Desplegar `main` en la LXC
+
+```bash
+cd /opt/edumatch
+git fetch origin
+git checkout -B deploy origin/infra-deploy      # o origin/main cuando infra-deploy entre a main
+git merge --no-edit origin/frontend             # mientras frontend no esté en main
+docker compose build && docker compose up -d    # perfiles desde COMPOSE_PROFILES
+docker compose --profile backend --profile seed run --rm backend-seed   # solo la primera vez (idempotente)
+docker compose ps   # backend, scoring y frontend deben verse (healthy)
+```
+
+## Pendientes
+
+| # | Pendiente | Dueño | Estado |
+|---|---|---|---|
+| 1 | **Workflow OCR** en n8n según `docs/backend/CONTRACT.md` (HMAC, descarga del archivo, callback de extracción). Sin él, un comprobante subido se queda en `RECIBIDO` | n8n (infra) | siguiente paso |
+| 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | pendiente |
+| 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | pendiente |
+| 4 | **Recalcular el riesgo a diario**: `POST /api/v1/risk/recompute` necesita un token `ADMIN`; falta un script o un token de servicio para meterlo en `daily.sh` | back | pendiente |
+| 5 | **Límite de login del backend** (5 intentos cada 15 min por IP, contando los correctos) fijo en el código de `main`. `feat/staff-auth-hardening` lo hace configurable (`AUTH_*`). Tras unirla, revisar el compose y el Caddyfile (ya incluyen el límite de 16 KB) | back | pendiente |
+| 6 | **Frontend en `main`**: hoy se despliega uniendo `origin/frontend` en la LXC | front | pendiente |
+| 7 | **DeepSeek y SMTP**: faltan `DEEPSEEK_API_KEY` y los datos SMTP en `.env`; sin ellos no hay chat ni correos (el worker los reintenta y quedan `DEAD`) | Emilio | pendiente |
+| 8 | **Cloudflare Access** para `edumatch-n8n.rondira.com` (opcional, además del login de n8n) | infra | opcional |
+| 9 | **Activar el cron diario** en la LXC: `infra/scripts/install-cron.sh` (no se activó automáticamente). `backup.sh` ya se probó a mano | Emilio | pendiente |
+

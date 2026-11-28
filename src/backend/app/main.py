@@ -31,7 +31,8 @@ log = structlog.get_logger()
 app = FastAPI(title="EduMatch API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=get_settings().cors_origins.split(","),
+    allow_origins=[origin.strip() for origin in get_settings().cors_origins.split(",")],
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=[
         "Authorization",
@@ -41,7 +42,9 @@ app.add_middleware(
         "X-Timestamp",
         "X-Signature",
         "X-School-Id",
+        "X-CSRF-Protection",
     ],
+    expose_headers=["Retry-After"],
 )
 app.add_exception_handler(AppError, app_error_handler)  # type: ignore[arg-type]
 

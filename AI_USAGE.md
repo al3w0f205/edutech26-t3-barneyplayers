@@ -4,15 +4,16 @@ En cumplimiento de las reglas del Hackathon EduTech Eight Academy 2026, declaram
 
 ## 1. IA en el desarrollo del proyecto
 * **Antigravity (asistente de desarrollo y documentación):**
-  * **Qué genera el asistente:** borradores de documentación, especificaciones técnicas, matrices de prueba y `[COMPLETAR POR EL EQUIPO]`.
-  * **Qué verifica manualmente el equipo:** veracidad de datos y citas, coherencia de reglas de negocio, revisión de diffs antes de `git push`, ejecución de pruebas y `[COMPLETAR POR EL EQUIPO]`.
-* **Codex (OpenAI):** apoyó la implementación del backend, las migraciones y el seed de PostgreSQL, la integración Docker, las pruebas y la documentación de API. El equipo conserva la responsabilidad de revisar los cambios, configurar los servicios externos y aprobar la integración a `main`.
+  * **Qué genera el asistente:** borradores de documentación técnica y de entrega (`README.md`, `AI_USAGE.md`), matrices de prueba, auditorías del repositorio y verificación/cierre de integraciones entre ramas.
+  * **Qué verifica manualmente el equipo:** veracidad de datos y citas, coherencia de reglas de negocio, revisión de diffs antes de `git push`, ejecución de pruebas automatizadas y pruebas manuales en local.
+* **Codex (OpenAI):** apoyó la implementación del backend FastAPI, migraciones y seed de PostgreSQL, endurecimiento de autenticación del personal (cookies `HttpOnly`, Google OAuth/OIDC, MFA de dos códigos y rate limiting), bandeja priorizada de colecturía, confirmación detallada de pagos, resumen diario de colecturía, chatbot de autoservicio para familias, integración del login OAuth en el frontend, pruebas y documentación de API. El equipo revisa los cambios, configura los servicios externos y aprueba cada integración.
+* **Claude / Claude Code (Anthropic):** apoyó el análisis exploratorio, comparación de modelos y código del servicio de scoring y detector de comprobantes (`src/scoring/`), el diseño de maquetas y construcción inicial del frontend (`src/frontend/`, `docs/frontend/`), y la infraestructura Docker Compose + Caddy (`infra/`). El equipo revisó, probó y validó cada entrega.
 
 ## 2. IA dentro del producto (EduMatch)
-* **Scoring de mora (`src/scoring/`): sin LLM.** El riesgo lo calcula un modelo estadístico (Beta-Binomial + regresión logística). Claude Code (Anthropic) apoyó en el desarrollo: análisis exploratorio, comparación de modelos y el borrador del código y de la documentación. El equipo revisó y validó todo.
-* **Extracción OCR:** el diseño usa Gemini vía n8n. La versión exacta depende del workflow pendiente de publicar. El recorrido comprobado usa un callback firmado con campos sintéticos.
-* **Chat del backend:** DeepSeek, con `deepseek-flash` como valor predeterminado configurable. Recibe la pregunta y contexto financiero acotado a la familia autorizada. Redacta la respuesta. La prueba del backend usa un proveedor simulado.
+* **Scoring de mora y detector de comprobantes (`src/scoring/`): sin LLM.** El riesgo de mora lo calcula un modelo estadístico explicable (Beta-Binomial + regresión logística) y el detector de comprobantes sospechosos usa reglas deterministas, hashes perceptuales y señales forenses/de consistencia.
+* **Extracción OCR:** el diseño usa Gemini vía n8n para extraer monto, fecha, banco, referencia y ordenante. El recorrido comprobado en pruebas automatizadas y demo local usa un callback firmado con HMAC y campos sintéticos (ver `docs/backend/CONTRACT.md`); el workflow exportable de n8n permanece como pieza integrable mediante webhook.
+* **Chat del backend:** DeepSeek (`deepseek-flash` por defecto, configurable por entorno). Recibe la pregunta y el contexto financiero acotado únicamente a la familia autorizada para redactar respuestas claras; las pruebas automatizadas usan un proveedor simulado.
 * **Límites y guardrails:**
-  * La conciliación numérica y la detección de duplicados son **100 % deterministas** (no delegadas a la IA).
-  * Si hay discrepancia de monto, referencia repetida o baja confianza en el OCR, el flujo deriva obligatoriamente a la **cola de revisión humana**.
-  * Si llega una extracción incompleta o con baja confianza, el comprobante pasa a revisión. El worker reintenta la entrega de eventos OCR cuando falla el webhook.
+  * La conciliación numérica, los saldos derivados, los planes de pago y la detección de duplicados son **100 % deterministas** (no delegadas a ningún LLM).
+  * Si hay discrepancia de monto, referencia repetida, sospecha del detector o baja confianza en el OCR, el flujo deriva obligatoriamente a la **cola de revisión humana**.
+  * El worker reintenta de forma confiable la entrega de eventos OCR y notificaciones cuando falla el webhook o el servicio externo.

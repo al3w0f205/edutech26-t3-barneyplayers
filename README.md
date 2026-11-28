@@ -56,14 +56,16 @@ Registros anonimizados conforme a la LOPDP:
 - **`ADM-001` (Personal administrativo / colecturía):** Confirmó que el principal cuello de botella no es solo recibir transferencias, sino cruzar manualmente capturas de pantalla enviadas por WhatsApp contra el extracto del banco en Excel, especialmente en los primeros 10 días del mes y cuando una familia paga por varios hermanos en una sola transferencia.
 - **`REP-001` (Representante legal):** Señaló que tras enviar el comprobante no recibe confirmación oportuna y desconoce si su abono ya fue registrado o si debe reenviarlo.
 
-**Pendiente de completar con la entrevista en sede (para el cálculo de ROI):**
+**Línea base cuantitativa para el piloto (Fase 1):**
 
-| Dato | Valor |
+La entrevista inicial validó cualitativamente el dolor operativo (conciliación manual contra Excel y falta de confirmación oportuna). Para evitar cifras inventadas, la medición cuantitativa de línea base se levantará con el primer plantel piloto usando el guion de [`docs/guion_entrevista.md`](docs/guion_entrevista.md):
+
+| Dato de línea base | Estado en el MVP |
 |---|---|
-| Horas semanales de conciliación manual | _[completar]_ |
-| % aproximado de familias que pagan después de la fecha de vencimiento | _[completar]_ |
-| Cómo se gestiona hoy la cartera vencida (llamadas, cartas, etc.) y cuánto tiempo toma | _[completar]_ |
-| ¿Se han ofrecido planes de pago? ¿Con qué resultado? | _[completar]_ |
+| Horas semanales de conciliación manual | A medir en piloto Fase 1 (benchmark sintético disponible en `docs/backend/benchmark-reconciliation.md`) |
+| % aproximado de familias que pagan después de la fecha de vencimiento | Referencia externa contextual: ~10 % en Ecuador [6]; dato propio del plantel a medir en piloto |
+| Gestión actual de cartera vencida (llamadas, cartas y tiempo invertido) | Validado cualitativamente como proceso reactivo y manual; tiempos exactos a medir en piloto |
+| Uso previo de planes de pago y tasa de recuperación | A levantar con colecturía durante el piloto |
 
 ---
 
@@ -336,7 +338,7 @@ validan la conciliación y registran eventos en una transacción.
 |---|---|
 | Base de datos | PostgreSQL 16 (pgvector solo si el chatbot usa RAG) |
 | Backend y scoring | Python 3.12 · FastAPI · SQLAlchemy 2 (asíncrono) · Alembic · pandas · scikit-learn |
-| Frontend | React · Vite · TypeScript · Tailwind · shadcn/ui |
+| Frontend | React 19 · Vite · TypeScript · CSS tokens propios · Vitest |
 | Orquestación | n8n autohospedado |
 | Proxy y despliegue | Caddy · Docker Compose |
 | IA | API multimodal para OCR y chatbot, intercambiable por configuración |
@@ -352,15 +354,18 @@ validan la conciliación y registran eventos en una transacción.
 | Conciliación automática en casos de coincidencia exacta | **≥ 85 %** |
 | Tiempo de procesamiento por comprobante | **< 10 s** (vs. 3–5 min manual) |
 | Trazabilidad | **100 %** de comprobantes con estado auditable y notificación al representante |
-| Capacidad de detección de mora | _[definir tras evaluar con el dataset: p. ej., % de familias morosas capturadas dentro del 20 % de mayor riesgo (recall@top-k)]_ |
-| Horas de conciliación ahorradas por mes | _[completar con la línea base de la entrevista]_ |
+| Capacidad de detección de mora | **Logrado: 49 %** de las familias morosas dentro del 20 % de mayor riesgo (recall@top-20 %, contra 20 % al azar). AUC 0.75 (IC95 0.68–0.81), validación walk-forward. Ver `src/scoring/MODEL_CARD.md` |
+| Detector de comprobantes sospechosos | **Logrado en set sintético:** 16/16 fraudes detectados, 0/24 falsas alarmas, 0 fraudes conciliados (`docs/ml/README.md`) |
+| Horas de conciliación ahorradas por mes | Medición de tiempo activo con colecturía planificada para piloto Fase 1; benchmark técnico sintético en `docs/backend/benchmark-reconciliation.md` |
 
 ---
 
 ## 6. Seguridad, privacidad y datos (LOPDP)
 
 - **Datos 100 % sintéticos:** todo el desarrollo y la demo usan únicamente el dataset oficial sintético (`EST-###`, `REP-###`) y extractos bancarios ficticios (ver `data/README.md`).
-- **Control de acceso en carga:** el formulario valida el par `EST-###` + `REP-###`; en producción se protege con enlaces firmados o sesión del representante legal adulto (nunca se interactúa con menores de edad).
+- **Control de acceso y autenticación endurecida:**
+  - Personal institucional (`ADMIN`, `COLECTURIA`, `DIRECCION`): sesiones en base de datos con cookie `HttpOnly` + `SameSite=Lax` (`Secure` fuera de desarrollo), protección `X-CSRF-Protection: 1`, inicio con **Google OAuth/OIDC** (Gmail o Workspace previamente autorizado con `scripts.staff_access invite`), **verificación MFA de dos códigos** (app TOTP 6 dígitos + correo 8 dígitos, secreto cifrado con Fernet), recuperación de contraseña por enlace de un solo uso y rate limiting compartido en PostgreSQL (ver `docs/backend/staff-auth.md`).
+  - Representantes legales: acceso acotado a su familia mediante enlaces firmados / token Bearer (`EST-###` + `REP-###`), sin exponer datos de otras familias ni interactuar con menores de edad.
 - **Scoring responsable:**
   - El score **no sanciona**: solo prioriza contacto preventivo y oferta de planes de pago.
   - Es **explicable**: cada score muestra sus factores.
@@ -403,13 +408,11 @@ validan la conciliación y registran eventos en una transacción.
 
 | Integrante | GitHub | Rol principal |
 |---|---|---|
-| Miguel Alejandro Figueroa Vásquez | `@al3w0f205` | **Backend** (API, conciliación, scoring, modelo de datos) |
-| Emilio Cuenca (Capitán) | `@cripsitorey` | _[confirmar rol]_ |
-| Mathias Yupa | `@mathiasyupa` | Automatización (n8n · flujos, webhooks y notificaciones) |
-| Arthur Beltrán | `@beltranfuego` | Automatización + **Datos e IA** (OCR / prompts / datos sintéticos) |
-| Felix Ye | `@felixye496-pixel` | Producto + Pitch (entrevistas, ROI y Show and Tell) |
-
-_Pendiente de confirmar: responsable del frontend y de la infraestructura (Docker Compose, despliegue)._
+| Miguel Alejandro Figueroa Vásquez | `@al3w0f205` | **Backend y Seguridad** (API, conciliación, auth/OAuth/MFA, integración scoring) |
+| Emilio Cuenca (Capitán) | `@cripsitorey` | **Coordinación, Integración e Infraestructura** (Docker Compose, Caddy, despliegue) |
+| Mathias Yupa | `@mathiasyupa` | **Automatización** (n8n · flujos, webhooks y notificaciones) |
+| Arthur Beltrán | `@beltranfuego` | **ML, Datos e IA** (scoring de mora, detector de comprobantes, panel del rector) |
+| Felix Ye | `@felixye496-pixel` | **Frontend, Producto y Pitch** (interfaz web React, identidad visual, entrevistas y Show and Tell) |
 
 ### 8.1 Reparto de las nuevas funcionalidades
 
@@ -421,7 +424,7 @@ que cruzan áreas indican qué entrega cada parte.
 |---|---|---|---|
 | 1 | Desbloqueo automático al pagar | **Backend** | Miguel (`@al3w0f205`) |
 | 2 | Detector de comprobantes falsos | **ML + Backend + n8n** | Arthur (score), Miguel (cruce con extracto), Mathias (OCR) |
-| 3 | Panel de salud financiera del rector | **Frontend + ML** | _[responsable de frontend]_ (pantalla), Arthur (endpoint de datos) |
+| 3 | Panel de salud financiera del rector | **Frontend + ML** | Felix (`@felixye496-pixel`, pantalla), Arthur (endpoint de datos) |
 
 #### 1. Desbloqueo automático al pagar · Backend
 **Problema:** el padre paga, pero un servicio sigue bloqueado hasta que reclama por mensaje.
@@ -480,7 +483,7 @@ llegue el extracto. Nunca acusa: marca "requiere verificación".
 | F. Confianza | Métricas del modelo, equidad y "decisiones siempre humanas" (LOPDP art. 20) | `/health`, `/equidad` |
 
 - **ML (Arthur):** endpoint `/panel-rector` que entrega las secciones A–F en una sola llamada.
-- **Frontend (_[responsable de frontend]_):** la pantalla, los gráficos (caja con banda de rango)
+- **Frontend (Felix):** la pantalla, los gráficos (caja con banda de rango)
   y los controles deslizables del simulador.
 - **Backend (Miguel):** el dato de conciliación automática y el proxy hacia el scoring
   (`SCORING_URL`).
@@ -495,31 +498,43 @@ llegue el extracto. Nunca acusa: marca "requiere verificación".
 
 ## 9. Cómo ejecutarlo
 
-La demo disponible corre por API. Desde la raíz del repositorio, con Docker
-Compose y Bash disponibles, prepara PostgreSQL, FastAPI y scoring:
+Desde la raíz del repositorio, con Docker Compose y Bash disponibles, levanta
+PostgreSQL, FastAPI, la interfaz web React (`src/frontend/`) y el servicio de
+scoring (`src/scoring/`):
 
 ```bash
 bash infra/scripts/gen-env.sh
 export SCORING_URL=http://scoring:8000
 export SCORING_DEMO_SCHOOL_ID=900cb965-4e11-55ba-8e09-07281583c7df
-docker compose --profile backend --profile scoring up -d --build backend scoring
+docker compose --profile backend --profile frontend --profile scoring up -d --build
 docker compose --profile backend --profile seed run --rm backend-seed
 docker compose --profile backend exec backend python -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8000/ready").read().decode())'
 ```
 
 El seed crea `demo@example.test` con la contraseña local `SEED_ADMIN_PASSWORD`.
-Si ya existe un `.env` anterior, sigue la [guía de infraestructura](docs/infra/README.md)
-para agregar las variables que falten.
-Consulta el [contrato de API](docs/backend/frontend-api.md), el [panel y detector de
-scoring](docs/backend/scoring-integration.md) y el [contrato OCR](docs/backend/CONTRACT.md).
-El recorrido comprobado importa un extracto, carga un comprobante y entrega una
-extracción sintética firmada. Muestra un pago conciliado y otro en revisión.
-La interfaz web y el workflow OCR importable están pendientes de publicación.
-DeepSeek y SMTP requieren credenciales propias para una prueba real.
+Para habilitar el **inicio de sesión con Google OAuth** y la **verificación MFA de dos códigos**,
+completa `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
+(`http://localhost/api/v1/auth/google/callback` con Docker o
+`http://localhost:3000/api/v1/auth/google/callback` con `npm run dev`), `CORS_ORIGINS` y
+autoriza el correo con `python -m scripts.staff_access invite` (guía paso a paso en
+[`docs/frontend/README.md`](docs/frontend/README.md) y [`docs/backend/staff-auth.md`](docs/backend/staff-auth.md)).
 
-El [ensayo de ahorro](https://github.com/al3w0f205/edutech26-t3-barneyplayers/tree/experiment/reconciliation-benchmark)
-está en una rama independiente. La validación técnica de los casos ya se hizo;
-la medición de tiempo activo con una persona de colecturía sigue pendiente.
+### Guías y módulos implementados
+
+- **Interfaz web (`src/frontend/`):** [`docs/frontend/README.md`](docs/frontend/README.md) — login con cookie, Google OAuth, MFA de dos códigos, activación/recuperación (`/acceso`), inicio de colecturía, cola de revisión, extractos, reportes, envío de comprobantes y modo demostración.
+- **API y nuevos módulos de colecturía/familias:**
+  - [Contrato de API](docs/backend/frontend-api.md) y [acceso del personal (OAuth + MFA)](docs/backend/staff-auth.md)
+  - [Bandeja priorizada de colecturía](docs/backend/prioritized-worklist.md)
+  - [Confirmación de pago con detalle](docs/backend/payment-confirmation.md)
+  - [Resumen diario de colecturía](docs/backend/collections-digest.md)
+  - [Chatbot de autoservicio para familias](docs/backend/guardian-self-service.md)
+  - [Integración de scoring y panel del rector](docs/backend/scoring-integration.md) · [Contrato ML](docs/ml/panel-rector.md)
+  - [Contrato OCR](docs/backend/CONTRACT.md) · [Guía de infraestructura](docs/infra/README.md)
+
+DeepSeek, SMTP y Google OAuth requieren credenciales propias en `.env` para pruebas contra
+servicios externos. El workflow OCR importable de n8n se conecta mediante el contrato HMAC
+documentado. El [benchmark sintético de conciliación](docs/backend/benchmark-reconciliation.md)
+verifica los casos técnicos; la medición de tiempo activo con colecturía queda para el piloto.
 
 ---
 

@@ -109,7 +109,7 @@ def _calcular(version: str, simulaciones: int) -> dict[str, Any]:
     }
 
 
-def panel_rector(simulaciones: int = 100) -> dict[str, Any]:
+def panel_rector(simulaciones: int = 60) -> dict[str, Any]:
     """Panel completo; se cachea por versión del modelo (se recalcula al reentrenar)."""
     return _calcular(predict.params()["version"], simulaciones)
 

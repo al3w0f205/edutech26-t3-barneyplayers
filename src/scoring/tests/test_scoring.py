@@ -566,3 +566,33 @@ def test_api_comprobantes():
     assert r["accion"] == "CONCILIAR" and r["senales_imagen"]["dhash"]
     r2 = c.post("/comprobantes/evaluar", json={**body, "referencia": "TRX-20269999"}).json()
     assert r2["nivel"] != "CONFIABLE" and r2["razones"][0]["code"]
+
+
+def test_contrato_con_el_backend():
+    """Payloads exactos que envía src/backend (reconciliation.py y risk.py)."""
+    c = TestClient(predict_app())
+    body = {
+        "banco": "Banco Pichincha", "referencia": "TRX-20260101", "fecha": "2026-01-06", "monto": "185.00",
+        "subido_en": "2026-01-06T18:00:00+00:00", "confianza_ocr": "0.95", "hoy": "2026-01-29",
+        "extracto": [
+            {"banco": "Banco Pichincha", "referencia": "TRX-20260101", "fecha": "2026-01-06", "monto": "185.00"}
+        ],
+    }  # fmt: skip
+    r = c.post("/comprobantes/evaluar", json=body)
+    assert r.status_code == 200 and type(r.json()["score"]) is int and 0 <= r.json()["score"] <= 100
+    sin_fecha = c.post("/comprobantes/evaluar", json={**body, "fecha": None})
+    assert sin_fecha.status_code == 200 and "FECHA_IMPOSIBLE" in {x["code"] for x in sin_fecha.json()["razones"]}
+    s = c.get("/scores/REP-131").json()
+    assert type(s["score"]) is int and s["nivel"] in ("VERDE", "AMARILLO", "ROJO")
+    assert isinstance(s["modelo_version"], str) and 0 < len(s["modelo_version"]) <= 45
+
+
+def test_errores_problem_json():
+    c = TestClient(predict_app())
+    r = c.get("/scores/REP-999")
+    assert r.status_code == 404 and r.headers["content-type"].startswith("application/problem+json")
+    assert r.json()["code"] == "FAMILIA_NO_ENCONTRADA"
+    r = c.post("/comprobantes/evaluar", json={"banco": "X"})
+    assert r.status_code == 422 and r.json()["code"] == "VALIDACION_INVALIDA"
+    r = c.post("/chatbot/ejecutar", json={"nombre": "riesgo_de_retiro", "perfil": "representante", "argumentos": {}})
+    assert r.status_code == 403 and r.json()["code"] == "PERFIL_NO_AUTORIZADO"
