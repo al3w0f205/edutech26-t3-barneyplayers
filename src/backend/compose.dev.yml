@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: edumatch
+      POSTGRES_USER: edumatch
+      POSTGRES_PASSWORD: edumatch
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edumatch"]
+      interval: 5s
+      retries: 10

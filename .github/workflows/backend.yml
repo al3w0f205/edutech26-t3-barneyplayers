@@ -1,0 +1,36 @@
+name: Backend
+on:
+  push:
+    branches: [feat/backend]
+    paths: ["src/backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["src/backend/**", ".github/workflows/backend.yml"]
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: edumatch
+          POSTGRES_USER: edumatch
+          POSTGRES_PASSWORD: edumatch
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U edumatch" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: src/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy --strict app scripts
+      - run: uv run alembic upgrade head
+      - run: uv run pytest -q

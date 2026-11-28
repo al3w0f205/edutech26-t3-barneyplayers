@@ -1,0 +1,12 @@
+{
+  "model_version": "rules-v1",
+  "overdue_per_100_points": 4,
+  "max_overdue_points": 40,
+  "days_per_30_points": 4,
+  "max_days_points": 24,
+  "late_ratio_points": 20,
+  "month_without_payment_points": 2,
+  "max_no_payment_points": 16,
+  "yellow_threshold": 35,
+  "red_threshold": 65
+}
