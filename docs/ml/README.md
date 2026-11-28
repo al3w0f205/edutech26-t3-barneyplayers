@@ -20,6 +20,30 @@ Documentos:
 - [`src/scoring/README.md`](../../src/scoring/README.md): detalle técnico e integración.
 - [`investigacion.md`](investigacion.md): investigación de soporte (Ecuador, tesis, regulación, literatura verificada, simulaciones).
 - [`pitch.md`](pitch.md): números y respuestas para el pitch.
+- [`panel-rector.md`](panel-rector.md): contrato estable de `/panel-rector` para el frontend, con
+  interfaz TypeScript y ejemplo real.
+
+## Mapa de archivos (`src/scoring/`)
+| Archivo | Qué hace | ¿Puro? (copiable a `app/domain`) |
+|---|---|---|
+| `features.py` | Features por familia y mes, sin fuga temporal | — |
+| `train.py` | Entrena los modelos de atraso y no pago, validación walk-forward, exporta `models/modelo_mora.json`; `recalibrar()` ajusta el modelo a la tasa de un colegio real | — |
+| `riesgo.py` | Scorer: probabilidad, semáforo, factores con código, confianza, contrafactual, fecha de contacto (feriados), plantilla de mensaje, grupo de control, `como_risk_assessment` | ✅ |
+| `prescripcion.py` | Mejor acción por valor esperado, planes de pago asequibles, plan según el patrón de pago, riesgo de retiro | ✅ |
+| `comprobantes.py` | Detector de comprobantes sospechosos (score 0–100 con códigos de razón) | ✅ |
+| `forense.py` | Señales de imagen: SHA-256, dHash, metadatos, ELA (Pillow) | — |
+| `predict.py` | Evaluación en lote de todas las familias, acción por familia, proyección del mes, retiro del colegio | — |
+| `proyeccion.py` | Proyección feb–jun (Monte Carlo), ROI, capacidad óptima por canal, simulador de políticas | — |
+| `panel.py` | Datos del panel del rector (secciones A–F), con caché | — |
+| `chatbot.py` | Herramientas del chatbot por perfil: padre, colecturía (guion de llamada) y dirección | — |
+| `equidad.py` | Auditoría por género, NEE y beca, regla de los 4/5 | — |
+| `monitoreo.py` | Monitoreo mensual con datos reales: alerta si el AUC baja de 0.65 o la calibración se desvía más de 5 puntos | — |
+| `validacion_externa.py` | Entrena solo con el CSV sintético de 100k casos y evalúa en el colegio (AUC 0.743) | — |
+| `simulador.py` | Colegios sintéticos calibrados con cifras de Ecuador | — |
+| `experimentos.py` | Curva de aprendizaje, robustez de modelos, señal previa y A/B del piloto | — |
+| `comprobantes_sinteticos.py` | Set de comprobantes legítimos y alterados para medir el detector | — |
+| `demo.py` | Demo en vivo: llega el pago de REP-131 y el riesgo se recalcula | — |
+| `api.py` | API FastAPI (puerto 8000) | — |
 
 ## Cómo se ejecuta
 ```bash
@@ -162,7 +186,16 @@ Validación walk-forward sobre el dataset oficial, en diciembre 2025 y enero 202
 | Proyección febrero–junio | 91.4 % de cobro |
 | ROI (25 contactos, efectividad del 9 %) | 2.2 veces más dinero evitado que contactar al azar (USD 83/mes; rango 28–138 con 3–15 %) |
 
-## Lo que consume del backend (pendiente de integrar)
+## Integración con el backend (hecha en el PR #2 de `main`)
+El backend ya consume el scoring:
+- `POST /comprobantes/evaluar` al conciliar: si el score pasa de 30, el comprobante va a revisión.
+- `GET /scores/{REP}` para el riesgo de cada familia (colegio de la demo).
+- `GET /panel-rector` detrás de `/api/v1/reports/rector-panel`, solo para dirección.
+
+Pendiente del lado del backend: conectar el chatbot de familias (PR #6) a `/chatbot/ejecutar`, para
+ofrecer planes y consejos, y registrar promesas y abonos como `eventos`.
+
+Detalle del contrato para quien integre de nuevo:
 El backend envía el historial conciliado a `POST /recalcular`, o copia `riesgo.py` más
 `modelo_mora.json` y llama a `evaluar()`. `riesgo.como_risk_assessment(ev)` devuelve el dict con
 la forma exacta de la tabla `risk_assessment` de la rama `feat/backend` (`score`, `traffic_light`,
