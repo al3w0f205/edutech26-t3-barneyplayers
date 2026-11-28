@@ -26,6 +26,9 @@ def test_migration_views_and_audit_trigger() -> None:
             check=True,
         )
         subprocess.run([sys.executable, "-m", "scripts.seed"], cwd=root, env=env, check=True)
+        subprocess.run(
+            [sys.executable, "-m", "scripts.concurrency_smoke"], cwd=root, env=env, check=True
+        )
         subprocess.run([sys.executable, "-m", "scripts.seed"], cwd=root, env=env, check=True)
         subprocess.run([sys.executable, "-m", "scripts.smoke"], cwd=root, env=env, check=True)
         subprocess.run(

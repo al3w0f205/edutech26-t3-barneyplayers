@@ -75,6 +75,7 @@ async def submit_receipt(
     file_hash = hashlib.sha256(data).hexdigest()
     store = Store(session, school_id)
     async with session.begin():
+        await store.lock("receipt-file", file_hash)
         if idempotency_key:
             saved = await store.idempotency("submit_receipt", idempotency_key)
             if saved:

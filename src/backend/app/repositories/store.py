@@ -39,6 +39,12 @@ class Store:
         self.session = session
         self.school_id = school_id
 
+    async def lock(self, category: str, value: str) -> None:
+        await self.session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+            {"key": f"{category}:{self.school_id}:{value}"},
+        )
+
     @staticmethod
     async def school_ids(session: AsyncSession) -> list[UUID]:
         result = await session.scalars(select(School.id))

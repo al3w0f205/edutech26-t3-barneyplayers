@@ -25,6 +25,7 @@ async def import_statement(
     file_hash = hashlib.sha256(data).hexdigest()
     store = Store(session, school_id)
     async with session.begin():
+        await store.lock("statement-file", file_hash)
         if idempotency_key:
             saved = await store.idempotency("import_statement", idempotency_key)
             if saved:

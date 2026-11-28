@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.errors import AppError
 from app.core.security import (
@@ -47,7 +48,7 @@ async def upload_receipt(
         principal.school_id,
         family_id,
         [part.strip() for part in student_codes.split(",") if part.strip()],
-        await file.read(),
+        await file.read(get_settings().max_upload_bytes + 1),
         "web",
         str(principal.id),
         idempotency_key,

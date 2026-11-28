@@ -38,7 +38,11 @@ async def post_statement(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, object]:
     result = await import_statement(
-        session, principal.school_id, await file.read(), str(principal.id), idempotency_key
+        session,
+        principal.school_id,
+        await file.read(10_485_761),
+        str(principal.id),
+        idempotency_key,
     )
     pending = await Store(session, principal.school_id).pending_receipts()
     pending_ids = [(receipt.id, receipt.family_id) for receipt in pending]
