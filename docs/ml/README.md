@@ -121,6 +121,17 @@ referencia inventada, fecha imposible, fecha futura y formato de referencia inv�
 - **Límite:** el set es pequeño y lo creamos nosotros. Mide ataques burdos, no falsificaciones
   profesionales. Por eso la decisión final siempre la da el extracto y, si hay duda, una persona.
 
+## Calidad y contrato con el backend
+- **CI** (`.github/workflows/scoring.yml`): en cada push que toca `src/scoring/` o `data/` corren
+  los tests, `ruff`, `mypy --strict` en los 19 módulos y el build de Docker con chequeo de `/health`.
+- **Errores** en `application/problem+json` con un `code` estable (AGENTS.md regla 13), por ejemplo
+  `FAMILIA_NO_ENCONTRADA`, `VALIDACION_INVALIDA`, `PERFIL_NO_AUTORIZADO` o `PARAMETROS_INVALIDOS`.
+- **Contrato probado** con los payloads exactos que envía el backend (`reconciliation.py`,
+  `risk.py`, `reports.py`). Aceptamos `fecha: null` del OCR, que se marca `FECHA_IMPOSIBLE` y pasa
+  a revisión.
+- **El panel del rector** se precalcula al arrancar (~11 s) porque el backend usa un timeout de 5 s.
+  Después responde al instante desde la caché.
+
 ## Qué expone
 | Método | Ruta | Para quién |
 |---|---|---|
