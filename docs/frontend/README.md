@@ -9,6 +9,7 @@ Rama: `frontend` · Código previsto: `src/frontend/` · Documentación: `docs/f
 - **Probada el 28 de noviembre** contra el backend y el scoring de `main` en local: inicio de sesión, importación de `dia2`, aprobación de un abono parcial y rechazo de un duplicado.
 - **Sin probar:** acceso de representante con código, otros roles y el despliegue detrás de Caddy.
 - **Identidad visual:** [`identidad-visual.md`](identidad-visual.md) y [`tokens.css`](tokens.css).
+- **Qué falta:** [`pendientes.md`](pendientes.md).
 
 ## Alcance
 
