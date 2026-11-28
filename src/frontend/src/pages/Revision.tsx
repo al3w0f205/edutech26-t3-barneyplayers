@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Resolution, ReviewCase } from '../api/types'
 import { Lifeline } from '../components/Lifeline'
-import { RevealPanel } from '../components/motion'
+import { MotionCard, RevealPanel } from '../components/motion'
 import { ReceiptImage } from '../components/ReceiptImage'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading, StateChip } from '../components/ui'
@@ -99,13 +99,13 @@ function Case({ item, position, cases, onResolved }: Props) {
 
       <div className="split">
         <div className="stack">
-          <section className="card">
+          <MotionCard>
             <h2 className="card-title">Comprobante enviado</h2>
             <div className="card-body">
               <ReceiptImage receiptId={item.id} />
             </div>
-          </section>
-          <section className="card">
+          </MotionCard>
+          <MotionCard delay={0.06}>
             <h2 className="card-title">Comprobante y banco, campo por campo</h2>
             <div className="table-wrap">
               <table>
@@ -127,8 +127,8 @@ function Case({ item, position, cases, onResolved }: Props) {
                 </tbody>
               </table>
             </div>
-          </section>
-          <Lifeline item={item} />
+          </MotionCard>
+          <Lifeline item={item} delay={0.12} />
         </div>
         <Decision item={item} onResolved={onResolved} />
       </div>
