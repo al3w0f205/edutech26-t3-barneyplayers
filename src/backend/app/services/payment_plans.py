@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import TypedDict
@@ -189,6 +190,16 @@ async def recommended(session: AsyncSession, school_id: UUID, family_id: UUID) -
     shape = ml_plan_shape(action, today, rules) if action else None
     if shape is not None:
         installments = split_amount(overdue, shape.due_dates)
+        # El texto lo arma el backend con sus montos; el del ML queda como patrón de pago
+        amounts = sorted({part.amount for part in installments})
+        shape = replace(
+            shape,
+            description=(
+                f"La deuda vencida de USD {overdue} en {len(installments)} cuota(s) de "
+                f"USD {amounts[-1]}, junto a la pensión del mes. "
+                f"Patrón de pago: {shape.description}"
+            ),
+        )
         rationale: dict[str, str] = {
             "tipo": shape.plan_type,
             "patron": shape.pattern,
