@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { cobranza } from '../api/cobranza'
 import { ErrorNote } from './ui'
+import { ChatMessage } from './ChatMessage'
 
 const QUICK = ['¿Cuánto debo?', '¿Cuándo vence mi pensión?', '¿Ya se aplicó mi pago?', 'Quiero un plan de pago']
 
@@ -35,11 +36,9 @@ export function FamilyChat() {
   return (
     <section className="card card-body stack" aria-label="Asistente de pagos">
       <h2>Pregúntale a EduMatch</h2>
-      <div className="stack chat">
+      <div className="stack chat" role="log" aria-label="Conversación sobre pagos">
         {turns.map((turn, i) => (
-          <div key={i} className={`chat-turn chat-${turn.who}`}>
-            <p>{turn.text}</p>
-          </div>
+          <ChatMessage key={i} who={turn.who} text={turn.text} />
         ))}
       </div>
       <div className="input-group">

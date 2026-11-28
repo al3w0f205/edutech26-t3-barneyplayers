@@ -215,6 +215,14 @@ class Store:
         )
         return list(result.all())
 
+    async def review_count(self) -> int:
+        count = await self.session.scalar(
+            select(func.count(Receipt.id)).where(
+                Receipt.school_id == self.school_id, Receipt.state == "NEEDS_REVIEW"
+            )
+        )
+        return count or 0
+
     async def history(self, entity_id: UUID) -> list[AuditEvent]:
         result = await self.session.scalars(
             select(AuditEvent)
