@@ -46,7 +46,7 @@ async def run_collections(
     window = window_days if window_days is not None else settings.reminder_days_before_due
     if settings.early_payment_enabled and window_days is None:
         # Con pronto pago el aviso debe llegar antes del corte (N días antes del vencimiento).
-        window = max(window, settings.early_payment_days_before_due + window)
+        window += settings.early_payment_days_before_due
     await session.rollback()
 
     risk = (

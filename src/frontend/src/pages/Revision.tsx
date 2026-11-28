@@ -207,7 +207,7 @@ function EarlyPaymentBox({
       {!early.loading && early.error === undefined && !early.charge && (
         <p className="muted">
           {early.blocked?.early_payment
-            ? `El descuento ya no aplica: ${(EARLY_PAYMENT_REASONS[early.blocked.early_payment.reason_code] ?? early.blocked.early_payment.reason_code).toLowerCase()}.`
+            ? `El descuento ya no aplica: ${EARLY_PAYMENT_REASONS[early.blocked.early_payment.reason_code]?.toLowerCase() ?? early.blocked.early_payment.reason_code}.`
             : 'No hay un cargo con descuento vigente. Puedes aprobar el pago sin descuento.'}
         </p>
       )}

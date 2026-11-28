@@ -118,6 +118,10 @@ def test_migration_views_and_audit_trigger() -> None:
                 )
                 connection.commit()
             connection.rollback()
+            # 0007 se niega a revertir con descuentos aplicados; en la prueba se vacía a propósito.
+            with connection.cursor() as cursor:
+                cursor.execute("TRUNCATE charge_adjustment")
+            connection.commit()
         subprocess.run(
             [sys.executable, "-m", "alembic", "downgrade", "base"],
             cwd=root,

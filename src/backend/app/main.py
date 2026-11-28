@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1 import (
     audit,
@@ -70,6 +71,25 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             "status": 422,
             "detail": "Revise los datos enviados",
             "code": "VALIDATION_ERROR",
+            "request_id": getattr(request.state, "request_id", None),
+        },
+    )
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+    # Una restricción de la base (UNIQUE o los triggers del ledger) rechazó la escritura,
+    # casi siempre por dos operaciones simultáneas: es un conflicto, no un error interno.
+    # No se expone el detalle de la base (puede incluir datos).
+    return JSONResponse(
+        status_code=409,
+        media_type="application/problem+json",
+        content={
+            "type": "about:blank",
+            "title": "Conflicto",
+            "status": 409,
+            "detail": "La operación chocó con otra simultánea; recargue y vuelva a intentar",
+            "code": "CONCURRENT_CONFLICT",
             "request_id": getattr(request.state, "request_id", None),
         },
     )
