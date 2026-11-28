@@ -4,21 +4,58 @@ Rama: `frontend` · Código previsto: `src/frontend/` · Documentación: `docs/f
 
 ## Estado
 
-- **Identidad visual definida.** El equipo la eligió entre 14 propuestas; está descrita en [`identidad-visual.md`](identidad-visual.md), con los valores en [`tokens.css`](tokens.css).
-- **Maquetas listas:** inicio de sesión, inicio de colecturía, cola de revisión, reportes y envío de comprobante en móvil. Están en [`maquetas/`](maquetas/).
-- **Aún no hay código React.** El proyecto en `src/frontend/` con React, Vite y TypeScript es el siguiente paso.
+- **Aplicación web** en `src/frontend/` (React, Vite y TypeScript): inicio de sesión, inicio, cola de revisión con decisión, extractos, reportes y envío de comprobante.
+- **Dos modos:** con sesión usa el backend real; "Ver demostración" usa datos derivados de `data/` y marcados como simulados.
+- **Probada el 28 de noviembre** contra el backend y el scoring de `main` en local: inicio de sesión, importación de `dia2`, aprobación de un abono parcial y rechazo de un duplicado.
+- **Sin probar:** acceso de representante con código, otros roles y el despliegue detrás de Caddy.
+- **Identidad visual:** [`identidad-visual.md`](identidad-visual.md) y [`tokens.css`](tokens.css).
 
 ## Alcance
 
-El frontend **solo muestra**: no calcula conciliaciones, puntajes de riesgo ni planes de pago. Presenta los resultados del backend y, mientras no existan los endpoints, usa datos **simulados** marcados como tales en la interfaz.
+El frontend **solo muestra**: no concilia ni calcula riesgo o planes. Al aprobar, la persona indica a qué pensiones se aplica el movimiento y el backend lo valida.
+
+## Cómo se ejecuta
+
+```bash
+cd src/frontend
+npm ci
+npm run dev          # http://localhost:3000, reenvía /api a http://127.0.0.1:8000
+npm run typecheck && npm test && npm run build
+```
+
+Para usar otro backend: `API_PROXY=http://host:puerto npm run dev`.
+
+| Variable (al compilar) | Uso | Valor por defecto |
+|---|---|---|
+| `VITE_SCHOOL_ID` | Colegio que se envía al iniciar sesión | Colegio sintético de la semilla |
+
+Con Docker: `docker compose --profile frontend up -d --build` usa `src/frontend/Dockerfile`, que sirve la aplicación en el puerto 3000.
+
+### Preparar la demo con un backend local
+
+Después de ejecutar la semilla del backend:
+
+```bash
+# con SEED_ADMIN_PASSWORD, SERVICE_API_KEY y WEBHOOK_HMAC_SECRET en el entorno
+python3 src/frontend/scripts/cargar_demo.py http://127.0.0.1:8000
+```
+
+El script usa solo rutas del backend: importa `dia1`, sube comprobantes de `data/comprobantes/`, envía la extracción firmada en lugar del OCR y recalcula el riesgo a la fecha de corte. `dia2` queda para importarlo en vivo desde la web.
+
+Los datos del modo demostración se regeneran con `python3 scripts/generar_datos_demo.py`.
+
+## Dependencias
+
+| Paquete | Para qué |
+|---|---|
+| `react`, `react-dom`, `react-router-dom` | Interfaz y navegación |
+| `@fontsource-variable/hanken-grotesk` | Tipografía servida por la propia aplicación |
+| `vite`, `@vitejs/plugin-react`, `typescript`, `vitest` | Compilación, tipos y pruebas |
 
 ## Contrato con el resto del equipo
 
-- **Infraestructura** (`docs/infra/README.md`):
-  - `src/frontend/Dockerfile` debe escuchar en `0.0.0.0:3000`.
-  - Las llamadas al backend usan rutas relativas `/api/...`.
-  - Caddy limita las subidas a 10 MB.
-- **Backend:** las rutas y las respuestas que consumirá el frontend están en [`docs/backend/frontend-api.md`](../backend/frontend-api.md).
+- **Infraestructura** (`docs/infra/README.md`): puerto `3000`, llamadas relativas a `/api/...` y subidas de hasta 10 MB.
+- **Backend:** [`docs/backend/frontend-api.md`](../backend/frontend-api.md).
 
 ## Maquetas
 
