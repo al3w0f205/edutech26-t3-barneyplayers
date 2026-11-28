@@ -1,12 +1,13 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.errors import AppError
 from app.core.security import Principal, require_roles
 from app.core.time import today_guayaquil
+from app.repositories.review_worklist import worklist
 from app.repositories.store import Store
 from app.schemas.receipts import ResolveInput
 from app.services.promises import update_family_promises
@@ -24,6 +25,16 @@ async def queue(
 ) -> list[dict[str, object]]:
     receipts = await Store(session, principal.school_id).review_receipts(min(max(limit, 1), 100))
     return [receipt_view(receipt) for receipt in receipts]
+
+
+@router.get("/worklist")
+async def prioritized_queue(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    principal: Principal = Depends(require_roles("COLECTURIA", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, object]]:
+    return await worklist(session, principal.school_id, limit, offset)
 
 
 @router.get("/{receipt_id}")
