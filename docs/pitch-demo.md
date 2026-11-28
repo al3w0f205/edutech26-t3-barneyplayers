@@ -11,7 +11,7 @@ siguiente paso y se dice qué pasó; nunca se finge.
 | ☐ | Sesión iniciada como `demo@example.test` en `https://edumatch.rondira.com` (no por IP: el login lo rechaza) | No perder tiempo en el login |
 | ☐ | Pestañas abiertas: **Cargar comprobante**, **Cola de revisión**, **Panel de dirección**, **Planes de pago**, **Asistente** | Cambiar de pantalla en 1 clic |
 | ☐ | En la laptop: **una captura real nueva** (transferencia hecha hoy, nunca subida) y **una editada que el detector atrape**, probada antes | Un archivo ya subido se rechaza como duplicado. Una edición sin rastro (solo cambiar un número) puede pasar el modelo: probarla antes |
-| ☐ | Celular de Mathias con Gmail abierto (`mathiasyupa04@gmail.com`) | Mostrar el correo que llega |
+| ☐ | Celular de Mathias con Gmail abierto | Mostrar el correo que llega |
 | ☐ | Plan de REP-205 en estado *Sugerido* en **Planes de pago** | Para aprobarlo en vivo |
 | ☐ | Video de respaldo grabado | La hoja del juez admite "respaldo autorizado" si cae la red |
 
@@ -63,15 +63,15 @@ pagos ni aprobamos pagos sin ver el banco.
 - **Predicción de mora**: modelo simple y explicable. Detecta el 49 % de los morosos llamando solo al
   20 % de las familias (2.5 veces mejor que al azar). Cada score dice por qué.
 - **Si falla** el OCR o el modelo: el comprobante va a revisión humana. Nada se aplica sin una persona.
-- **Límite honesto**: un comprobante editado con cuidado puede pasar el modelo; lo atrapa el cruce con
-  la banca, que es la fuente de verdad.
+- **Límite honesto**: un comprobante editado con cuidado puede pasar el modelo; lo atrapa el extracto
+  o la persona que revisa la banca. El botón de confirmar no consulta al banco por sí solo.
 
 ## Preguntas probables (3 min)
 | Pregunta | Respuesta corta |
 |---|---|
-| ¿Y si el comprobante es falso pero perfecto? | El modelo es la primera barrera; la segunda es la banca: sin el movimiento real no se aplica el pago. |
+| ¿Y si el comprobante es falso pero perfecto? | El modelo es la primera barrera; la segunda es una persona que confirma haber visto el movimiento en la banca, o el extracto cargado. La confirmación queda registrada, pero depende de que la persona lo revise. |
 | ¿La IA decide algo? | No. Lee, puntúa y redacta. Conciliar, aprobar planes y rechazar lo hace una persona, y queda en la bitácora. |
-| ¿Usan datos personales? | Dataset 100 % sintético. Las capturas reales son del equipo, con consentimiento, y se borran a los 30 días. |
+| ¿Usan datos personales? | El dataset del colegio es sintético. Para probar el OCR usamos capturas reales de transferencias del equipo. El borrado a los 30 días está programado (`cleanup_files`), pero en la demo no está activado. |
 | ¿Discrimina? | No usa variables sociales: probamos estado civil y educación y no predicen (AUC 0.51). Género, NEE y beca solo sirven para auditar que no discrimine. |
 | ¿Puede retener notas o expulsar? | No. Lo prohíbe la LOEI. Solo sugiere un convenio y una persona decide. |
 | ¿Cuánto cuesta? | USD 15–25/mes operarlo; precio objetivo USD 0.50–1 por estudiante al mes. |
