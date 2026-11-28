@@ -22,7 +22,7 @@ Antes de empezar, revisa si hay ramas nuevas: `git fetch --all --prune` y
 | A1 | ~~Simulador de planes en la web~~ | Back + Front | **Hecho**: `GET /api/v1/reports/plan-simulation?pct=&aceptacion=` (scoring `/simular-planes`) y el bloque "Simulador de planes de pago" en `/direccion` |
 | A2 | ~~`openapi.json` sin los proxies de reportes~~ | Back | **Hecho**: regenerado desde la app (agrega `policy-simulation`, `plan-simulation` y `payment-plans/{id}/accept`) |
 | A3 | ~~Escenario `planes_top20`~~ | Front | **Hecho**: ya tiene nombre en las tarjetas ("Plan de pagos al 20 % con más riesgo") |
-| A4 | ~~Foto borrosa (caso 08)~~ | Back | **Hecho**: el backend mide la nitidez de la foto (`adapters/image_quality.py`, umbral `OCR_MIN_SHARPNESS`=0.12) y manda a revisión con `BLURRY_IMAGE` aunque Gemini diga confianza 1.00. La imagen 08 original no estaba borrosa (solo gris); se reemplazó por una desenfocada de verdad |
+| A4 | ~~Foto borrosa (caso 08)~~ | Back | **Hecho**: el backend mide la nitidez de la foto (`adapters/image_quality.py`, umbral `OCR_MIN_SHARPNESS`=0.12) y manda a revisión con `BLURRY_IMAGE` aunque Gemini diga confianza 1.00. La imagen 08 anterior no estaba borrosa (solo gris); la nueva sí (nitidez 0.01 frente a 0.25–0.80 de las nítidas) |
 | A5 | ~~Correos reales~~ | Infra | **Hecho**: Gmail configurado en la LXC con `SMTP_ALLOWED_RECIPIENTS` |
 | A6 | ~~Personal del colegio en el seed~~ | Back / Infra | **Hecho**: `SEED_STAFF=correo:ROL,correo:ROL` en `.env`; el seed los da de alta en cada carga. Falta llenarlo en la LXC |
 | A7 | ~~Límite de login configurable~~ | Back | **Ya estaba en `main`**: `AUTH_IP_PER_MINUTE`, `AUTH_GLOBAL_PER_MINUTE`, `AUTH_ACCOUNT_FAILURES` y `AUTH_PAUSE_MINUTES` |

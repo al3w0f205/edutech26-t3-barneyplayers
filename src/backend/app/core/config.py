@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     portal_url: str = ""
     ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
     # Nitidez mínima de la foto (ver adapters/image_quality.py). Por debajo, va a revisión.
-    # Nítidas: 0.25 o más; borrosas: 0.07 o menos. Con 0 se desactiva.
+    # Nítidas: 0.25 o más; borrosas: 0.07 o menos (la 08 de la demo, 0.01). Con 0 se desactiva.
     ocr_min_sharpness: float = Field(default=0.12, ge=0, le=5)
     max_upload_bytes: int = Field(default=10_485_760, gt=0)
     jwt_minutes: int = 30

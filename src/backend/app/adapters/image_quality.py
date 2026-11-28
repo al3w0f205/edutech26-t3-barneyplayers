@@ -5,9 +5,9 @@ aparte: energía de bordes (varianza del laplaciano) dividida por el contraste d
 (varianza de los grises). Una foto nítida tiene bordes fuertes para su contraste; una borrosa,
 no. Al dividir por el contraste, una captura gris pero nítida sigue saliendo nítida.
 
-Calibración con los comprobantes de `data/comprobantes`: nítidos 0.79 a 2.06 (0.25 ampliados
-al triple, 0.81 en JPEG calidad 60); con desenfoque gaussiano de 1.0 px, 0.24; de 1.4 px, 0.07;
-de 1.8 px, 0.03.
+Calibración: los comprobantes nítidos de `data/comprobantes` dan 0.25 a 0.80 y el borroso
+(08) 0.01. Con los de la versión anterior: nítidos 0.78 a 2.06, 0.25 ampliados al triple y
+0.80 en JPEG calidad 60; con desenfoque gaussiano de 1.0 px, 0.24; de 1.4 px, 0.07.
 """
 
 import io
