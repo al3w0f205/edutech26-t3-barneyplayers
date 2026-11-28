@@ -74,6 +74,12 @@ def _precalentar_panel() -> None:
     threading.Thread(target=panel.panel_rector, daemon=True).start()
 
 
+# Simulaciones de políticas de planes: router aparte (api_simulaciones.py)
+from .api_simulaciones import router as _router_simulaciones  # noqa: E402
+
+app.include_router(_router_simulaciones)
+
+
 class Pension(BaseModel):
     codigo_estudiante: str
     mes: str  # AAAA-MM

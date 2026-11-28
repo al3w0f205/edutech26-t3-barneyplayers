@@ -15,7 +15,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Any
 
-from . import predict, train
+from . import politica_planes, predict, train
 from . import proyeccion as proy
 
 # Benchmarks externos (docs/ml/investigacion.md §1)
@@ -50,6 +50,22 @@ def _calcular(version: str, simulaciones: int) -> dict[str, Any]:
             "beneficio_neto_usd": r["beneficio_neto_usd"],
             "conviene": Decimal(r["beneficio_neto_usd"]) > 0,
         }
+    planes = politica_planes.simular_planes(0.20, detalle=0)
+    escenarios["planes_top20"] = {
+        "politica": {
+            "cobertura": ["20 % con más riesgo"],
+            "canal": "plan_de_pagos",
+            "descuento": 0.0,
+            "efecto": planes["supuestos"]["efecto_preventivo"],
+            "costo_contacto": 0.0,
+            "aceptacion": planes["supuestos"]["aceptacion"],
+            "familias_ofrecidas": planes["familias_ofrecidas"],
+        },
+        "usd_recuperados": planes["usd_recuperados"],
+        "costo_usd": planes["costo_usd"],
+        "beneficio_neto_usd": planes["beneficio_neto_usd"],
+        "conviene": planes["conviene"],
+    }
     mejor = max(escenarios, key=lambda k: Decimal(escenarios[k]["beneficio_neto_usd"]))
     top = predict.scorear(capacidad=10)
     top = top[top["contactar"]].sort_values("prioridad")
