@@ -15,6 +15,7 @@ import hashlib
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -315,6 +316,50 @@ def en_grupo_control(representante: str, pct: float = 0.20, semilla: str = "edum
         raise ValueError("PCT_INVALIDO")
     h = hashlib.sha256(f"{semilla}:{representante}".encode()).digest()
     return int.from_bytes(h[:8], "big") / 2**64 < pct
+
+
+def fecha_contacto(
+    mes_objetivo: str, nivel_familia: str, feriados: Sequence[date] = (), dias_antes: int = 2
+) -> date | None:
+    """Fecha para el recordatorio preventivo del mes (vencimiento: día `DIA_LIMITE`).
+
+    La evidencia de recordatorios de pago favorece enviarlos 1–3 días antes del vencimiento
+    (investigacion.md §2). Respeta POLITICA_CONTACTO: solo lunes a viernes y fuera de feriados
+    (el backend pasa el calendario oficial de feriados). VERDE no recibe contacto preventivo.
+    """
+    if nivel_familia == NIVEL_VERDE:
+        return None
+    anio, mes = map(int, mes_objetivo.split("-"))
+    d = date(anio, mes, DIA_LIMITE) - timedelta(days=dias_antes)
+    feriados_set = set(feriados)
+    while d.weekday() >= 5 or d in feriados_set:  # retrocede hasta un día hábil
+        d -= timedelta(days=1)
+    return d
+
+
+def plantilla_mensaje(
+    ev: Evaluacion, valor_mensual: Decimal, nombre_contacto: str, colegio: str, fecha_limite: str, meta: str | None
+) -> str:
+    """Borrador del recordatorio con lo que la evidencia muestra que funciona.
+
+    Lleva el nombre de una persona, la fecha y el monto concretos, y una salida (convenio).
+    No incluye amenazas, recargos no verificados ni menciones al estudiante (LODC art. 49,
+    Reglamento LOEI). El LLM del backend puede reformularlo, pero sin cambiar montos ni fechas.
+    """
+    monto = valor_mensual.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    base = (
+        f"Hola, le saluda {nombre_contacto}, de colecturía de {colegio}. Le recordamos que la pensión "
+        f"de USD {monto} vence el {fecha_limite}."
+    )
+    if ev.revision_humana or ev.nivel == NIVEL_ROJO:
+        return (
+            f"{base} Sabemos que a veces el mes se complica: si lo necesita, podemos acordar un plan "
+            f"de pago. Respóndanos este mensaje y lo coordinamos con usted."
+        )
+    if ev.nivel == NIVEL_AMARILLO:
+        extra = f" {meta}" if meta else ""
+        return f"{base} Pagar a tiempo mantiene su cuenta al día.{extra} Gracias por su puntualidad."
+    return f"{base} Gracias por mantenerse al día."
 
 
 def debe_alertar(nivel_anterior: str | None, nivel_nuevo: str) -> bool:
