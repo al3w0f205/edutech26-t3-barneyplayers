@@ -54,6 +54,9 @@ export interface PlanView {
   state: string
   source: string
   total: string
+  paid: string
+  pending: string
+  accepted_at: string | null
   rationale: Record<string, string>
   created_at: string
   installments: { due_date: string; amount: string; state: string }[]

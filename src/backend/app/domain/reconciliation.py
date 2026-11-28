@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -32,6 +33,11 @@ class MatchDecision:
     movement_id: UUID | None = None
 
 
+def reference_key(reference: str) -> str:
+    """Quita solo el formato (espacios, puntos, guiones, mayúsculas); no corrige caracteres."""
+    return re.sub(r"[\s.\-]", "", reference).upper()
+
+
 def decide_match(
     extraction: Extraction,
     candidates: list[Candidate],
@@ -52,7 +58,10 @@ def decide_match(
     ):
         return MatchDecision("NEEDS_REVIEW", ("LOW_CONFIDENCE",))
     matching_reference = [
-        c for c in candidates if c.bank == extraction.bank and c.reference == extraction.reference
+        c
+        for c in candidates
+        if c.bank == extraction.bank
+        and reference_key(c.reference) == reference_key(extraction.reference)
     ]
     if not matching_reference:
         return MatchDecision("PENDING_STATEMENT", ("NO_BANK_MOVEMENT",))

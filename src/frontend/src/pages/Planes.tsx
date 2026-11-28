@@ -81,6 +81,10 @@ export function Planes() {
             <span className="chip chip-outline">{PLAN_SOURCES[plan.source] ?? plan.source}</span>
           </h2>
           <div className="card-body stack">
+            <p>
+              Falta {money(plan.pending)} de {money(plan.total)}.
+              {plan.accepted_at && ' La familia lo aceptó.'}
+            </p>
             {plan.rationale.descripcion && <p>{plan.rationale.descripcion}</p>}
             {plan.rationale.justificacion && <p className="muted">{plan.rationale.justificacion}</p>}
             <div className="table-wrap">

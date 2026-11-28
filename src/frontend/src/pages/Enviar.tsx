@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { request } from '../api/http'
 import type { ReceiptStatus } from '../api/types'
 import { FamilyChat } from '../components/FamilyChat'
+import { FamilyPlans } from '../components/FamilyPlans'
 import { PaymentConfirmation } from '../components/PaymentConfirmation'
 import { ErrorNote, Logo, StateChip } from '../components/ui'
 import { uuid } from '../lib/id'
@@ -24,6 +25,9 @@ export function Enviar() {
       <main className="stack">
         <h1>Enviar comprobante</h1>
         {session ? <Upload staff={staff} /> : <Access onSubmit={loginGuardian} />}
+        {session?.mode === 'live' && session.role === 'GUARDIAN' && session.familyId && (
+          <FamilyPlans familyId={session.familyId} />
+        )}
         {session?.mode === 'live' && session.role === 'GUARDIAN' && <FamilyChat />}
         <section className="card card-body">
           <h2>Qué pasa después</h2>
@@ -93,6 +97,7 @@ function Upload({ staff }: { staff: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const [problem, setProblem] = useState('')
+  const [consent, setConsent] = useState(false)
   const key = useRef(uuid())
   const changed = () => {
     key.current = uuid()
@@ -182,6 +187,15 @@ function Upload({ staff }: { staff: boolean }) {
         <input type="file" required accept="image/png,image/jpeg,application/pdf" onChange={(e) => { setFile(e.target.files?.[0]); changed() }} />
         <small>Máximo 10 MB.</small>
       </label>
+      <label className="check">
+        <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <span>
+          {staff
+            ? 'La familia autorizó usar los datos de este comprobante para registrar su pago.'
+            : 'Autorizo usar los datos de este comprobante para registrar mi pago.'}
+        </span>
+      </label>
+      <p className="muted">La imagen se elimina a los 30 días de resuelto el comprobante.</p>
       {problem && (
         <p className="note note-error" role="alert">
           {problem}

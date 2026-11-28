@@ -12,7 +12,14 @@ from app.domain.collections import (
     needs_preventive_reminder,
 )
 from app.domain.ml_history import ChargeRow, build_history
-from app.domain.payment_plans import PlanRules, cover_charges, ml_plan_shape, split_amount
+from app.domain.payment_plans import (
+    PlanRules,
+    cover_charges,
+    ml_plan_shape,
+    plan_progress,
+    split_amount,
+)
+from app.domain.reconciliation import reference_key
 from app.domain.service_blocks import classify_service
 
 RULES = PlanRules(max_installments=6, min_down_payment_pct=Decimal("10"), due_day=10)
@@ -106,3 +113,20 @@ def test_only_non_academic_services_can_be_blocked() -> None:
     assert classify_service("AULA_VIRTUAL") == "ACADEMIC"
     assert classify_service("Notas") == "ACADEMIC"
     assert classify_service("PISCINA") == "UNKNOWN"
+
+
+def test_reference_key_ignores_format_only() -> None:
+    assert reference_key("trx-2026 0200") == reference_key("TRX20260200")
+    assert reference_key("TRX-20260200") != reference_key("TRX-2026020O")
+
+
+def test_plan_progress_discounts_payments_in_order() -> None:
+    progress = plan_progress(
+        [("a", Decimal("370.00")), ("b", Decimal("370.04"))],
+        {"a": Decimal("370.00"), "b": Decimal("370.00")},
+        (Decimal("370.02"), Decimal("370.02")),
+    )
+    assert (progress.paid, progress.pending) == (Decimal("0.04"), Decimal("740.00"))
+    assert progress.installment_pending == (Decimal("369.98"), Decimal("370.02"))
+    settled = plan_progress([("a", Decimal("10.00"))], {}, (Decimal("10.00"),))
+    assert settled.pending == Decimal("0.00") and settled.paid == Decimal("10.00")

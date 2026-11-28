@@ -892,3 +892,6 @@ input[type='range'] { padding: 0; border: 0; box-shadow: none; accent-color: var
 .scenario strong { font-size: var(--em-texto-20); }
 .scenario-best { border: 2px solid var(--em-grafito); }
 .loss { color: var(--em-rechazo); }
+
+.check { display: flex; align-items: center; gap: var(--em-esp-1); min-height: var(--em-alto-control); }
+.check input { flex: none; width: 20px; height: 20px; min-height: 20px; accent-color: var(--em-grafito); }
