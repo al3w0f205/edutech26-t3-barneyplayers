@@ -17,6 +17,7 @@ import asyncio
 import hashlib
 from datetime import datetime
 from pathlib import Path
+from uuid import NAMESPACE_DNS, uuid5
 
 from sqlalchemy import select
 
@@ -27,9 +28,10 @@ from app.models.tables import Student
 from app.services.collections import run_collections
 from app.services.receipts import submit_receipt
 from app.services.statements import import_statement
-from scripts.seed import SCHOOL_ID
 
 DATA = Path("/data")
+# Mismo colegio sintético que crea scripts.seed (sin importarlo: calcula rutas al cargar)
+SCHOOL_ID = uuid5(NAMESPACE_DNS, "edumatch-demo-school")
 
 # Comprobante -> estudiantes que declara el representante (la familia sale del estudiante)
 RECEIPTS = (
