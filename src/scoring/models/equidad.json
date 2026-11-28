@@ -1,0 +1,105 @@
+{
+  "global": {
+    "n": 408,
+    "tasa_real": 0.162,
+    "prob_media": 0.177,
+    "pct_marcadas": 0.238,
+    "recall": 0.53,
+    "falsas_alarmas": 0.181
+  },
+  "grupos": {
+    "genero": {
+      "F": {
+        "n": 170,
+        "tasa_real": 0.176,
+        "prob_media": 0.178,
+        "pct_marcadas": 0.241,
+        "recall": 0.633,
+        "falsas_alarmas": 0.157
+      },
+      "M": {
+        "n": 168,
+        "tasa_real": 0.143,
+        "prob_media": 0.168,
+        "pct_marcadas": 0.226,
+        "recall": 0.417,
+        "falsas_alarmas": 0.194
+      },
+      "X": {
+        "n": 34,
+        "tasa_real": 0.059,
+        "prob_media": 0.131,
+        "pct_marcadas": 0.059,
+        "recall": 0.0,
+        "falsas_alarmas": 0.062
+      },
+      "mixto": {
+        "n": 36,
+        "tasa_real": 0.278,
+        "prob_media": 0.257,
+        "pct_marcadas": 0.444,
+        "recall": 0.6,
+        "falsas_alarmas": 0.385
+      }
+    },
+    "nee": {
+      "con_NEE": {
+        "n": 178,
+        "tasa_real": 0.163,
+        "prob_media": 0.182,
+        "pct_marcadas": 0.23,
+        "recall": 0.483,
+        "falsas_alarmas": 0.181
+      },
+      "sin_NEE": {
+        "n": 230,
+        "tasa_real": 0.161,
+        "prob_media": 0.173,
+        "pct_marcadas": 0.243,
+        "recall": 0.568,
+        "falsas_alarmas": 0.181
+      }
+    },
+    "beca": {
+      "beca_10": {
+        "n": 68,
+        "tasa_real": 0.147,
+        "prob_media": 0.17,
+        "pct_marcadas": 0.206,
+        "recall": 0.4,
+        "falsas_alarmas": 0.172
+      },
+      "beca_25": {
+        "n": 60,
+        "tasa_real": 0.133,
+        "prob_media": 0.194,
+        "pct_marcadas": 0.233,
+        "recall": 0.75,
+        "falsas_alarmas": 0.154
+      },
+      "beca_50": {
+        "n": 46,
+        "tasa_real": 0.174,
+        "prob_media": 0.204,
+        "pct_marcadas": 0.37,
+        "recall": 0.5,
+        "falsas_alarmas": 0.342
+      },
+      "sin_beca": {
+        "n": 234,
+        "tasa_real": 0.171,
+        "prob_media": 0.169,
+        "pct_marcadas": 0.222,
+        "recall": 0.525,
+        "falsas_alarmas": 0.16
+      }
+    }
+  },
+  "alertas": [
+    "genero=X: sobrestima el riesgo en 103%",
+    "genero=mixto: falsas alarmas 38%",
+    "beca=beca_25: sobrestima el riesgo en 34%",
+    "beca=beca_50: falsas alarmas 34%"
+  ],
+  "nota": "Atributos usados solo para auditar; el modelo no los recibe. Grupos con menos de 20 casos no se reportan. Muestras pequeñas: diferencias < 10 puntos no son concluyentes."
+}
