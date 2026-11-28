@@ -1,7 +1,7 @@
 # EduMatch · Infraestructura (Docker Compose)
 #
 # Base (siempre):   postgres · n8n · caddy
-# Por perfil:       backend · frontend · scoring (ML) · tunnel (Cloudflare)
+# Por perfil:       backend · frontend · scoring (ML) · mail (Mailpit) · tunnel (Cloudflare)
 #
 #   docker compose up -d                                    # solo infraestructura base
 #   docker compose --profile backend --profile frontend --profile scoring up -d --build
@@ -47,6 +47,11 @@ x-backend-runtime: &backend-runtime
     STAFF_MFA_REQUIRED: ${STAFF_MFA_REQUIRED:-false}
     STAFF_MFA_ENCRYPTION_KEY: ${STAFF_MFA_ENCRYPTION_KEY:-}
     DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    # Fecha de negocio fija para la demo (dataset a enero 2026); vacía = hoy
+    BUSINESS_DATE: ${BUSINESS_DATE:-}
+    SCHOOL_DISPLAY_NAME: ${SCHOOL_DISPLAY_NAME:-la institución}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
     SMTP_HOST: ${SMTP_HOST:-}
     SMTP_PORT: ${SMTP_PORT:-587}
     SMTP_USER: ${SMTP_USER:-}
@@ -226,6 +231,21 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    networks: [internal]
+    logging: *default-logging
+
+  # Buzón de prueba: captura los correos del backend para mostrarlos en la demo
+  # (SMTP_HOST=mailpit, SMTP_PORT=1025, SMTP_STARTTLS=false). UI en /correo, con usuario.
+  mailpit:
+    profiles: [mail]
+    image: axllent/mailpit:v1.33.1
+    restart: unless-stopped
+    environment:
+      MP_WEBROOT: /correo/
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:-}
+      MP_MAX_MESSAGES: 2000
+      TZ: America/Guayaquil
+    expose: ["1025", "8025"]
     networks: [internal]
     logging: *default-logging
 

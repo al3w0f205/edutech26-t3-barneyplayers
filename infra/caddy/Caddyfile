@@ -59,6 +59,11 @@
 		import to_backend
 	}
 
+	# Buzón de correos de prueba (perfil mail); Mailpit pide usuario (MAILPIT_UI_AUTH)
+	handle /correo* {
+		reverse_proxy mailpit:8025
+	}
+
 	# Scoring solo por la red interna; dirección lo consulta a través del backend
 	handle_path /scoring/* {
 		respond 404
