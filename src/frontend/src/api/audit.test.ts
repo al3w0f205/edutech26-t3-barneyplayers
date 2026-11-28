@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { auditPageCsv, auditQuery, EMPTY_AUDIT_FILTERS } from './audit'
+import { actorLabel, auditQuery, EMPTY_AUDIT_FILTERS } from './audit'
 
 describe('bitácora del colegio', () => {
-  it('envía filtros y página sin incluir campos vacíos', () => {
-    const params = new URLSearchParams(auditQuery({
-      ...EMPTY_AUDIT_FILTERS, entity: 'receipt', actor: ' sistema ', from: '2026-01-01',
-    }, 2))
-    expect(Object.fromEntries(params)).toEqual({
-      page: '2', page_size: '25', entity: 'receipt', actor: 'sistema', from: '2026-01-01',
-    })
+  it('usa los nombres del backend y omite filtros vacíos', () => {
+    const params = new URLSearchParams(
+      auditQuery({ ...EMPTY_AUDIT_FILTERS, entity: 'receipt', actor: ' system ', from: '2026-01-01' }),
+    )
+    expect(Object.fromEntries(params)).toEqual({ limit: '50', entity: 'receipt', actor: 'system', desde: '2026-01-01' })
   })
 
-  it('escapa fórmulas y comillas al exportar la página', () => {
-    const csv = auditPageCsv([{
-      id: '1', created_at: '2026-01-28T16:05:00Z', entity: 'receipt', entity_id: 'abc',
-      action: 'state_changed', old_state: null, new_state: 'MATCHED', actor: '=HYPERLINK("bad")',
-    }])
-    expect(csv).toContain('"\'=HYPERLINK(""bad"")"')
-    expect(csv).toContain('"MATCHED"')
+  it('continúa con el cursor que devolvió el backend', () => {
+    const params = new URLSearchParams(auditQuery({ ...EMPTY_AUDIT_FILTERS, to: '2026-01-31' }, 'abc=='))
+    expect(params.get('hasta')).toBe('2026-01-31')
+    expect(params.get('cursor')).toBe('abc==')
+  })
+
+  it('traduce el actor sin perder valores desconocidos', () => {
+    expect(actorLabel('COLECTURIA')).toBe('Colecturía')
+    expect(actorLabel('Sistema')).toBe('Sistema')
+    expect(actorLabel('Usuario')).toBe('Usuario')
   })
 })

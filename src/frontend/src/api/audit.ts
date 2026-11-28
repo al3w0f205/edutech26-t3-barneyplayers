@@ -1,8 +1,8 @@
-import { request } from './http'
+import { ApiError, request, token } from './http'
 
+/** Contrato del backend: src/backend/app/api/v1/audit.py y docs/backend/bank-audit-and-collections.md. */
 export interface AuditFilters {
   entity: string
-  entityId: string
   actor: string
   action: string
   from: string
@@ -11,59 +11,116 @@ export interface AuditFilters {
 
 export interface AuditEvent {
   id: string
-  created_at: string
+  /** Fecha y hora con zona de Guayaquil. */
+  at: string
+  /** Rol, "Sistema" o "Usuario". */
+  actor: string
   entity: string
   entity_id: string
   action: string
   old_state: string | null
   new_state: string | null
-  actor: string | null
+  summary: string
 }
 
 export interface AuditPage {
   items: AuditEvent[]
-  total: number
-  page: number
-  page_size: number
+  next_cursor: string | null
 }
 
-export const EMPTY_AUDIT_FILTERS: AuditFilters = {
-  entity: '', entityId: '', actor: '', action: '', from: '', to: '',
+export const EMPTY_AUDIT_FILTERS: AuditFilters = { entity: '', actor: '', action: '', from: '', to: '' }
+
+export const PAGE_SIZE = 50
+
+export const ENTITIES: Record<string, string> = {
+  receipt: 'Comprobante',
+  payment: 'Pago',
+  payment_plan: 'Plan de pago',
+  risk_assessment: 'Evaluación de riesgo',
+  bank_statement: 'Extracto',
+  promise: 'Promesa de pago',
+  service_block: 'Servicio',
+  outbox_event: 'Aviso',
+  family: 'Familia',
 }
 
-/** Contrato solicitado al backend en docs/frontend/pedidos-al-equipo.md. */
-export function auditQuery(filters: AuditFilters, page: number): string {
-  const params = new URLSearchParams({ page: String(page), page_size: '25' })
+export const ACTIONS: Record<string, string> = {
+  received: 'Recibido',
+  state_changed: 'Cambio de estado',
+  detector_evaluated: 'Revisado por el detector',
+  imported: 'Importado',
+  created: 'Creado',
+  blocked: 'Servicio suspendido',
+  unblocked: 'Servicio reactivado',
+  retried: 'Reintento de aviso',
+}
+
+export const ACTORS: Record<string, string> = {
+  system: 'Sistema',
+  ADMIN: 'Administración',
+  COLECTURIA: 'Colecturía',
+  DIRECCION: 'Dirección',
+}
+
+/** Nombre visible del actor que devuelve el backend. */
+export function actorLabel(actor: string): string {
+  return ACTORS[actor] ?? actor
+}
+
+/** Solo envía los filtros con valor; el backend usa `desde` y `hasta` en hora de Guayaquil. */
+export function auditQuery(filters: AuditFilters, cursor?: string | null): string {
+  const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
   const fields = {
     entity: filters.entity,
-    entity_id: filters.entityId,
     actor: filters.actor,
     action: filters.action,
-    from: filters.from,
-    to: filters.to,
+    desde: filters.from,
+    hasta: filters.to,
   }
   for (const [name, value] of Object.entries(fields)) {
     if (value.trim()) params.set(name, value.trim())
   }
+  if (cursor) params.set('cursor', cursor)
+  return params.toString()
+}
+
+function exportQuery(filters: AuditFilters, format: 'csv' | 'xlsx'): string {
+  const params = new URLSearchParams(auditQuery(filters))
+  params.delete('limit')
+  params.set('formato', format)
   return params.toString()
 }
 
 export const audit = {
-  list: (filters: AuditFilters, page: number, signal?: AbortSignal) =>
-    request<AuditPage>(`/audit?${auditQuery(filters, page)}`, { signal }),
-}
+  list: (filters: AuditFilters, cursor: string | null, signal?: AbortSignal) =>
+    request<AuditPage>(`/audit?${auditQuery(filters, cursor)}`, { signal }),
 
-function csvCell(value: string): string {
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value
-  return `"${safe.replaceAll('"', '""')}"`
-}
+  timeline: (entity: string, id: string, signal?: AbortSignal) =>
+    request<AuditPage>(`/audit/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`, { signal }),
 
-/** Exporta únicamente los registros visibles, sin consultar páginas no cargadas. */
-export function auditPageCsv(items: AuditEvent[]): string {
-  const columns = ['Fecha y hora', 'Entidad', 'ID', 'Acción', 'Estado anterior', 'Estado nuevo', 'Actor']
-  const rows = items.map((event) => [
-    event.created_at, event.entity, event.entity_id, event.action,
-    event.old_state ?? '', event.new_state ?? '', event.actor ?? '',
-  ])
-  return '\uFEFF' + [columns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
+  /** Descarga desde el backend (hasta 5000 filas, con fórmulas escapadas) y la guarda como archivo. */
+  async download(filters: AuditFilters, format: 'csv' | 'xlsx'): Promise<void> {
+    const headers: Record<string, string> = {}
+    const current = token.get()
+    if (current) headers.Authorization = `Bearer ${current}`
+    let response: Response
+    try {
+      response = await fetch(`/api/v1/audit/export?${exportQuery(filters, format)}`, {
+        credentials: 'same-origin',
+        headers,
+      })
+    } catch {
+      throw new ApiError('NETWORK_ERROR', 0)
+    }
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { code?: string } | null
+      throw new ApiError(body?.code ?? `HTTP_${response.status}`, response.status)
+    }
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `bitacora.${format}`
+    link.click()
+    URL.revokeObjectURL(url)
+  },
 }

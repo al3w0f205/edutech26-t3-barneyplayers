@@ -4,3 +4,6 @@
 .audit-actions { margin-top: var(--em-esp-3); }
 .audit-pagination { justify-content: flex-end; padding: var(--em-esp-2) var(--em-esp-3); border-top: 1px solid var(--em-divisor); }
 .audit-id { display: block; color: var(--em-texto-secundario); font-size: var(--em-texto-13); overflow-wrap: anywhere; }
+.audit-filter-grid select { min-height: var(--em-alto-control); }
+tr.audit-open { background: var(--em-superficie-suave); }
+.audit-timeline-head { display: flex; align-items: center; justify-content: space-between; gap: var(--em-esp-2); padding-right: var(--em-esp-3); }
