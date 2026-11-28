@@ -17,7 +17,7 @@ Probado en local contra el backend de `main` con `BUSINESS_DATE=2026-01-28`.
 
 - Panel de dirección con caja proyectada y simulador (`feat/panel-rector`).
 - Barra lateral con indicador (`feat/animaciones`).
-- Vista de bitácora con filtros, paginación y exportación de la página visible. Muestra el estado pendiente cuando `/audit` responde 404.
+- Vista de bitácora con filtros, paginación por cursor y exportación completa. Muestra el estado pendiente cuando `/audit` responde 404.
 
 ## Pendiente
 

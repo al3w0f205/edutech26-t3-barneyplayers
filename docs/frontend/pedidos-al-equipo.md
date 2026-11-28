@@ -12,4 +12,4 @@ El frontend se construye con lo que el backend ya ofrece. Esta lista solo incluy
 
 Contrato del panel de dirección: `docs/ml/panel-rector.md`.
 
-Para conectar la pantalla de bitácora, el frontend espera `GET /api/v1/audit` con `page` (desde 1), `page_size` (25) y filtros opcionales `entity`, `entity_id`, `actor`, `action`, `from`, `to`. La respuesta esperada es `{ "items": [...], "total": 0, "page": 1, "page_size": 25 }`. Cada evento incluye `id`, `created_at` (UTC), `entity`, `entity_id`, `action`, `old_state`, `new_state` y `actor`. El backend debe tomar el colegio de la sesión y limitar el acceso a `DIRECCION` y `ADMIN`.
+La vista se adaptó al contrato de backend en desarrollo: `GET /api/v1/audit` con `limit=25`, `cursor` y filtros opcionales `entity`, `entity_id`, `actor`, `action`, `desde`, `hasta`; respuesta `{ "items": [...], "next_cursor": null }`. Cada evento trae `id`, `cuando`, `quien`, `entity`, `entity_id`, `action`, `old_state`, `new_state` y `summary`. La exportación completa de los filtros usa `GET /api/v1/audit/export?format=csv`. Falta publicar y probar ese backend; el colegio sale de la sesión y solo acceden `DIRECCION` y `ADMIN`.
