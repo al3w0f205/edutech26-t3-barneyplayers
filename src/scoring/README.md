@@ -1,5 +1,7 @@
 # Servicio de Scoring de Mora (EduMatch · capa 2)
 
+> Ficha completa del modelo (qué predice, métricas, equidad, límites): [`MODEL_CARD.md`](MODEL_CARD.md)
+
 Score de riesgo explicable por familia (`REP-###`): probabilidad de pagar después del día 10 o
 quedar vencida el **próximo mes**, semáforo verde/amarillo/rojo, factores y acción sugerida. Sin LLM.
 
@@ -79,9 +81,12 @@ if debe_alertar(nivel_guardado, ev.nivel):  # solo si el riesgo SUBE
     ...  # outbox -> evento risk.alert a n8n
 ```
 
+`ev` incluye además `prob_no_pago` (modelo de no pago, para caja) y `confianza`
+(`BAJA` ≤ 2 meses de historial, `MEDIA` 3–4, `ALTA` ≥ 5).
+
 Códigos de razón estables: `PAGOS_TARDIOS`, `MESES_VENCIDOS`, `TENDENCIA_CRECIENTE`,
 `ULTIMO_MES_ATRASADO`, `PAGO_AL_LIMITE`, `PROMESA_INCUMPLIDA`, `ABONO_PARCIAL`,
-`VARIOS_HERMANOS`, `HISTORIAL_PUNTUAL`. Guardar `modelo_version`
+`VARIOS_HERMANOS`, `HISTORIAL_CORTO`, `HISTORIAL_PUNTUAL`. Guardar `modelo_version`
 en `RISK_ASSESSMENT` para auditar qué modelo calculó cada score.
 
 Un `MesFamilia` es un mes **cerrado**: `tardio` = alguna pensión pagada después del día 10;
@@ -105,6 +110,8 @@ Docker: `docker build -f src/scoring/Dockerfile -t edumatch-scoring .` → puert
 | GET | `/scores?semaforo=rojo` | todas las familias (filtro opcional) |
 | GET | `/scores/{REP-###}` | una familia (chatbot / panel) |
 | GET | `/riesgo/top?n=10` | "¿qué familias están en riesgo esta semana?" (n = capacidad de colecturía) |
+| GET | `/proyeccion/meses?n_meses=5` | recaudo esperado feb–jun con rango 90 % (Monte Carlo) |
+| GET | `/roi?capacidad=25&efectividad=0.3` | USD de no pago evitados vs. contactar al azar |
 | GET | `/equidad` | auditoría de equidad por género, NEE y beca |
 | GET | `/proyeccion` | proyección de recaudo del mes para dirección |
 | POST | `/recalcular` | recalcula con el historial conciliado `{pensiones:[{codigo_estudiante, mes, valor, estado, fecha_pago}]}` |
