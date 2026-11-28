@@ -56,3 +56,23 @@ async def test_policy_simulation_is_for_direction_only_and_validates_input() -> 
         assert await get("DIRECCION", "?descuento=0.5") == 422
         assert await get("DIRECCION", "?cobertura=AZUL") == 422
         assert await get("DIRECCION") == 404  # no es el colegio de la demo
+
+
+@pytest.mark.asyncio
+async def test_plan_simulation_is_for_direction_only_and_validates_input() -> None:
+    school = uuid4()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/reports"
+    ) as client:
+
+        async def get(role: str, query: str = "") -> int:
+            token = create_token(Principal(uuid4(), school, role))
+            response = await client.get(
+                f"/plan-simulation{query}", headers={"Authorization": f"Bearer {token}"}
+            )
+            return response.status_code
+
+        assert await get("COLECTURIA") == 403
+        assert await get("DIRECCION", "?pct=0.9") == 422
+        assert await get("DIRECCION", "?aceptacion=0") == 422
+        assert await get("DIRECCION") == 404  # no es el colegio de la demo

@@ -51,6 +51,22 @@ export interface Simulation {
   nota: string
 }
 
+export interface PlanSimulation {
+  familias_ofrecidas: number
+  familias_candidatas: number
+  sin_plan_necesario: number
+  aceptan_esperadas: number
+  planes_por_tipo: Record<string, number>
+  deuda_vencida_en_juego_usd: string
+  usd_recuperados: string
+  de_deuda_vencida_usd: string
+  de_no_pagos_futuros_evitados_usd: string
+  costo_usd: string
+  beneficio_neto_usd: string
+  conviene: boolean
+  supuestos: { nota: string }
+}
+
 export const rector = {
   panel: async () => (await request<{ scoring: RectorPanel | null }>('/reports/rector-panel')).scoring,
   simulate: (policy: Policy) =>
@@ -60,6 +76,14 @@ export const rector = {
         canal: policy.channel,
         descuento: String(policy.discount / 100),
         efectividad: String(policy.effectiveness / 100),
+      })}`,
+    ),
+  /** `share` y `acceptance` en porcentaje (20 = 20 %). */
+  simulatePlans: (share: number, acceptance: number) =>
+    request<PlanSimulation>(
+      `/reports/plan-simulation?${new URLSearchParams({
+        pct: String(share / 100),
+        aceptacion: String(acceptance / 100),
       })}`,
     ),
 }

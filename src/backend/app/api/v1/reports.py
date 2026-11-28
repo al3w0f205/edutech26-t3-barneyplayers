@@ -62,6 +62,19 @@ async def policy_simulation(
     return await scoring_request("GET", f"/simular-politica?{query}", timeout=45)
 
 
+@router.get("/plan-simulation")
+async def plan_simulation(
+    pct: float = Query(default=0.2, ge=0.05, le=0.5),
+    aceptacion: float = Query(default=0.5, ge=0.1, le=0.9),
+    principal: Principal = Depends(require_roles("DIRECCION", "ADMIN")),
+) -> object:
+    """Planes de pago al `pct` de familias con más riesgo. Es una estimación: no crea planes."""
+    if str(principal.school_id) != get_settings().scoring_demo_school_id:
+        raise AppError(404, "SIMULATION_UNAVAILABLE", "No hay simulador para este colegio")
+    query = urlencode({"pct": pct, "aceptacion": aceptacion})
+    return await scoring_request("GET", f"/simular-planes?{query}", timeout=20)
+
+
 MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
 
 

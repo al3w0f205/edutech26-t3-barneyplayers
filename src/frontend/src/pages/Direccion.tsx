@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { rector, type CashMonth, type Policy, type RectorPanel, type Simulation } from '../api/rector'
+import { rector, type CashMonth, type PlanSimulation, type Policy, type RectorPanel, type Simulation } from '../api/rector'
 import { MotionCard } from '../components/motion'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading } from '../components/ui'
@@ -12,6 +12,12 @@ const SCENARIOS: Record<string, string> = {
   whatsapp_todos: 'WhatsApp a todas las familias',
   llamada_rojos: 'Llamada a nivel alto',
   descuento_3pct_amarillo_rojo: 'Descuento del 3 % a nivel medio y alto',
+  planes_top20: 'Plan de pagos al 20 % con más riesgo',
+}
+const PLAN_TYPES: Record<string, string> = {
+  PAGO_DIVIDIDO: 'pago dividido',
+  QUINCENAL: 'quincenal',
+  REGULARIZACION: 'regularización de deuda',
 }
 const LEVELS: [string, string][] = [
   ['VERDE', 'Nivel bajo'],
@@ -108,6 +114,8 @@ function Panel({ data }: { data: RectorPanel }) {
       </section>
 
       <Simulator />
+
+      <PlanSimulator />
 
       <section className="card">
         <h2 className="card-title">Familias que conviene acompañar</h2>
@@ -272,6 +280,81 @@ function Simulator() {
                 Recupera {money(result.usd_recuperados)}, cuesta {money(result.costo_usd)}
               </small>
               <small>{result.nota}</small>
+            </div>
+          )}
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function PlanSimulator() {
+  const [share, setShare] = useState(20)
+  const [acceptance, setAcceptance] = useState(50)
+  const [result, setResult] = useState<PlanSimulation>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+
+  function change(next: () => void) {
+    next()
+    setResult(undefined)
+    setError(undefined)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(undefined)
+    try {
+      setResult(await rector.simulatePlans(share, acceptance))
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const types = result
+    ? Object.entries(result.planes_por_tipo)
+        .map(([type, count]) => `${count} de ${PLAN_TYPES[type] ?? type.toLowerCase()}`)
+        .join(', ')
+    : ''
+
+  return (
+    <section className="card">
+      <h2 className="card-title">Simulador de planes de pago</h2>
+      <form className="card-body stack" onSubmit={submit}>
+        <fieldset className="sim-grid" disabled={busy}>
+          <label className="field">
+            Familias con más riesgo a las que se ofrece: {share} %
+            <input type="range" min="5" max="50" step="5" value={share} onChange={(e) => change(() => setShare(Number(e.target.value)))} />
+          </label>
+          <label className="field">
+            Familias que aceptan el plan: {acceptance} %
+            <input type="range" min="10" max="90" step="10" value={acceptance} onChange={(e) => change(() => setAcceptance(Number(e.target.value)))} />
+            <small>Supuesto a validar en el piloto.</small>
+          </label>
+        </fieldset>
+        <button className="button fit" disabled={busy}>
+          {busy ? 'Calculando' : 'Simular planes'}
+        </button>
+        {error !== undefined && <ErrorNote error={error} />}
+        <div role="status">
+          {result && (
+            <div className="scenario">
+              <span>Beneficio neto estimado</span>
+              <strong className={result.conviene ? undefined : 'loss'}>{money(result.beneficio_neto_usd)}</strong>
+              <small>
+                Recupera {money(result.usd_recuperados)} ({money(result.de_deuda_vencida_usd)} de deuda vencida y{' '}
+                {money(result.de_no_pagos_futuros_evitados_usd)} de atrasos evitados), cuesta {money(result.costo_usd)}
+              </small>
+              <small>
+                Se ofrece a {result.familias_ofrecidas} familias{types && ` (${types})`}; se espera que acepten{' '}
+                {result.aceptan_esperadas.toLocaleString('es-EC')}. {result.sin_plan_necesario > 0 &&
+                  `${result.sin_plan_necesario} no necesitan plan. `}
+                Deuda vencida en juego: {money(result.deuda_vencida_en_juego_usd)}.
+              </small>
+              <small>{result.supuestos.nota}</small>
             </div>
           )}
         </div>
