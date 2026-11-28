@@ -21,6 +21,7 @@ import json
 import random
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
@@ -34,7 +35,7 @@ HOY = "2026-01-29"
 ANCHO, ALTO = 640, 900
 
 
-def _fuente(t: int) -> ImageFont.ImageFont:
+def _fuente(t: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=t)
 
 
@@ -85,7 +86,7 @@ def _recortar(datos: bytes) -> bytes:
     return _jpeg(img, calidad=80)
 
 
-def _comprobante(row: dict, datos: bytes, subido: str, **override) -> cp.Comprobante:
+def _comprobante(row: dict[str, Any], datos: bytes, subido: str, **override: Any) -> cp.Comprobante:
     f = forense.analizar(datos)
     campos = {
         "banco": row["banco"],
@@ -101,16 +102,18 @@ def _comprobante(row: dict, datos: bytes, subido: str, **override) -> cp.Comprob
     return cp.Comprobante(**campos)
 
 
-def generar_y_evaluar(semilla: int = 7) -> dict:
+def generar_y_evaluar(semilla: int = 7) -> dict[str, Any]:
     rng = random.Random(semilla)
-    d1 = pd.read_csv(ROOT / "data" / "extracto_bancario_dia1.csv").to_dict("records")
-    d2 = pd.read_csv(ROOT / "data" / "extracto_bancario_dia2.csv").to_dict("records")
+    d1: list[dict[str, Any]] = pd.read_csv(ROOT / "data" / "extracto_bancario_dia1.csv").to_dict("records")  # type: ignore[assignment]
+    d2: list[dict[str, Any]] = pd.read_csv(ROOT / "data" / "extracto_bancario_dia2.csv").to_dict("records")  # type: ignore[assignment]
     extracto = tuple(cp.Movimiento(r["banco"], r["referencia"], r["fecha"], Decimal(f"{r['monto']:.2f}")) for r in d1)
     hasta = max(r["fecha"] for r in d1)
-    sha, dh, refs = set(), [], set()
-    casos = []
+    sha: set[str] = set()
+    dh: list[tuple[str, str, str, str]] = []
+    refs: set[str] = set()
+    casos: list[dict[str, Any]] = []
 
-    def procesar(etiqueta: str, es_fraude: bool, c: cp.Comprobante):
+    def procesar(etiqueta: str, es_fraude: bool, c: cp.Comprobante) -> cp.Resultado:
         ctx = cp.Contexto(
             hoy=HOY,
             extracto=extracto,

@@ -23,6 +23,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
 """
 
 import json
+from typing import Any
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -64,19 +65,20 @@ class Historial(BaseModel):
     eventos: list[Evento] = []
 
 
-def _registros(df: pd.DataFrame) -> list[dict]:
+def _registros(df: pd.DataFrame) -> list[dict[str, Any]]:
     df = df.drop(columns=["tasa_base"], errors="ignore").astype(object)
-    return df.where(df.notna(), None).to_dict(orient="records")
+    registros: list[dict[str, Any]] = df.where(df.notna(), None).to_dict(orient="records")  # type: ignore[assignment]
+    return registros
 
 
 @app.get("/health")
-def health():
+def health() -> Any:
     existe = predict.PARAMS_PATH.exists()
     return {"ok": existe, "modelo_version": predict.params()["version"] if existe else None}
 
 
 @app.get("/scores")
-def scores(semaforo: str | None = None, mes: str | None = None):
+def scores(semaforo: str | None = None, mes: str | None = None) -> Any:
     s = predict.scorear(mes_objetivo=mes)
     if semaforo:
         s = s[s["semaforo"] == semaforo]
@@ -84,7 +86,7 @@ def scores(semaforo: str | None = None, mes: str | None = None):
 
 
 @app.get("/scores/{representante}")
-def score_familia(representante: str, mes: str | None = None):
+def score_familia(representante: str, mes: str | None = None) -> Any:
     s = predict.scorear(mes_objetivo=mes)
     fila = s[s["representante_codigo"] == representante.upper()]
     if fila.empty:
@@ -93,7 +95,7 @@ def score_familia(representante: str, mes: str | None = None):
 
 
 @app.get("/scores/{representante}/accion")
-def accion_familia(representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución"):
+def accion_familia(representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución") -> Any:
     """Escenarios para bajar de nivel, fecha de contacto en día hábil y borrador de mensaje.
 
     Si la familia está en el grupo de control del piloto, el backend no envía el preventivo
@@ -134,11 +136,11 @@ class EvaluarComprobante(BaseModel):
 
 
 @app.post("/comprobantes/evaluar")
-def evaluar_comprobante(e: EvaluarComprobante):
+def evaluar_comprobante(e: EvaluarComprobante) -> Any:
     """Score 0–100 del comprobante con códigos de razón. Nunca concilia solo: el backend decide."""
     from decimal import Decimal
 
-    senales: dict = {}
+    senales: dict[str, Any] = {}
     if e.imagen_base64:
         import base64
 
@@ -186,7 +188,7 @@ def evaluar_comprobante(e: EvaluarComprobante):
 
 
 @app.get("/comprobantes/reporte")
-def reporte_detector():
+def reporte_detector() -> Any:
     """Medición del detector sobre el set sintético (python -m src.scoring.comprobantes_sinteticos)."""
     ruta = train.MODELS_DIR / "detector_comprobantes.json"
     if not ruta.exists():
@@ -195,13 +197,13 @@ def reporte_detector():
 
 
 @app.get("/panel-rector")
-def panel_rector():
+def panel_rector() -> Any:
     """Datos del panel de salud financiera del rector (secciones A–F) en una sola llamada."""
     return panel.panel_rector()
 
 
 @app.get("/retiro")
-def retiro(min_nivel: str = "MEDIO"):
+def retiro(min_nivel: str = "MEDIO") -> Any:
     """Familias en riesgo de no terminar el año o no re-matricularse, con pensiones en juego."""
     if min_nivel not in ("BAJO", "MEDIO", "ALTO"):
         raise HTTPException(422, "min_nivel debe ser BAJO, MEDIO o ALTO")
@@ -215,7 +217,7 @@ def simular_politica(
     descuento: float = 0.0,
     efectividad: float = proy.EFECTIVIDAD_CENTRAL,
     simulaciones: int = 150,
-):
+) -> Any:
     """¿Qué pasa si...? Resto del año sin acción vs con la política (Monte Carlo pareado)."""
     niveles = tuple(x.strip().upper() for x in cobertura.split(",") if x.strip())
     if not set(niveles) <= {"VERDE", "AMARILLO", "ROJO"} or not 50 <= simulaciones <= 500:
@@ -229,17 +231,17 @@ def simular_politica(
 class LlamadaHerramienta(BaseModel):
     nombre: str
     perfil: str  # representante | colecturia (el backend lo toma de la sesión, nunca del usuario)
-    argumentos: dict = {}
+    argumentos: dict[str, Any] = {}
 
 
 @app.get("/chatbot/herramientas")
-def chatbot_herramientas():
+def chatbot_herramientas() -> Any:
     """Definiciones de herramientas (function calling) para registrar en el LLM del backend."""
     return chatbot.HERRAMIENTAS
 
 
 @app.post("/chatbot/ejecutar")
-def chatbot_ejecutar(llamada: LlamadaHerramienta):
+def chatbot_ejecutar(llamada: LlamadaHerramienta) -> Any:
     """Ejecuta una herramienta de solo lectura respetando el perfil (representante no ve su riesgo)."""
     try:
         return chatbot.ejecutar(llamada.nombre, llamada.perfil, llamada.argumentos)
@@ -252,7 +254,7 @@ def chatbot_ejecutar(llamada: LlamadaHerramienta):
 
 
 @app.get("/riesgo/top")
-def riesgo_top(n: int = 10, mes: str | None = None):
+def riesgo_top(n: int = 10, mes: str | None = None) -> Any:
     """Las n familias a contactar según la capacidad de colecturía (solo amarillo/rojo)."""
     if n < 0:
         raise HTTPException(422, "n debe ser >= 0")
@@ -263,7 +265,7 @@ def riesgo_top(n: int = 10, mes: str | None = None):
 
 
 @app.get("/proyeccion/meses")
-def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200):
+def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200) -> Any:
     """Recaudo esperado mes a mes del resto del año lectivo, con rango del 90 % (Monte Carlo)."""
     if not (1 <= n_meses <= 10 and 50 <= simulaciones <= 1000):
         raise HTTPException(422, "n_meses debe estar entre 1 y 10 y simulaciones entre 50 y 1000")
@@ -271,7 +273,7 @@ def proyeccion_meses(n_meses: int = 5, simulaciones: int = 200):
 
 
 @app.get("/roi")
-def roi(capacidad: int = 25, efectividad: float = proy.EFECTIVIDAD_CENTRAL):
+def roi(capacidad: int = 25, efectividad: float = proy.EFECTIVIDAD_CENTRAL) -> Any:
     """USD de no pago evitados contactando a las familias priorizadas vs. al azar."""
     if capacidad < 0 or not 0 <= efectividad <= 1:
         raise HTTPException(422, "capacidad >= 0 y efectividad entre 0 y 1")
@@ -284,7 +286,7 @@ def capacidad_optima(
     minutos_por_contacto: float = 10.0,
     costo_hora_usd: float = proy.COSTO_HORA_COLECTURIA_USD,
     canal: str = "llamada",
-):
+) -> Any:
     """Cuántas familias conviene contactar este mes según costo y efectividad del contacto."""
     try:
         return proy.capacidad_optima(efectividad, minutos_por_contacto, costo_hora_usd, canal=canal)
@@ -293,7 +295,7 @@ def capacidad_optima(
 
 
 @app.get("/equidad")
-def equidad():
+def equidad() -> Any:
     """Auditoría de equidad por género, NEE y beca (generada por `python -m src.scoring.equidad`)."""
     ruta = train.MODELS_DIR / "equidad.json"
     if not ruta.exists():
@@ -302,12 +304,12 @@ def equidad():
 
 
 @app.get("/proyeccion")
-def proyeccion(mes: str | None = None):
+def proyeccion(mes: str | None = None) -> Any:
     return predict.proyeccion_recaudo(predict.scorear(mes_objetivo=mes))
 
 
 @app.post("/recalcular")
-def recalcular(h: Historial):
+def recalcular(h: Historial) -> Any:
     if not h.pensiones:
         raise HTTPException(422, "El historial de pensiones está vacío")
     _, estudiantes = cargar_csv()
@@ -320,7 +322,7 @@ def recalcular(h: Historial):
 
 
 @app.post("/entrenar")
-def entrenar():
+def entrenar() -> Any:
     reporte = train.entrenar()
     predict.recargar_modelo()
     panel.limpiar_cache()

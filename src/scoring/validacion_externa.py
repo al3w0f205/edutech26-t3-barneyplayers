@@ -16,6 +16,7 @@ Uso (desde la raíz del repo; el CSV no se versiona por tamaño):
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -65,7 +66,7 @@ def features_estudiante(p: pd.DataFrame, e: pd.DataFrame, mes_objetivo: str) -> 
     return f
 
 
-def _metricas(y: np.ndarray, p: np.ndarray) -> dict:
+def _metricas(y: np.ndarray, p: np.ndarray) -> dict[str, Any]:
     rng = np.random.RandomState(0)
     boots = [roc_auc_score(y[i], p[i]) for i in (rng.randint(0, len(y), len(y)) for _ in range(1000))]
     return {
@@ -78,7 +79,7 @@ def _metricas(y: np.ndarray, p: np.ndarray) -> dict:
     }
 
 
-def validar(ruta_csv: Path) -> dict:
+def validar(ruta_csv: Path) -> dict[str, Any]:
     ext = pd.read_csv(ruta_csv)
     faltan = set(F_EXT + ["mora_futura", "split"]) - set(ext.columns)
     if faltan:

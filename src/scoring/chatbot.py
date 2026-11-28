@@ -14,12 +14,14 @@ Dos perfiles, con información distinta a propósito:
 parámetros JSON Schema) para registrarlas en el LLM del backend.
 """
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
-from . import predict
+from . import predict, riesgo
 from . import proyeccion as proy
 
-HERRAMIENTAS: list[dict] = [
+HERRAMIENTAS: list[dict[str, Any]] = [
     {
         "perfil": "representante",
         "name": "mi_estado_de_pago",
@@ -109,7 +111,7 @@ def _fecha_es(iso: str) -> str:
     return f"{int(d)} de {predict._MESES[int(m) - 1]}"
 
 
-def mi_estado_de_pago(representante_codigo: str) -> dict:
+def mi_estado_de_pago(representante_codigo: str) -> dict[str, Any]:
     """Asistente para el REPRESENTANTE: su mes, opciones comparadas, consejos y siguiente paso.
 
     Nunca expone score, semáforo, patrón ni riesgo de retiro: solo información accionable.
@@ -186,7 +188,7 @@ def mi_estado_de_pago(representante_codigo: str) -> dict:
     }
 
 
-def guion_llamada(representante_codigo: str) -> dict:
+def guion_llamada(representante_codigo: str) -> dict[str, Any]:
     """Guion para COLECTURÍA: qué decir, qué ofrecer y qué evitar en la llamada a una familia."""
     a = predict.accion_familia(representante_codigo)
     ma, plan = a["mejor_accion"], a["plan_recomendado"]
@@ -225,17 +227,17 @@ def guion_llamada(representante_codigo: str) -> dict:
         ],
         "cierre": "Confirmar fecha y monto acordados y avisar que llegará un recordatorio dos días antes.",
         "registrar": "Resultado de la llamada y promesa (fecha, monto) en el backend: recalcula el score.",
-        "politica_contacto": predict.riesgo.POLITICA_CONTACTO,
+        "politica_contacto": riesgo.POLITICA_CONTACTO,
         "fecha_contacto_sugerida": a["fecha_contacto"],
     }
 
 
-def familias_a_contactar(n: int = 10) -> dict:
+def familias_a_contactar(n: int = 10) -> dict[str, Any]:
     s = predict.scorear(capacidad=n)
     s = s[s["contactar"]].sort_values("prioridad")
     filas = [
         {
-            "prioridad": int(r.prioridad),
+            "prioridad": int(str(r.prioridad)),
             "representante_codigo": r.representante_codigo,
             "nivel": r.nivel,
             "accion_sugerida": r.accion_sugerida,
@@ -243,18 +245,18 @@ def familias_a_contactar(n: int = 10) -> dict:
         }
         for r in s.itertuples()
     ]
-    return {"perfil": "colecturia", "familias": filas, "politica_contacto": predict.riesgo.POLITICA_CONTACTO}
+    return {"perfil": "colecturia", "familias": filas, "politica_contacto": riesgo.POLITICA_CONTACTO}
 
 
-def detalle_familia(representante_codigo: str) -> dict:
+def detalle_familia(representante_codigo: str) -> dict[str, Any]:
     return {"perfil": "colecturia", **predict.accion_familia(representante_codigo)}
 
 
-def riesgo_de_retiro() -> dict:
+def riesgo_de_retiro() -> dict[str, Any]:
     return {"perfil": "colecturia", **predict.riesgo_retiro_colegio("MEDIO")}
 
 
-def proyeccion_de_caja() -> dict:
+def proyeccion_de_caja() -> dict[str, Any]:
     return {
         "perfil": "direccion",
         "mes": predict.proyeccion_recaudo(predict.scorear()),
@@ -262,7 +264,7 @@ def proyeccion_de_caja() -> dict:
     }
 
 
-EJECUTORES = {
+EJECUTORES: dict[str, Callable[..., dict[str, Any]]] = {
     "mi_estado_de_pago": mi_estado_de_pago,
     "familias_a_contactar": familias_a_contactar,
     "detalle_familia": detalle_familia,
@@ -272,7 +274,7 @@ EJECUTORES = {
 }
 
 
-def ejecutar(nombre: str, perfil: str, argumentos: dict) -> dict:
+def ejecutar(nombre: str, perfil: str, argumentos: dict[str, Any]) -> dict[str, Any]:
     """Ejecuta una herramienta verificando que el perfil que llama tenga permiso."""
     meta = next((h for h in HERRAMIENTAS if h["name"] == nombre), None)
     if meta is None:
@@ -280,4 +282,5 @@ def ejecutar(nombre: str, perfil: str, argumentos: dict) -> dict:
     permitidos = {"representante": {"representante"}, "colecturia": {"colecturia", "direccion"}}
     if meta["perfil"] not in permitidos.get(perfil, {perfil}):
         raise PermissionError("PERFIL_NO_AUTORIZADO")
-    return EJECUTORES[nombre](**argumentos)
+    resultado: dict[str, Any] = EJECUTORES[nombre](**argumentos)
+    return resultado

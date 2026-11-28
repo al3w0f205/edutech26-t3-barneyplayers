@@ -7,7 +7,10 @@ Uso (desde la raíz del repo):  python -m src.scoring.predict
 """
 
 import json
+from collections.abc import Iterable, Sequence
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 import pandas as pd
 
@@ -16,33 +19,34 @@ from .features import cargar_csv, familia_mes, preparar, siguiente_mes
 from .train import MODELS_DIR
 
 PARAMS_PATH = MODELS_DIR / "modelo_mora.json"
-_cache: dict = {}
+_cache: dict[str, Any] = {}
 
 
-def params() -> dict:
+def params() -> dict[str, Any]:
     if "p" not in _cache:
         _cache["p"] = json.loads(PARAMS_PATH.read_text())
-    return _cache["p"]
+    p: dict[str, Any] = _cache["p"]
+    return p
 
 
-def recargar_modelo():
+def recargar_modelo() -> None:
     _cache.clear()
 
 
-def _frase(textos) -> str:
+def _frase(textos: Iterable[str]) -> str:
     t = "; ".join(textos)
     return t[:1].upper() + t[1:] + "."
 
 
 def historiales(
-    fm: pd.DataFrame, mes_objetivo: str, eventos: list[dict] | None = None
+    fm: pd.DataFrame, mes_objetivo: str, eventos: list[dict[str, Any]] | None = None
 ) -> dict[str, list[riesgo.MesFamilia]]:
     """Convierte la tabla familia-mes en el historial que recibe el scorer (solo meses < objetivo).
 
     `eventos`: señales de comportamiento que registra el backend, p. ej.
     `{"representante_codigo": "REP-001", "mes": "2026-01", "promesa_incumplida": true}`.
     """
-    ev_idx: dict[tuple[str, str], dict] = {}
+    ev_idx: dict[tuple[str, str], dict[str, bool]] = {}
     for e in eventos or []:
         k = (str(e["representante_codigo"]).upper(), str(e["mes"]))
         d = ev_idx.setdefault(k, {"promesa_incumplida": False, "abono_parcial": False})
@@ -50,34 +54,36 @@ def historiales(
         d["abono_parcial"] |= bool(e.get("abono_parcial", False))
     pasado = fm[fm["mes"] < mes_objetivo]
     out: dict[str, list[riesgo.MesFamilia]] = {}
-    for r in pasado.itertuples(index=False):
-        out.setdefault(r.representante_codigo, []).append(
+    for r in pasado.to_dict("records"):
+        rep, mes = str(r["representante_codigo"]), str(r["mes"])
+        dia = r["dia_pago_max"]
+        out.setdefault(rep, []).append(
             riesgo.MesFamilia(
-                mes=r.mes,
-                vencido=bool(r.vencido),
-                tardio=bool(r.tardio),
-                valor_total=Decimal(str(r.valor_total)),
-                hijos=int(r.hijos),
-                dia_pago_max=None if pd.isna(r.dia_pago_max) else int(r.dia_pago_max),
-                **ev_idx.get((r.representante_codigo, r.mes), {}),
+                mes=mes,
+                vencido=bool(r["vencido"]),
+                tardio=bool(r["tardio"]),
+                valor_total=Decimal(str(r["valor_total"])),
+                hijos=int(r["hijos"]),
+                dia_pago_max=None if pd.isna(dia) else int(dia),
+                **ev_idx.get((rep, mes), {}),
             )
         )
     return out
 
 
 def scorear(
-    pensiones=None,
-    estudiantes=None,
+    pensiones: pd.DataFrame | None = None,
+    estudiantes: pd.DataFrame | None = None,
     mes_objetivo: str | None = None,
     capacidad: int | None = None,
-    eventos: list[dict] | None = None,
+    eventos: list[dict[str, Any]] | None = None,
 ) -> pd.DataFrame:
     """Una fila por familia con score, semáforo, factores (con código) y acción sugerida.
 
     `capacidad`: cuántas familias puede contactar colecturía este mes. Marca `contactar=True`
     y `prioridad` (1..capacidad) en las primeras según `riesgo.priorizar`.
     """
-    if pensiones is None:
+    if pensiones is None or estudiantes is None:
         pensiones, estudiantes = cargar_csv()
     fm = familia_mes(preparar(pensiones, estudiantes))
     if fm.empty:
@@ -132,8 +138,11 @@ def scorear(
 
 
 def accion_familia(
-    representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución", feriados=()
-) -> dict:
+    representante: str,
+    nombre_contacto: str = "colecturía",
+    colegio: str = "la institución",
+    feriados: Sequence[date] = riesgo.FERIADOS_NACIONALES,
+) -> dict[str, Any]:
     """Todo lo que colecturía o el chatbot necesitan para actuar sobre una familia este mes."""
     pensiones, estudiantes = cargar_csv()
     fm = familia_mes(preparar(pensiones, estudiantes))
@@ -182,7 +191,7 @@ def _restantes(mes_objetivo: str) -> int:
     return (6 - m + 1) if m <= 6 else (12 - m + 1) + 6
 
 
-def riesgo_retiro_colegio(min_nivel: str = "MEDIO") -> dict:
+def riesgo_retiro_colegio(min_nivel: str = "MEDIO") -> dict[str, Any]:
     """Familias en riesgo de retiro, con pensiones en juego (indicador heurístico, sin validar)."""
     pensiones, estudiantes = cargar_csv()
     fm = familia_mes(preparar(pensiones, estudiantes))
@@ -226,7 +235,7 @@ _MESES = [
 ]
 
 
-def proyeccion_recaudo(scores: pd.DataFrame) -> dict:
+def proyeccion_recaudo(scores: pd.DataFrame) -> dict[str, Any]:
     """Proyección del mes objetivo para la dirección (montos en Decimal, devueltos como texto)."""
     q = Decimal("0.01")
     valores = [Decimal(str(v)) for v in scores["valor_total"]]

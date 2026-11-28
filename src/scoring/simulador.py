@@ -25,6 +25,7 @@ Supuestos del proceso por familia y mes:
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -61,7 +62,7 @@ def simular(
     escala_riesgo: float = 1.0,
     senal_previa: bool = False,
     inicio: str = "2025-09",
-    contactar: Callable[[str, list[str], list[dict]], set[str]] | None = None,
+    contactar: Callable[[str, list[str], list[dict[str, Any]]], set[str]] | None = None,
     efecto_contacto: float = 0.0,
 ) -> Colegio:
     """Simula un colegio. `contactar(mes, reps, filas_hasta_mes_anterior)` devuelve las
@@ -69,7 +70,8 @@ def simular(
     rng = np.random.default_rng(semilla)
     reps = [f"REP-{i:05d}" for i in range(1, n_familias + 1)]
     tipo = dict(zip(reps, rng.choice(TIPOS, size=n_familias, p=P_TIPOS), strict=True))
-    estudiantes, est_por_rep = [], {}
+    estudiantes: list[dict[str, Any]] = []
+    est_por_rep: dict[str, list[str]] = {}
     k = 0
     for r in reps:
         hijos = int(rng.choice([1, 2, 3], p=P_HIJOS))
@@ -81,12 +83,16 @@ def simular(
             est_por_rep[r].append(cod)
             estudiantes.append({"codigo": cod, "representante_codigo": r, "beca_porcentaje": beca})
     est = pd.DataFrame(estudiantes)
-    valor_est = {e.codigo: round(PENSION_BASE * (1 - e.beca_porcentaje / 100), 2) for e in est.itertuples()}
+    valor_est = {
+        str(e["codigo"]): round(PENSION_BASE * (1 - float(e["beca_porcentaje"]) / 100), 2)
+        for e in est.to_dict("records")
+    }
     meses = _meses(inicio, n_meses)
     shock_restante = dict.fromkeys(reps, 0)
     shock_proximo = {r: rng.random() < P_SHOCK for r in reps}
     malo_prev = dict.fromkeys(reps, False)
-    filas, probs = [], []
+    filas: list[dict[str, Any]] = []
+    probs: list[dict[str, Any]] = []
     for mes in meses:
         contactadas = contactar(mes, reps, filas) if contactar else set()
         for r in reps:

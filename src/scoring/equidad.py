@@ -17,6 +17,7 @@ Uso (desde la raíz del repo):  python -m src.scoring.equidad
 """
 
 import json
+from typing import Any
 
 import pandas as pd
 
@@ -46,10 +47,11 @@ def predicciones_validacion() -> pd.DataFrame:
         tr, te = ds[ds.mes_objetivo < t], ds[ds.mes_objetivo == t].copy()
         te["p"] = nuevo_modelo().fit(tr[FEATURES], tr.y).predict_proba(te[FEATURES])[:, 1]
         filas.append(te)
-    return pd.concat(filas).merge(atributos_familia(e), left_on="representante_codigo", right_index=True)
+    out: pd.DataFrame = pd.concat(filas).merge(atributos_familia(e), left_on="representante_codigo", right_index=True)
+    return out
 
 
-def _resumen(d: pd.DataFrame) -> dict:
+def _resumen(d: pd.DataFrame) -> dict[str, Any]:
     marcada = d.p >= UMBRAL_AMARILLO
     pos, neg = d.y == 1, d.y == 0
     return {
@@ -62,11 +64,11 @@ def _resumen(d: pd.DataFrame) -> dict:
     }
 
 
-def auditar() -> dict:
+def auditar() -> dict[str, Any]:
     d = predicciones_validacion()
     glob = _resumen(d)
     ratio_global = glob["prob_media"] / glob["tasa_real"]
-    reporte: dict = {"global": glob, "grupos": {}, "alertas": []}
+    reporte: dict[str, Any] = {"global": glob, "grupos": {}, "alertas": []}
     for attr in ["genero", "nee", "beca"]:
         reporte["grupos"][attr] = {}
         for valor, sub in d.groupby(attr):

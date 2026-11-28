@@ -13,6 +13,7 @@ Resultados en src/scoring/models/experimentos.json
 import json
 import sys
 from statistics import NormalDist
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -26,13 +27,14 @@ from .features import FEATURES, dataset_entrenamiento, familia_mes, preparar
 SEMILLAS = (11, 22, 33, 44, 55)
 
 
-def _evaluar_colegio(c: sim.Colegio, n_test: int = 2, modelos: tuple[str, ...] = ("actual",)) -> dict:
+def _evaluar_colegio(c: sim.Colegio, n_test: int = 2, modelos: tuple[str, ...] = ("actual",)) -> dict[str, Any]:
     """Walk-forward en los últimos `n_test` meses: AUC por modelo y techo."""
     fm = familia_mes(preparar(c.pensiones, c.estudiantes))
     ds = dataset_entrenamiento(fm)
     meses = sorted(ds.mes_objetivo.unique())[-n_test:]
     real = c.prob_real.set_index(["representante_codigo", "mes"])["prob_real"]
-    ys, preds = [], {m: [] for m in (*modelos, "techo")}
+    ys: list[Any] = []
+    preds: dict[str, list[Any]] = {m: [] for m in (*modelos, "techo")}
     for t in meses:
         tr, te = ds[ds.mes_objetivo < t], ds[ds.mes_objetivo == t]
         if tr.y.nunique() < 2:
@@ -52,7 +54,7 @@ def _evaluar_colegio(c: sim.Colegio, n_test: int = 2, modelos: tuple[str, ...] =
     return {m: round(float(roc_auc_score(y, np.asarray(v))), 3) for m, v in preds.items()}
 
 
-def curva_aprendizaje() -> list[dict]:
+def curva_aprendizaje() -> list[dict[str, Any]]:
     out = []
     for n_meses in (5, 10):
         for n in (100, 204, 500, 1000, 2000):
@@ -70,18 +72,18 @@ def curva_aprendizaje() -> list[dict]:
     return out
 
 
-def robustez_modelos() -> list[dict]:
+def robustez_modelos() -> list[dict[str, Any]]:
     out = []
     for n, meses in ((204, 5), (1000, 10)):
         r = [_evaluar_colegio(sim.simular(n, meses, s), modelos=("actual", "solo_bayes", "gbm")) for s in SEMILLAS]
-        fila = {"familias": n, "meses": meses}
+        fila: dict[str, Any] = {"familias": n, "meses": meses}
         fila.update({k: round(float(np.mean([x[k] for x in r])), 3) for k in r[0]})
         out.append(fila)
         print(fila, flush=True)
     return out
 
 
-def senal_previa() -> dict:
+def senal_previa() -> dict[str, Any]:
     """Con señal previa al shock, ¿la regla PAGO_AL_LIMITE encuentra primerizos?"""
     from . import predict, riesgo
 
@@ -112,11 +114,11 @@ def senal_previa() -> dict:
     return res
 
 
-def ab_piloto(efecto: float = 0.09) -> list[dict]:
+def ab_piloto(efecto: float = 0.09) -> list[dict[str, Any]]:
     """Potencia empírica del A/B: grupo control 20 % sin contacto; se contacta a amarillo/rojo."""
     from . import riesgo
 
-    def contactar(mes, reps, hist):
+    def contactar(mes: str, reps: list[str], hist: list[dict[str, Any]]) -> set[str]:
         return {r for r in reps if not riesgo.en_grupo_control(r)}  # simplificación: contacto a todos
 
     out = []

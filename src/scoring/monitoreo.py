@@ -12,6 +12,7 @@ Uso: monitorear(predicciones, resultados) con
 """
 
 from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 from sklearn.metrics import roc_auc_score
@@ -21,7 +22,7 @@ DESVIO_CALIBRACION_MAX = 0.05  # 5 puntos entre riesgo medio predicho y tasa rea
 MIN_FAMILIAS = 30
 
 
-def monitorear(predicciones: Mapping[str, float], resultados: Mapping[str, int]) -> dict:
+def monitorear(predicciones: Mapping[str, float], resultados: Mapping[str, int]) -> dict[str, Any]:
     comunes = sorted(set(predicciones) & set(resultados))
     if len(comunes) < MIN_FAMILIAS:
         return {"estado": "INSUFICIENTE", "n": len(comunes), "alertas": [], "acciones": []}

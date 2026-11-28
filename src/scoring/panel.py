@@ -13,6 +13,7 @@ El dato de conciliación automática lo agrega el backend (no lo conoce el scori
 import json
 from decimal import Decimal
 from functools import lru_cache
+from typing import Any
 
 from . import predict, train
 from . import proyeccion as proy
@@ -24,7 +25,7 @@ BENCHMARK_ECUADOR = {
     "fuente": "Mattilda 2025 / El Universo 31-jul-2025",
 }
 
-ESCENARIOS = {
+ESCENARIOS: dict[str, dict[str, Any]] = {
     "whatsapp_amarillo_rojo": {"cobertura": ("AMARILLO", "ROJO"), "canal": "whatsapp", "descuento": 0.0},
     "whatsapp_todos": {"cobertura": ("VERDE", "AMARILLO", "ROJO"), "canal": "whatsapp", "descuento": 0.0},
     "llamada_rojos": {"cobertura": ("ROJO",), "canal": "llamada", "descuento": 0.0},
@@ -33,7 +34,7 @@ ESCENARIOS = {
 
 
 @lru_cache(maxsize=4)
-def _calcular(version: str, simulaciones: int) -> dict:
+def _calcular(version: str, simulaciones: int) -> dict[str, Any]:
     scores = predict.scorear()
     mes = predict.proyeccion_recaudo(scores)
     tasa_atraso = round(float(scores["prob_mora"].mean()) * 100, 1)
@@ -54,7 +55,7 @@ def _calcular(version: str, simulaciones: int) -> dict:
     top = top[top["contactar"]].sort_values("prioridad")
     semana = [
         {
-            "prioridad": int(r.prioridad),
+            "prioridad": int(str(r.prioridad)),
             "representante_codigo": r.representante_codigo,
             "nivel": r.nivel,
             "accion_sugerida": r.accion_sugerida,
@@ -108,7 +109,7 @@ def _calcular(version: str, simulaciones: int) -> dict:
     }
 
 
-def panel_rector(simulaciones: int = 100) -> dict:
+def panel_rector(simulaciones: int = 100) -> dict[str, Any]:
     """Panel completo; se cachea por versión del modelo (se recalcula al reentrenar)."""
     return _calcular(predict.params()["version"], simulaciones)
 
