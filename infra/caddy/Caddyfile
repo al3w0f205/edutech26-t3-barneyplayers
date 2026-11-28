@@ -1,0 +1,67 @@
+# EduMatch · Proxy inverso
+#   :80   → frontend (/) · backend (/api/*) · scoring (/scoring/*, solo GET) · webhooks n8n
+#   :5678 → editor de n8n
+# Si un servicio de perfil no está levantado, su ruta responde 502 con un mensaje claro.
+
+{
+	admin off
+	auto_https off
+}
+
+(upstream_down) {
+	handle_errors 502 503 {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"code":"UPSTREAM_UNAVAILABLE","detail":"Servicio no levantado: revisa el perfil en docker compose."}` 502
+	}
+}
+
+:80 {
+	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	handle /healthz {
+		respond `{"ok":true}` 200
+	}
+
+	# Webhooks de n8n (producción y prueba)
+	handle /webhook/* {
+		reverse_proxy n8n:5678
+	}
+	handle /webhook-test/* {
+		reverse_proxy n8n:5678
+	}
+
+	# API del backend (la ruta /api se conserva)
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	# Scoring de mora: solo lectura desde fuera; POST /recalcular y /entrenar quedan internos
+	handle_path /scoring/* {
+		@write not method GET HEAD
+		handle @write {
+			respond `{"code":"METHOD_NOT_ALLOWED","detail":"Solo lectura desde fuera."}` 405
+		}
+		handle {
+			reverse_proxy scoring:8000
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	import upstream_down
+}
+
+:5678 {
+	encode zstd gzip
+	reverse_proxy n8n:5678
+}
