@@ -10,9 +10,11 @@ Documento de referencia de la rama intermedia **`integration/backend-infra-ml`**
 |---|---|---|
 | `integration/backend-infra` | `5565115` | Base intermedia (`origin/main` `7c9f176` + `origin/feat/backend` `fa4875f` + `origin/infra` `7fb71c7`) |
 | `origin/beltranfuego` | `b1a7b8b` | Microservicio de scoring y prescripción de mora (`src/scoring/`), documentación ML (`docs/ml/`) y actualizaciones en `AI_USAGE.md` y `PRIOR_WORK.md` |
+| `origin/main` | `8f1fa02` | Reparto actualizado en `README.md` (§8.1): desbloqueo automático al pagar, detector de comprobantes falsos y panel de salud financiera del rector |
 
 **Notas del historial:**
 - El merge de `origin/beltranfuego` (`b1a7b8b`) en `integration/backend-infra-ml` se realizó con `--no-ff` (`7a281a8`) y **cero conflictos** (34 archivos nuevos/actualizados, +4,162 líneas).
+- Posteriormente se integró `origin/main` (`8f1fa02`) sin conflictos para alinear esta rama con el reparto oficial de nuevas funcionalidades en `README.md` (§8.1).
 - Se mantuvieron intactas las ramas `main`, `feat/backend`, `infra`, `beltranfuego` e `integration/backend-infra`.
 
 ---
@@ -45,7 +47,34 @@ Documento de referencia de la rama intermedia **`integration/backend-infra-ml`**
 
 ### Puntos técnicos detectados para la siguiente iteración (cableado runtime)
 1. **Variable `SCORING_URL` en `docker-compose.yml`:** aunque [docs/infra/README.md](../infra/README.md) y [docs/ml/README.md](../ml/README.md) referencian `SCORING_URL=http://scoring:8000` para el backend, aún falta declararla en `&backend-environment` cuando el backend implemente el adaptador HTTP hacia `scoring:8000`.
-2. **Integración de `POST /recalcular` y `/chatbot/ejecutar`:** queda pendiente conectar el servicio de riesgo y el chat del backend con `scoring:8000` (o importar `riesgo.py` en `app/domain`) y emitir `risk.alert` desde la evaluación ML.
+2. **Integración de `POST /recalcular`, `/scores/{REP}/accion` y `/chatbot/ejecutar`:** queda pendiente conectar el servicio de riesgo, notificaciones, planes de pago y chat del backend con `scoring:8000` (o importar `riesgo.py` en `app/domain`) y emitir `risk.alert` desde la evaluación ML.
+
+---
+
+## 3.1 Responsabilidades del Backend frente a ML y nuevas funcionalidades (`README.md` §8.1)
+
+A partir de `README.md` (§8.1, commit `8f1fa02`) y los requisitos de automatización de cobranza, el backend (`src/backend/`) debe consumir los resultados de ML (`src/scoring/`) y ejecutar los siguientes flujos:
+
+### A. Recordatorios automáticos y planes de pago por tendencia de pago (ML → Backend)
+- **Qué calcula ML (`src/scoring`, Arthur):**
+  - Detecta impagos y predice cuándo una familia tiene alto riesgo de fallar o atrasarse (`POST /recalcular`, `GET /riesgo/top`, `debe_alertar()`).
+  - Determina la mejor acción, fecha óptima en día hábil, canal sugerido y borrador de mensaje (`GET /scores/{REP}/accion`).
+  - Genera la propuesta de **plan de pagos asequible** basada en la tendencia histórica de pago y deuda de la familia (`prescripcion.mejor_accion`).
+- **Qué debe consumir y ejecutar el Backend (`src/backend`, Miguel):**
+  1. **Disparador automático (impago o riesgo predictivo):** cuando una familia tiene pensión vencida/promesa incumplida **o** el ML alerta que está por fallar, el backend consume la recomendación de ML (`SCORING_URL`), persiste el resultado en `risk_assessment` (vía formato `como_risk_assessment`) y emite `risk.alert`.
+  2. **Envío de recordatorio automático:** el worker/outbox envía el recordatorio al representante usando el canal configurado (SMTP / mensajería) y la plantilla/fecha sugerida por ML, respetando siempre `POLITICA_CONTACTO` (LODC art. 49: horario hábil, tope de frecuencia) y **sin exponer nunca el score, semáforo ni riesgo de retiro al representante**.
+  3. **Generación de plan de pagos sugerido:** cuando ML propone un plan de pagos según la tendencia de pago, el backend crea la propuesta en `payment_plan` (cuotas exactas en `Decimal`, trazabilidad en `audit_event`) en estado pendiente de aprobación para colecturía (*Human-in-the-Loop*: ML sugiere, colecturía aprueba; la IA nunca aprueba pagos ni planes de forma autónoma).
+
+### B. Desbloqueo automático al pagar (`README.md` §8.1.1 · Backend)
+- Escuchar `payment.reconciled` en el outbox y reactivar servicios **estrictamente no académicos** (transporte, comedor, extracurriculares; prohibido bloquear aula virtual, notas, clases o documentos por Reglamento LOEI).
+- Notificar al representante que su pago fue confirmado y el servicio está activo, registrar cada desbloqueo en `audit_event` (meta: `< 1 minuto`) y ejecutar revisión nocturna de bloqueos huérfanos.
+
+### C. Detector de comprobantes falsos (`README.md` §8.1.2 · ML + Backend + n8n)
+- **Backend** realiza el cruce decisivo contra el extracto bancario (capa A) y mantiene restricciones `UNIQUE` sobre hashes/referencias (capa B).
+- Consume `score_comprobante(...)` de ML (score `0–100` + códigos de razón), persiste score y razones en el comprobante y enruta `🟡 31–70` / `🔴 71–100` a revisión humana (en `🔴`, sin enviar aviso de "pago recibido").
+
+### D. Panel de salud financiera del rector (`README.md` §8.1.3 · Frontend + ML + Backend)
+- **Backend** aporta las métricas de conciliación automática (sección A) y expone/proxea las consultas hacia `SCORING_URL` (`/panel-rector` y endpoints de ML) bajo autenticación de rol dirección/colecturía.
 
 ---
 
