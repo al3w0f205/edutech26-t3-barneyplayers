@@ -38,7 +38,7 @@ Registros anonimizados conforme a la LOPDP:
 ```text
   [Entrada A: Representante]                     [Entrada B: Colecturía]
   Sube comprobante (Foto/PDF)                    Sube extracto bancario (CSV)
-  con código EST-### + REP-###                           │
+  con EST-###, REP-### y correo                          │
                │                                         ▼
                ▼                            [Webhook n8n: Ingesta Extracto]
   [Webhook n8n: Recibir archivo]            Almacena movimientos bancarios
@@ -62,9 +62,9 @@ Registros anonimizados conforme a la LOPDP:
                                  │
                ┌─────────────────┴─────────────────┐
                ▼                                   ▼
-  [Base de datos y Panel Financiero]   [Notificación al Representante]
-  Estados, cola humana, exportación    Confirmación automática de pago
-  Excel/CSV y métricas de ahorro       conciliado o en revisión (n8n)
+  [Base de datos y Panel Financiero]   [Notificación por Correo (n8n)]
+  Estados, cola humana, exportación    Confirmación de "conciliado" o
+  Excel/CSV y métricas de ahorro       "en revisión" (sin causa interna)
 ```
 
 ### Reglas técnicas clave y orden de decisión
@@ -80,7 +80,8 @@ Registros anonimizados conforme a la LOPDP:
    7. Si el monto coincide con la pensión pendiente del estudiante: `conciliado`.
    8. Cualquier otro caso: `revision_humana`.
 4. **Mitigación de referencias ajenas y fraude:** El extracto prueba que entró el dinero, pero no a quién pertenece; el uso de referencias ajenas se mitiga comparando el ordenante y permitiendo que cada movimiento se reclame una sola vez. *Límite conocido:* si el extracto del banco no expone el nombre del ordenante o un tercero reclama antes un movimiento legítimo, la asignación requiere verificación manual en colecturía.
-5. **Límites de la IA y fallback (C4):** La IA solo extrae campos del comprobante; toda comparación numérica es determinista. Si el OCR externo falla o devuelve baja confianza, existe fallback a **Ollama local (`qwen3.5:4b`)** o derivación segura a `revision_humana`.
+5. **Límites de la IA, OCR y fallback (C4):** La IA solo extrae campos del comprobante; toda comparación numérica es determinista. En la **demo**, el modelo externo recibe exclusivamente **imágenes sintéticas** (con fallback a **Ollama local `qwen3.5:4b`** o derivación a `revision_humana`); en **producción**, debe ejecutarse el modelo local para que los comprobantes no salgan de la red del plantel.
+6. **Notificaciones del MVP:** El canal de confirmación del MVP es **correo electrónico** (solicitado al representante en el formulario de carga). Cuando un caso pasa a `revision_humana`, el correo indica únicamente que el comprobante está **"en revisión"**, sin revelar la causa interna.
 
 ### Modelo de estados
 | Estado | Significado | Quién lo asigna | Transiciones posibles |
@@ -116,8 +117,10 @@ horas_ahorradas_mes = comprobantes_mes × minutos_manual × tasa_automática ÷ 
 
 ## 6. Seguridad, privacidad y datos (LOPDP)
 * **Datos 100 % sintéticos:** Todo el desarrollo y la demo usan únicamente el dataset oficial sintético (`EST-###`, `REP-###`) y extractos bancarios ficticios (`data/README.md`).
-* **Control de acceso en carga:** El formulario valida el par código de estudiante + código de representante (`EST-###` + `REP-###`); en producción se protege con enlaces firmados o sesión del representante legal adulto (nunca se interactúa con menores de edad).
-* **Privacidad del OCR y retención:** En despliegue institucional, el OCR puede ejecutarse en modelo local (ej. Ollama) para que las imágenes no salgan de la red del plantel, con una política explícita de **retención máxima de 30 días** para la imagen cruda tras la conciliación (conservando únicamente el registro contable estructurado).
+* **Control de acceso en carga:** Dado que los códigos `EST-###` y `REP-###` son secuenciales y adivinables, en la **demo** el formulario aplica un **límite de intentos por IP** y responde con un **mensaje de error genérico** (sin confirmar si un código existe). En **producción**, evoluciona a **enlaces firmados** o sesión autenticada del representante legal adulto (nunca se interactúa con menores de edad).
+* **Notificaciones con reserva de causa:** El canal del MVP es **correo electrónico** (solicitado en el formulario). Ante cualquier caso derivado a `revision_humana`, el correo informa solo **"en revisión"**, evitando filtrar la causa interna (duplicado, ordenante distinto o monto diferente).
+* **Privacidad del OCR:** En la **demo**, el modelo externo recibe únicamente **imágenes sintéticas**. En **producción**, **debe** usarse el modelo local (ej. Ollama dentro de la red del plantel) para que los comprobantes reales no salgan de la infraestructura institucional.
+* **Retención y borrado automático:** Un **flujo programado de n8n** elimina automáticamente las imágenes crudas una vez cumplido el plazo definido, conservando solo el registro contable estructurado. En **producción** el plazo es de **30 días** tras la conciliación; para la **demo** se configura con un **plazo corto** para validar la purga en vivo.
 
 ---
 
