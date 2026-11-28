@@ -4,7 +4,7 @@ import { ApiError } from '../api/http'
 import { Shell } from '../components/Shell'
 import { ErrorNote, Loading } from '../components/ui'
 import { dateTime } from '../lib/format'
-import { eventLabel } from '../lib/labels'
+import { AUDIT_ENTITIES, eventLabel } from '../lib/labels'
 import { useSession } from '../session'
 import './Auditoria.css'
 
@@ -134,7 +134,7 @@ export function Auditoria() {
                       {data.items.map((item) => (
                         <tr key={item.id}>
                           <td>{dateTime(item.cuando)}</td>
-                          <td><strong>{item.entity}</strong><small className="audit-id">{item.entity_id}</small></td>
+                          <td><strong>{AUDIT_ENTITIES[item.entity] ?? item.entity}</strong><small className="audit-id">{item.entity_id}</small></td>
                           <td>{eventLabel(item.action, item.old_state, item.new_state)}<small className="audit-id">{item.summary}</small></td>
                           <td>{item.quien || 'Sin identificar'}</td>
                         </tr>

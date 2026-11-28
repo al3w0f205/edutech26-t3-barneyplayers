@@ -971,3 +971,65 @@ input[type='range'] { padding: 0; border: 0; box-shadow: none; accent-color: var
 
 /* Fila de botones (Extractos de la demo) */
 .button-row { display: flex; flex-wrap: wrap; gap: var(--em-esp-2); }
+
+/* ProntoPago: descuento por pronto pago. */
+.chip-early {
+  letter-spacing: 0.01em;
+}
+.early-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 var(--em-esp-3) var(--em-esp-2);
+  padding: var(--em-esp-2);
+  border: 1px solid var(--em-miel);
+  border-radius: var(--em-radio-control);
+  background: var(--em-miel-tinte);
+}
+.early-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.early-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.early-figures dt {
+  color: var(--em-texto-secundario);
+  font-size: var(--em-texto-13);
+}
+.early-figures dd {
+  margin: 2px 0 0;
+  font-size: var(--em-texto-18);
+  font-variant-numeric: tabular-nums;
+}
+.early-original {
+  text-decoration: line-through;
+  color: var(--em-texto-secundario);
+}
+.early-offer {
+  border: 2px solid var(--em-miel);
+  background: var(--em-miel-tinte);
+}
+.early-offer .early-amount {
+  font-size: var(--em-texto-28);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.early-saving {
+  color: var(--em-exito);
+  font-weight: 600;
+}
+.early-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--em-esp-2);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}

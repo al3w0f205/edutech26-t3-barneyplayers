@@ -33,3 +33,5 @@ class ResolveInput(BaseModel):
     movement_id: UUID | None = None
     allocations: dict[UUID, Decimal] = Field(default_factory=dict)
     reason: str | None = None
+    # Cargos a los que colecturía aprueba aplicar el descuento por pronto pago.
+    apply_early_payment_charge_ids: list[UUID] = Field(default_factory=list, max_length=20)

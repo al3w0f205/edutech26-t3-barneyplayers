@@ -41,6 +41,12 @@ def test_migration_views_and_audit_trigger() -> None:
             check=True,
         )
         subprocess.run(
+            [sys.executable, "-m", "scripts.smoke_pronto_pago"],
+            cwd=root,
+            env={**env, "BUSINESS_DATE": "2026-03-01"},
+            check=True,
+        )
+        subprocess.run(
             [sys.executable, "-m", "tests.auth_integration"], cwd=root, env=env, check=True
         )
         subprocess.run(
@@ -112,6 +118,10 @@ def test_migration_views_and_audit_trigger() -> None:
                 )
                 connection.commit()
             connection.rollback()
+            # 0007 se niega a revertir con descuentos aplicados; en la prueba se vacía a propósito.
+            with connection.cursor() as cursor:
+                cursor.execute("TRUNCATE charge_adjustment")
+            connection.commit()
         subprocess.run(
             [sys.executable, "-m", "alembic", "downgrade", "base"],
             cwd=root,

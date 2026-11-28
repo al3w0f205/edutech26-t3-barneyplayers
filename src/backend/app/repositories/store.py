@@ -16,6 +16,7 @@ from app.models.tables import (
     BankMovement,
     BankStatement,
     Charge,
+    ChargeAdjustment,
     ContactLog,
     Family,
     Guardian,
@@ -228,19 +229,71 @@ class Store:
             .group_by(PaymentAllocation.charge_id)
             .subquery()
         )
+        # Los ajustes (descuento por pronto pago) también reducen el saldo del cargo.
+        adjusted = (
+            select(
+                ChargeAdjustment.charge_id,
+                func.sum(ChargeAdjustment.amount).label("adjusted"),
+            )
+            .where(ChargeAdjustment.school_id == self.school_id)
+            .group_by(ChargeAdjustment.charge_id)
+            .subquery()
+        )
+        settled = func.coalesce(allocated.c.allocated, 0) + func.coalesce(adjusted.c.adjusted, 0)
         result = await self.session.execute(
-            select(Charge, (Charge.amount - func.coalesce(allocated.c.allocated, 0)))
+            select(Charge, (Charge.amount - settled))
             .join(Student, Student.id == Charge.student_id)
             .outerjoin(allocated, allocated.c.charge_id == Charge.id)
+            .outerjoin(adjusted, adjusted.c.charge_id == Charge.id)
             .where(
                 Charge.school_id == self.school_id,
                 Student.school_id == self.school_id,
                 Student.family_id == family_id,
-                Charge.amount > func.coalesce(allocated.c.allocated, 0),
+                Charge.amount > settled,
             )
             .order_by(Charge.due_date, Charge.id)
         )
         return [(charge, Decimal(balance)) for charge, balance in result.all()]
+
+    async def charges_in_current_plans(self, family_id: UUID, as_of: date) -> set[UUID]:
+        """Cargos cubiertos por un plan de pago aprobado (no cuentan como mora para el descuento).
+
+        Las cuotas no cambian de estado al pagarse, así que no se puede saber aquí si el plan
+        va al día; mientras el plan siga APPROVED, sus cargos quedan exentos.
+        """
+        result = await self.session.scalars(
+            select(PaymentPlanCharge.charge_id)
+            .join(PaymentPlan, PaymentPlan.id == PaymentPlanCharge.plan_id)
+            .where(
+                PaymentPlanCharge.school_id == self.school_id,
+                PaymentPlan.school_id == self.school_id,
+                PaymentPlan.family_id == family_id,
+                PaymentPlan.state == "APPROVED",
+            )
+        )
+        return set(result.all())
+
+    async def overdue_charge_ids_as_of(self, family_id: UUID, as_of: date) -> set[UUID]:
+        """Cargos de la familia vencidos y con saldo a la fecha de corte."""
+        result = await self.session.execute(
+            text("""
+                SELECT v.id FROM charge_balance_as_of(:school, :as_of) v
+                JOIN student s ON s.id = v.student_id AND s.school_id = v.school_id
+                WHERE s.family_id = :family AND v.due_date < :as_of AND v.balance > 0
+            """),
+            {"school": self.school_id, "as_of": as_of, "family": family_id},
+        )
+        return {cast(UUID, row[0]) for row in result.all()}
+
+    async def adjustment_exists(self, charge_id: UUID, kind: str) -> bool:
+        found = await self.session.scalar(
+            select(ChargeAdjustment.id).where(
+                ChargeAdjustment.school_id == self.school_id,
+                ChargeAdjustment.charge_id == charge_id,
+                ChargeAdjustment.kind == kind,
+            )
+        )
+        return found is not None
 
     async def family_balance(self, family_id: UUID) -> tuple[Decimal, Decimal]:
         charges = await self.open_charges(family_id)
@@ -587,8 +640,23 @@ class Store:
         allocated_by_charge: dict[UUID, list[tuple[Decimal, date]]] = {}
         for charge_id, amount, payment_date in allocations.all():
             allocated_by_charge.setdefault(charge_id, []).append((amount, payment_date))
+        # Un cargo saldado con descuento por pronto pago cuenta como pagado completo:
+        # el monto que se exige es el original menos los ajustes vigentes a la fecha.
+        adjustments = await self.session.execute(
+            select(ChargeAdjustment.charge_id, func.sum(ChargeAdjustment.amount))
+            .where(
+                ChargeAdjustment.school_id == self.school_id,
+                ChargeAdjustment.effective_date <= as_of,
+            )
+            .group_by(ChargeAdjustment.charge_id)
+        )
+        adjusted_by_charge = {charge_id: Decimal(total) for charge_id, total in adjustments.all()}
         histories = tuple(
-            ChargeHistory(amount, due_date, tuple(allocated_by_charge.get(charge_id, [])))
+            ChargeHistory(
+                amount - adjusted_by_charge.get(charge_id, Decimal("0.00")),
+                due_date,
+                tuple(allocated_by_charge.get(charge_id, [])),
+            )
             for charge_id, amount, due_date in charge_rows.all()
         )
         last_payment = await self.session.scalar(
@@ -616,11 +684,17 @@ class Store:
         result = await self.session.execute(
             text("""
                 SELECT f.code, s.code, c.period, c.amount,
-                       COALESCE(SUM(pa.amount) FILTER (WHERE m.date <= :as_of), 0),
+                       COALESCE(SUM(pa.amount) FILTER (WHERE m.date <= :as_of), 0)
+                         + COALESCE(MAX(j.adjusted), 0),
                        MAX(m.date) FILTER (WHERE m.date <= :as_of)
                 FROM charge c
                 JOIN student s ON s.id = c.student_id AND s.school_id = c.school_id
                 JOIN family f ON f.id = s.family_id AND f.school_id = s.school_id
+                LEFT JOIN (
+                    SELECT charge_id, SUM(amount) AS adjusted FROM charge_adjustment
+                    WHERE school_id = :school AND effective_date <= :as_of
+                    GROUP BY charge_id
+                ) j ON j.charge_id = c.id
                 LEFT JOIN payment_allocation pa
                   ON pa.charge_id = c.id AND pa.school_id = c.school_id
                 LEFT JOIN payment p ON p.id = pa.payment_id AND p.school_id = pa.school_id

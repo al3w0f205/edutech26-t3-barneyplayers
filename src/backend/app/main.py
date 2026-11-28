@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1 import (
     audit,
@@ -21,6 +22,7 @@ from app.api.v1 import (
     reports,
     review,
     risk,
+    settings,
     statements,
 )
 from app.core.config import get_settings
@@ -42,7 +44,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in get_settings().cors_origins.split(",")],
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     allow_headers=[
         "Authorization",
         "Content-Type",
@@ -69,6 +71,25 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             "status": 422,
             "detail": "Revise los datos enviados",
             "code": "VALIDATION_ERROR",
+            "request_id": getattr(request.state, "request_id", None),
+        },
+    )
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+    # Una restricción de la base (UNIQUE o los triggers del ledger) rechazó la escritura,
+    # casi siempre por dos operaciones simultáneas: es un conflicto, no un error interno.
+    # No se expone el detalle de la base (puede incluir datos).
+    return JSONResponse(
+        status_code=409,
+        media_type="application/problem+json",
+        content={
+            "type": "about:blank",
+            "title": "Conflicto",
+            "status": 409,
+            "detail": "La operación chocó con otra simultánea; recargue y vuelva a intentar",
+            "code": "CONCURRENT_CONFLICT",
             "request_id": getattr(request.state, "request_id", None),
         },
     )
@@ -120,3 +141,4 @@ app.include_router(reports.router, prefix="/api/v1")
 app.include_router(receipts.router, prefix="/api/v1")
 app.include_router(statements.router, prefix="/api/v1")
 app.include_router(review.router, prefix="/api/v1")
+app.include_router(settings.router, prefix="/api/v1")

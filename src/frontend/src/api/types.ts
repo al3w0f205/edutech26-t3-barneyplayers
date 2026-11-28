@@ -52,6 +52,8 @@ export interface Confirmation {
 
 export interface ReviewCase {
   id: string
+  /** Solo con backend: permite consultar la ficha de la familia (pronto pago). */
+  familyId?: string
   familyCode: string | null
   studentCodes: string[]
   state: string
@@ -119,7 +121,13 @@ export interface ImportResult {
 }
 
 export type Resolution =
-  | { action: 'APPROVE'; movementId: string; allocations: Record<string, string> }
+  | {
+      action: 'APPROVE'
+      movementId: string
+      allocations: Record<string, string>
+      /** Cargos a los que colecturía aplica el descuento por pronto pago (el backend lo recalcula). */
+      applyEarlyPaymentChargeIds?: string[]
+    }
   | { action: 'REJECT'; reason: string }
   | { action: 'REQUEST_RESUBMIT' }
 

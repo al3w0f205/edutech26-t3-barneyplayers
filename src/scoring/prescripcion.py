@@ -94,8 +94,15 @@ def mejor_accion(
     historial: Sequence[MesFamilia],
     acciones: Mapping[str, Mapping[str, Decimal]] = ACCIONES,
     meses_restantes: int = 5,
+    descuento_pct: Decimal = DESCUENTO_PRONTO_PAGO,
 ) -> Recomendacion:
-    """Elige la acción preventiva de mayor valor esperado y, si hay deuda, el mejor plan de pago."""
+    """Elige la acción preventiva de mayor valor esperado y, si hay deuda, el mejor plan de pago.
+
+    `descuento_pct` es el descuento por pronto pago que configuró el colegio, como fracción de la
+    pensión (0.03 = 3 %); por defecto `DESCUENTO_PRONTO_PAGO`.
+    """
+    if not Decimal(0) <= descuento_pct <= Decimal("0.5"):
+        raise ValueError("descuento_pct debe estar entre 0 y 0.5 (fracción de la pensión)")
     meses = sorted(historial, key=lambda m: m.mes)
     valor = meses[-1].valor_total
     p_np = Decimal(str(ev.prob_no_pago if ev.prob_no_pago is not None else ev.prob_mora))
@@ -106,7 +113,7 @@ def mejor_accion(
         costo = a["costo"]
         if nombre == "DESCUENTO_PRONTO_PAGO":
             # el descuento lo reciben todos los que pagan a tiempo (incluidos los que ya iban a pagar)
-            costo += valor * DESCUENTO_PRONTO_PAGO * (p_atiempo + p_np * a["efecto"])
+            costo += valor * descuento_pct * (p_atiempo + p_np * a["efecto"])
         valores[nombre] = _usd(beneficio - costo)
     if ev.nivel == NIVEL_VERDE:
         valores = {k: v for k, v in valores.items() if k in ("SIN_ACCION", "RECORDATORIO_WHATSAPP")}
