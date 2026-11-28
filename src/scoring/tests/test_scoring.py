@@ -260,7 +260,7 @@ def test_capacidad_optima_y_sensibilidad_roi():
     assert caro["contactos_recomendados"] < r["contactos_recomendados"]
     roi = proyeccion.simular_roi(capacidad=25)
     assert roi["efectividad_supuesta"] == proyeccion.EFECTIVIDAD_CENTRAL
-    assert set(roi["sensibilidad_usd_evitados_mes"]) == {"5%", "15%", "25%"}
+    assert set(roi["sensibilidad_usd_evitados_mes"]) == {"3%", "9%", "15%"}
     assert TestClient(predict_app()).get("/capacidad-optima?efectividad=2").status_code == 422
 
 
@@ -326,3 +326,32 @@ def test_capacidad_por_canal_y_feriados_por_defecto():
         proyeccion.capacidad_optima(canal="paloma")
     assert date(2026, 2, 16) in riesgo.FERIADOS_NACIONALES  # Carnaval 2026
     assert all(d.weekday() < 5 for d in (riesgo.fecha_contacto(f"2026-{m:02d}", "ROJO") for m in range(1, 13)))
+
+
+def test_simulador_formato_y_calibracion():
+    from src.scoring import simulador as sim
+
+    c = sim.simular(300, 5, semilla=3)
+    assert {"codigo_estudiante", "mes", "valor", "estado", "fecha_pago"} <= set(c.pensiones.columns)
+    assert {"codigo", "representante_codigo"} <= set(c.estudiantes.columns)
+    fm = familia_mes(preparar(c.pensiones, c.estudiantes))
+    assert 0.06 < fm.malo.mean() < 0.16  # ~10 % como Ecuador
+    assert fm.vencido.mean() < fm.malo.mean()
+    pd.testing.assert_frame_equal(c.pensiones, sim.simular(300, 5, semilla=3).pensiones)  # reproducible
+
+
+def test_simulador_efecto_contacto_reduce_mora():
+    from src.scoring import simulador as sim
+
+    todos = lambda mes, reps, filas: set(reps)  # noqa: E731
+    base = sim.simular(800, 6, semilla=5)
+    con = sim.simular(800, 6, semilla=5, contactar=todos, efecto_contacto=0.5)
+    tasa = lambda c: familia_mes(preparar(c.pensiones, c.estudiantes)).malo.mean()  # noqa: E731
+    assert tasa(con) < tasa(base)
+
+
+def test_experimento_evalua_colegio_simulado():
+    from src.scoring import experimentos, simulador
+
+    r = experimentos._evaluar_colegio(simulador.simular(300, 6, semilla=8), modelos=("actual", "solo_bayes"))
+    assert 0.5 < r["actual"] <= r["techo"] + 0.05 and r["techo"] > 0.7
