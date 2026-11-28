@@ -40,7 +40,8 @@ def _registros(df: pd.DataFrame) -> list[dict]:
 
 @app.get("/health")
 def health():
-    return {"ok": True, "modelo": (train.MODELS_DIR / "modelo_mora.joblib").exists()}
+    existe = predict.PARAMS_PATH.exists()
+    return {"ok": existe, "modelo_version": predict.params()["version"] if existe else None}
 
 
 @app.get("/scores")

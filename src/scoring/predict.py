@@ -1,87 +1,100 @@
-"""EduMatch · Scoring de mora — score, semáforo y factores explicativos por familia.
+"""EduMatch · Scoring de mora — evaluación en lote de todas las familias.
+
+Usa el mismo scorer puro (`riesgo.py`) y los parámetros JSON que consumirá el backend,
+así que este servicio y `app/domain` dan exactamente el mismo resultado.
 
 Uso (desde la raíz del repo):  python -m src.scoring.predict
 """
-import joblib
+import json
+from decimal import Decimal
+
 import pandas as pd
 
-from .features import cargar_csv, familia_mes, features_al_corte, preparar, siguiente_mes
+from . import riesgo
+from .features import cargar_csv, familia_mes, preparar, siguiente_mes
 from .train import MODELS_DIR
 
-# Umbrales sobre la probabilidad calibrada de pagar tarde o no pagar el próximo mes
-UMBRAL_AMARILLO = 0.20
-UMBRAL_ROJO = 0.40
-
-ACCION = {
-    "verde": "recordatorio_estandar",
-    "amarillo": "recordatorio_previo_vencimiento",
-    "rojo": "contacto_colecturia_y_oferta_plan",
-}
-
-_cache = {}
+PARAMS_PATH = MODELS_DIR / "modelo_mora.json"
+_cache: dict = {}
 
 
-def _modelo():
-    if "art" not in _cache:
-        _cache["art"] = joblib.load(MODELS_DIR / "modelo_mora.joblib")
-    return _cache["art"]
+def params() -> dict:
+    if "p" not in _cache:
+        _cache["p"] = json.loads(PARAMS_PATH.read_text())
+    return _cache["p"]
 
 
 def recargar_modelo():
     _cache.clear()
 
 
-def semaforo(prob: float) -> str:
-    if prob >= UMBRAL_ROJO:
-        return "rojo"
-    if prob >= UMBRAL_AMARILLO:
-        return "amarillo"
-    return "verde"
+def _frase(textos) -> str:
+    t = "; ".join(textos)
+    return t[:1].upper() + t[1:] + "."
 
 
-def factores(r) -> list[str]:
-    f = []
-    n = int(r.meses_obs)
-    if r.meses_tardios > 0:
-        f.append(f"pagó después del día 10 en {int(r.meses_tardios)} de los últimos {n} meses")
-    if r.meses_vencidos > 0:
-        f.append(f"tiene {int(r.meses_vencidos)} mes(es) con pensión vencida")
-    if r.malo_ult:
-        f.append("el último mes no pagó a tiempo")
-    if r.hijos > 1:
-        f.append(f"{int(r.hijos)} hermanos (USD {r.valor_total:.2f}/mes)")
-    return f or ["historial de pago puntual"]
+def historiales(fm: pd.DataFrame, mes_objetivo: str) -> dict[str, list[riesgo.MesFamilia]]:
+    """Convierte la tabla familia-mes en el historial que recibe el scorer (solo meses < objetivo)."""
+    pasado = fm[fm["mes"] < mes_objetivo]
+    out: dict[str, list[riesgo.MesFamilia]] = {}
+    for r in pasado.itertuples(index=False):
+        out.setdefault(r.representante_codigo, []).append(riesgo.MesFamilia(
+            mes=r.mes, vencido=bool(r.vencido), tardio=bool(r.tardio),
+            valor_total=Decimal(str(r.valor_total)), hijos=int(r.hijos),
+        ))
+    return out
 
 
 def scorear(pensiones=None, estudiantes=None, mes_objetivo: str | None = None) -> pd.DataFrame:
-    """Devuelve una fila por familia con score, semáforo, factores y acción sugerida."""
+    """Una fila por familia con score, semáforo, factores (con código) y acción sugerida."""
     if pensiones is None:
         pensiones, estudiantes = cargar_csv()
     fm = familia_mes(preparar(pensiones, estudiantes))
+    if fm.empty:
+        raise ValueError("No hay meses cerrados en el historial")
     mes_objetivo = mes_objetivo or siguiente_mes(fm["mes"].max())
-    art = _modelo()
-    f = features_al_corte(fm, mes_objetivo)
-    f["prob_mora"] = art["modelo"].predict_proba(f[art["features"]])[:, 1].round(3)
-    f["score"] = (f["prob_mora"] * 100).round().astype(int)
-    f["semaforo"] = f["prob_mora"].apply(semaforo)
-    f["accion_sugerida"] = f["semaforo"].map(ACCION)
-    f["factores"] = f.apply(factores, axis=1)
-    f["explicacion"] = f["factores"].apply(lambda x: (lambda t: t[0].upper() + t[1:] + ".")("; ".join(x)))
-    return f.reset_index().sort_values("prob_mora", ascending=False).reset_index(drop=True)
+    pasado = fm[fm["mes"] < mes_objetivo]
+    if pasado.empty:
+        raise ValueError(f"No hay historial antes de {mes_objetivo}")
+    tasa = float(pasado["malo"].mean())
+    p = params()
+    filas = []
+    for rep, hist in historiales(fm, mes_objetivo).items():
+        ev = riesgo.evaluar(hist, p, tasa_base=tasa)
+        ult = max(hist, key=lambda m: m.mes)
+        filas.append({
+            "representante_codigo": rep,
+            "mes_objetivo": mes_objetivo,
+            "prob_mora": ev.prob_mora,
+            "score": ev.score,
+            "semaforo": ev.nivel.lower(),
+            "nivel": ev.nivel,
+            "accion_sugerida": ev.accion_sugerida,
+            "factores": [{"code": f.code, "texto": f.texto} for f in ev.factores],
+            "explicacion": _frase(f.texto for f in ev.factores),
+            "meses_obs": len(hist),
+            "hijos": ult.hijos,
+            "valor_total": float(ult.valor_total),
+            "modelo_version": ev.modelo_version,
+        })
+    return pd.DataFrame(filas).sort_values(["prob_mora", "representante_codigo"],
+                                           ascending=[False, True]).reset_index(drop=True)
 
 
 def proyeccion_recaudo(scores: pd.DataFrame) -> dict:
     """Recaudo esperado a tiempo del mes objetivo (para la dirección)."""
-    total = float(scores["valor_total"].sum())
-    a_tiempo = float((scores["valor_total"] * (1 - scores["prob_mora"])).sum())
+    total = sum(Decimal(str(v)) for v in scores["valor_total"])
+    riesgo_usd = sum(Decimal(str(v)) * Decimal(str(p)) for v, p in zip(scores["valor_total"], scores["prob_mora"]))
+    q = Decimal("0.01")
+    a_tiempo = (total - riesgo_usd).quantize(q, rounding="ROUND_HALF_UP")
     return {
         "mes_objetivo": scores["mes_objetivo"].iloc[0],
         "familias": int(len(scores)),
         "por_semaforo": scores["semaforo"].value_counts().to_dict(),
-        "facturacion_usd": round(total, 2),
-        "recaudo_a_tiempo_esperado_usd": round(a_tiempo, 2),
-        "usd_con_riesgo_de_atraso": round(total - a_tiempo, 2),
-        "pct_recaudo_a_tiempo": round(a_tiempo / total * 100, 1) if total else None,
+        "facturacion_usd": str(total.quantize(q)),
+        "recaudo_a_tiempo_esperado_usd": str(a_tiempo),
+        "usd_con_riesgo_de_atraso": str((total - a_tiempo).quantize(q)),
+        "pct_recaudo_a_tiempo": float((a_tiempo / total * 100).quantize(Decimal("0.1"))) if total else None,
     }
 
 
