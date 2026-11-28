@@ -104,6 +104,7 @@ class Evaluacion:
     confianza: str = CONFIANZA_ALTA
     meses_historial: int = 0
     revision_humana: bool = False  # mora acumulada ≥ 3 meses: gestión la decide una persona
+    features: Mapping[str, float] = field(default_factory=dict)  # valores usados (auditoría / LOPDP)
 
 
 def features(
@@ -252,6 +253,7 @@ def evaluar(
         confianza=confianza(len(historial)),
         meses_historial=len(historial),
         revision_humana=mora_acumulada,
+        features={k: round(v, 6) for k, v in x.items()},
     )
 
 
@@ -372,6 +374,27 @@ def plantilla_mensaje(
         extra = f" {meta}" if meta else ""
         return f"{base} Pagar a tiempo mantiene su cuenta al día.{extra} Gracias por su puntualidad."
     return f"{base} Gracias por mantenerse al día."
+
+
+def como_risk_assessment(ev: Evaluacion) -> dict[str, Any]:
+    """Evaluación con la forma de la tabla `risk_assessment` del backend (rama feat/backend).
+
+    Campos: score, traffic_light, model_version, features (JSONB), reasons (JSONB). Guardar
+    `features` y `reasons` permite explicar a la familia qué datos se usaron (LOPDP art. 20).
+    """
+    return {
+        "score": ev.score,
+        "traffic_light": ev.nivel,
+        "model_version": ev.modelo_version,
+        "features": {
+            **dict(ev.features),
+            "prob_mora": ev.prob_mora,
+            "prob_no_pago": ev.prob_no_pago,
+            "meses_historial": ev.meses_historial,
+        },
+        "reasons": [{"code": f.code, "texto": f.texto} for f in ev.factores]
+        + ([{"code": "AJUSTE_REGLA", "texto": ev.ajuste_regla}] if ev.ajuste_regla else []),
+    }
 
 
 def debe_alertar(nivel_anterior: str | None, nivel_nuevo: str) -> bool:
