@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     business_date: date | None = None
     # Cobranza preventiva: nombre que firma los mensajes y portal al que remiten.
     school_display_name: str = "la institución"
+    # Quién firma los avisos ("le saluda <contact_name>, de colecturía de <colegio>")
+    contact_name: str = "el equipo financiero"
     portal_url: str = ""
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""

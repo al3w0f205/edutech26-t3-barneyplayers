@@ -87,22 +87,26 @@ def ml_plan_shape(action: dict[str, object], today: date, rules: PlanRules) -> M
                     dates.append(date.fromisoformat(str(item["fecha"])))
                 except (KeyError, ValueError):
                     return None
+    plan_type = str(plan.get("tipo", ""))
+    description = str(plan.get("descripcion", ""))
+    rationale = str(plan.get("justificacion", ""))
     if not dates and isinstance(best, dict):
         options = best.get("opciones_plan")
         if isinstance(options, list) and options and isinstance(options[0], dict):
             count = options[0].get("cuotas")
             if type(count) is int and count > 0:
                 dates = [add_months(today, index, rules.due_day) for index in range(1, count + 1)]
+                # El patrón del mes no es de regularización: la deuda va en cuotas aparte.
+                pattern_note = f" Su forma de pagar: {description}" if description else ""
+                plan_type = "CUOTAS_DEUDA"
+                description = (
+                    f"La deuda vencida en {count} cuota(s) junto a la pensión del mes, "
+                    "sin superar una pensión extra por mes." + pattern_note
+                )
     dates = sorted({max(day, today) for day in dates})[: max(1, rules.max_installments)]
     if not dates:
         return None
-    return MlPlanShape(
-        tuple(dates),
-        str(plan.get("tipo", "")),
-        str(plan.get("patron", "")),
-        str(plan.get("descripcion", "")),
-        str(plan.get("justificacion", "")),
-    )
+    return MlPlanShape(tuple(dates), plan_type, str(plan.get("patron", "")), description, rationale)
 
 
 def split_amount(total: Decimal, dates: tuple[date, ...]) -> tuple[ProposedInstallment, ...]:

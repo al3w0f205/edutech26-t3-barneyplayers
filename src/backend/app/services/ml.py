@@ -85,7 +85,7 @@ async def family_action(
             {
                 "representante_codigo": family_code,
                 "historial": history,
-                "nombre_contacto": "colecturía",
+                "nombre_contacto": settings.contact_name,
                 "colegio": settings.school_display_name,
             },
             timeout=30,

@@ -65,6 +65,7 @@ def test_ml_plan_falls_back_to_shortest_option() -> None:
     }
     shape = ml_plan_shape(action, date(2026, 1, 28), RULES)
     assert shape is not None and len(shape.due_dates) == 3
+    assert shape.plan_type == "CUOTAS_DEUDA" and "3 cuota" in shape.description
     assert ml_plan_shape({"nada": 1}, date(2026, 1, 28), RULES) is None
 
 
