@@ -1,4 +1,4 @@
-# EduMatch — Conciliación inteligente de pagos escolares (Track 3)
+# EduTech — Conciliación inteligente de pagos escolares (Track 3)
 
 **Equipo:** BarneyPlayers (Categoría Open · Track T3 · Soluciones comerciales y administrativas para instituciones)
 
