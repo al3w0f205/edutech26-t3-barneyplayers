@@ -19,6 +19,30 @@ el modelo de riesgo de mora (`src/scoring/`). Marcas: **[L]** = fuente abierta y
 | Tasa máxima del BCE, segmento educativo | 9.50 % (educativo social 7.50 %) | BCE, tasas vigentes [S] |
 | Desempleo | 8.2 % en sep-2025 | INEC ENEMDU [S] |
 
+### Informe original de Mattilda (2025), sección Ecuador [L]
+Es un informe de proveedor: hay que leerlo como estudio de mercado, no como evidencia independiente.
+Las cifras se extrajeron con un modelo de extracción sobre el PDF de 63 páginas; revisar las tablas
+a mano antes de citarlas.
+<https://ciec.edu.co/wp-content/uploads/2025/05/PANORAMA-FINANCIERO-DE-LAS-INSTITUCIONES-EDUCATIVAS-EN-LATINOAMERICA-mattilda.pdf>
+
+| Dato (Ecuador, 173 colegios encuestados) | Cifra |
+|---|---|
+| Mora al cierre del ciclo escolar | **6.1 %** (México 5.4 %, Colombia 6 %) |
+| Colegios que cierran el mes con más de 5 % de cartera vencida | 64 % (y 16 % supera el 20 %) |
+| Colegios de menos de 200 alumnos con cartera mensual mayor al 10 % | **52 %** (en los de más de 800 alumnos, 32 %) |
+| Pensión menor a USD 200 con problemas de cobranza | 74 % (en pensiones mayores a USD 500, 15 %) |
+| Medio de pago de las pensiones | **84 % transferencia bancaria**, 8 % efectivo, 5 % en línea, 3 % tarjeta |
+| Herramientas de cobranza | 52 % usa descuento por pronto pago o suspensión de servicios (transporte); 6 % cobro prejurídico o jurídico |
+| Menos de 3 métodos de pago | Mora y carga operativa 40–50 % más altas (afirmación regional del proveedor) |
+
+**Implicaciones:**
+- Que el 84 % pague por transferencia **respalda la premisa de EduMatch**: el cuello de botella es
+  conciliar transferencias.
+- Que la mora sea mayor en colegios chicos y de pensión baja coincide con nuestro dataset, que es
+  más pesimista que el promedio.
+- Para el plan de negocio, ofrecer más métodos de pago es una palanca con indicio de efecto, pero
+  no está verificada de forma independiente.
+
 ### Casos concretos (tesis y artículos ecuatorianos, cifras agregadas) [L]
 | Institución | Cifras |
 |---|---|
