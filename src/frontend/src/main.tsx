@@ -8,12 +8,14 @@ import { Inicio } from './pages/Inicio'
 import { Login } from './pages/Login'
 import { Reportes } from './pages/Reportes'
 import { Revision } from './pages/Revision'
+import { Loading } from './components/ui'
 import { SessionProvider, STAFF, useSession } from './session'
 import './styles/tokens.css'
 import './styles/app.css'
 
 function Staff({ children }: { children: ReactElement }) {
-  const { session } = useSession()
+  const { session, restoring } = useSession()
+  if (restoring) return <Loading />
   if (!session) return <Navigate to="/login" replace />
   if (!STAFF.includes(session.role)) return <Navigate to="/enviar" replace />
   return children

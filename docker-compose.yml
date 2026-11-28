@@ -174,6 +174,9 @@ services:
     profiles: [frontend]
     build:
       context: ./src/frontend
+      args:
+        VITE_GOOGLE_LOGIN_ENABLED: ${VITE_GOOGLE_LOGIN_ENABLED:-false}
+        VITE_SCHOOL_ID: ${VITE_SCHOOL_ID:-900cb965-4e11-55ba-8e09-07281583c7df}
     restart: unless-stopped
     env_file:
       - path: .env

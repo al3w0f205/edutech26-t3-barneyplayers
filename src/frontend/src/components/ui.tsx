@@ -48,6 +48,8 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
   return (
     <div className="note note-error" role="alert">
       <span>{errorLabel(code)}</span>
+      {error instanceof ApiError && error.retryAfter !== undefined &&
+        <span>Vuelve a intentarlo en {error.retryAfter} segundos.</span>}
       {retry && (
         <button type="button" className="button button-secondary" onClick={retry}>
           Reintentar

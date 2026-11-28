@@ -1,12 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { demo } from './api/demo'
-import { request, token } from './api/http'
+import { ApiError, request, token } from './api/http'
 import { live } from './api/live'
+import { googleStartUrl, loadSession, startStaffLogin, verifyStaffCodes } from './api/staff-auth'
 import type { DataSource, ReviewCase, Role, Session } from './api/types'
 
 const SESSION_KEY = 'edumatch.session'
-// UUID público del colegio sintético (README, sección 9). Configurable al compilar.
-const SCHOOL_ID = import.meta.env.VITE_SCHOOL_ID ?? '900cb965-4e11-55ba-8e09-07281583c7df'
 export const STAFF: Role[] = ['ADMIN', 'COLECTURIA', 'DIRECCION']
 
 interface Queue {
@@ -18,9 +17,13 @@ interface Queue {
 
 interface Value {
   session: Session | null
+  restoring: boolean
+  logoutError: unknown
   source: DataSource
   queue: Queue
-  login: (email: string, password: string) => Promise<Session>
+  login: (email: string, password: string) => Promise<'authenticated' | 'mfa_required'>
+  loginGoogle: () => void
+  verifyMfa: (appCode: string, emailCode: string) => Promise<void>
   loginGuardian: (code: string) => Promise<Session>
   enterDemo: () => void
   logout: () => void
@@ -28,39 +31,70 @@ interface Value {
 
 const Context = createContext<Value | null>(null)
 
-function stored(): Session | null {
+function storedDemo(): Session | null {
   try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null
+    const query = new URLSearchParams(window.location.search)
+    if (query.has('google') || query.has('mfa')) {
+      return null
+    }
+    const previous = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null
+    return previous?.mode === 'demo' ? previous : null
   } catch {
     return null
   }
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(stored)
+  const [session, setSession] = useState<Session | null>(storedDemo)
+  const [restoring, setRestoring] = useState(() => !storedDemo())
+  const [logoutError, setLogoutError] = useState<unknown>()
   const source = session?.mode === 'demo' ? demo : live
 
   const save = useCallback((next: Session | null) => {
-    if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next))
+    if (next?.mode === 'demo') sessionStorage.setItem(SESSION_KEY, JSON.stringify(next))
     else sessionStorage.removeItem(SESSION_KEY)
     setSession(next)
   }, [])
 
-  const logout = useCallback(() => {
+  const clear = useCallback(() => {
     token.clear()
     save(null)
   }, [save])
 
+  const logout = useCallback(async () => {
+    setLogoutError(undefined)
+    try {
+      if (session?.mode === 'live' && STAFF.includes(session.role)) {
+        await request('/auth/logout', { method: 'POST', staffCookieOnly: true })
+      }
+      clear()
+    } catch (error) {
+      setLogoutError(error)
+    }
+  }, [clear, session])
+
   useEffect(() => {
-    window.addEventListener('edumatch:expired', logout)
-    return () => window.removeEventListener('edumatch:expired', logout)
-  }, [logout])
+    window.addEventListener('edumatch:expired', clear)
+    return () => window.removeEventListener('edumatch:expired', clear)
+  }, [clear])
+
+  useEffect(() => {
+    if (storedDemo()) return
+    const controller = new AbortController()
+    if (new URLSearchParams(window.location.search).has('google')) token.clear()
+    loadSession(controller.signal).then(
+      (next) => { if (!controller.signal.aborted) save(next) },
+      (error: unknown) => {
+        if (!controller.signal.aborted && error instanceof ApiError && error.status === 401) clear()
+      },
+    ).finally(() => { if (!controller.signal.aborted) setRestoring(false) })
+    return () => controller.abort()
+  }, [clear, save])
 
   const start = useCallback(
     async (accessToken: string) => {
       token.set(accessToken)
-      const me = await request<{ role: Role; family_id: string | null }>('/me')
-      const next: Session = { mode: 'live', role: me.role, familyId: me.family_id }
+      const next = await loadSession()
       save(next)
       return next
     },
@@ -72,15 +106,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Value>(
     () => ({
       session,
+      restoring,
+      logoutError,
       source,
       queue,
       async login(email, password) {
         token.clear()
-        const result = await request<{ access_token: string }>('/auth/login', {
-          method: 'POST',
-          json: { school_id: SCHOOL_ID, email, password },
-        })
-        return start(result.access_token)
+        const result = await startStaffLogin(email, password)
+        if (result.status === 'authenticated') save(await loadSession())
+        return result.status
+      },
+      loginGoogle() {
+        clear()
+        window.location.assign(googleStartUrl())
+      },
+      async verifyMfa(appCode, emailCode) {
+        token.clear()
+        await verifyStaffCodes(appCode, emailCode)
+        save(await loadSession())
       },
       async loginGuardian(code) {
         token.clear()
@@ -96,7 +139,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       logout,
     }),
-    [session, source, queue, start, save, logout],
+    [session, restoring, logoutError, source, queue, start, clear, save, logout],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>
