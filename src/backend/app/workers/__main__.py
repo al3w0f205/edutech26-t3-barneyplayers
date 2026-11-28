@@ -16,6 +16,7 @@ from app.core.time import now_utc
 from app.models.tables import OutboxEvent
 from app.ports.notifier import EmailNotifier
 from app.repositories.store import Store
+from app.services.payment_confirmation import confirmation
 
 SUBJECTS = {
     "payment.reconciled": "EduMatch: pago confirmado",
@@ -87,12 +88,27 @@ async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> boo
                 emails = await Store(session, event.school_id).notification_emails(event.payload)
                 if not emails:
                     raise RuntimeError("Sin destinatario de notificación")
-                for email in emails:
+                body = (
+                    "El estado de su solicitud cambió. "
+                    "Ingrese al portal de EduMatch para consultar el detalle."
+                )
+                if event.type == "payment.reconciled" and "receipt_id" in event.payload:
+                    from uuid import UUID
+
+                    details = await confirmation(
+                        session, event.school_id, UUID(event.payload["receipt_id"])
+                    )
+                    if details:
+                        body = (
+                            f"Su pago por USD {details['paid_usd']} fue conciliado. "
+                            "Ingrese al portal de EduMatch para consultar los cargos cubiertos "
+                            "y su saldo actual."
+                        )
+                for email in dict.fromkeys(emails):
                     await notifier.send(
                         email,
                         SUBJECTS[event.type],
-                        "El estado de su solicitud cambió. "
-                        "Ingrese al portal de EduMatch para consultar el detalle.",
+                        body,
                     )
             event.state = "DELIVERED"
         except (httpx.HTTPError, OSError, RuntimeError, smtplib.SMTPException):

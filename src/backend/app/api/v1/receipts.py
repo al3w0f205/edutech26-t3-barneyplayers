@@ -17,6 +17,7 @@ from app.core.security import (
 from app.core.time import today_guayaquil
 from app.repositories.store import Store
 from app.schemas.receipts import ExtractionInput
+from app.services.payment_confirmation import confirmation
 from app.services.promises import update_family_promises
 from app.services.receipts import receipt_view, save_extraction, submit_receipt
 from app.services.reconciliation import reconcile_receipt
@@ -101,6 +102,22 @@ async def download_for_ocr(
     if receipt is None:
         raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
     return file_response(receipt.file_path, receipt.mime_type)
+
+
+@router.get("/{receipt_id}/confirmation")
+async def receipt_confirmation(
+    receipt_id: UUID,
+    principal: Principal = Depends(current_principal),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    receipt = await Store(session, principal.school_id).receipt(receipt_id)
+    if receipt is None:
+        raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
+    require_family(principal, receipt.family_id)
+    details = await confirmation(session, principal.school_id, receipt_id)
+    if details is None:
+        raise AppError(409, "PAYMENT_NOT_CONFIRMED", "El pago aún no está confirmado")
+    return details
 
 
 @router.get("/{receipt_id}/download")
