@@ -30,7 +30,7 @@ def test_riesgo_es_puro():
     tree = ast.parse((AQUI / "riesgo.py").read_text())
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     mods |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert mods <= {"__future__", "collections.abc", "hashlib", "math", "dataclasses", "decimal", "typing"}
+    assert mods <= {"__future__", "collections.abc", "datetime", "hashlib", "math", "dataclasses", "decimal", "typing"}
 
 
 def test_paridad_scorer_puro_vs_sklearn():
@@ -271,3 +271,35 @@ def test_demo_pago_a_tiempo_baja_el_score():
     assert despues["score"] < antes["score"]
     _, tarde = demo.simular_pago("REP-131", dia=25)
     assert tarde["score"] >= despues["score"]
+
+
+def test_fecha_contacto_dia_habil_antes_del_vencimiento():
+    from datetime import date
+
+    assert riesgo.fecha_contacto("2026-02", riesgo.NIVEL_VERDE) is None
+    d = riesgo.fecha_contacto("2026-02", riesgo.NIVEL_ROJO)  # 8-feb-2026 es domingo
+    assert d == date(2026, 2, 6) and d.weekday() < 5
+    assert riesgo.fecha_contacto("2026-04", riesgo.NIVEL_AMARILLO, feriados=[date(2026, 4, 8)]) == date(2026, 4, 7)
+
+
+def test_plantilla_mensaje_sin_amenazas_ni_estudiante():
+    p = predict.params()
+    rojo = riesgo.evaluar([mes(f"2025-{m:02d}", vencido=True) for m in range(9, 13)], p)
+    txt = riesgo.plantilla_mensaje(rojo, Decimal("185"), "Ana Pérez", "U.E. Ejemplo", "10 de febrero", None)
+    assert "Ana Pérez" in txt and "USD 185.00" in txt and "plan de pago" in txt
+    for prohibido in ("estudiante", "hijo", "expuls", "retener", "recargo", "demanda"):
+        assert prohibido not in txt.lower()
+
+
+def test_curva_calibracion_y_monitoreo():
+    from src.scoring import monitoreo
+
+    curva = train.entrenar()["curva_calibracion"]
+    assert len(curva) == 5 and curva[-1]["predicho"] > curva[0]["predicho"]
+    reps = [f"REP-{i:03d}" for i in range(100)]
+    pred = {r: (0.8 if i < 20 else 0.1) for i, r in enumerate(reps)}
+    ok = monitoreo.monitorear(pred, {r: int(i < 20) for i, r in enumerate(reps)})
+    assert ok["estado"] == "OK"
+    mal = monitoreo.monitorear(pred, {r: int(i % 2) for i, r in enumerate(reps)})
+    assert mal["estado"] == "DEGRADADO" and "REENTRENAR" in mal["acciones"]
+    assert monitoreo.monitorear({"REP-1": 0.1}, {"REP-1": 0})["estado"] == "INSUFICIENTE"
