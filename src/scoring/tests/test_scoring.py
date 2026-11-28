@@ -378,3 +378,79 @@ def test_recalcular_con_eventos_de_comportamiento():
     body["eventos"] = [{"representante_codigo": verde, "mes": "2026-01", "promesa_incumplida": True}]
     con = {r["representante_codigo"]: r for r in c.post("/recalcular", json=body).json()["scores"]}
     assert con[verde]["semaforo"] == "amarillo" and con[verde]["ajuste_regla"] == "PROMESA_INCUMPLIDA"
+
+
+def test_prescripcion_es_pura():
+    tree = ast.parse((AQUI / "prescripcion.py").read_text())
+    mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    mods |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert mods <= {"__future__", "collections.abc", "dataclasses", "decimal", "typing", "riesgo"}
+
+
+def test_mejor_accion_y_planes():
+    from src.scoring import prescripcion as px
+
+    p = predict.params()
+    puntual = [mes(f"2025-{m:02d}") for m in range(9, 13)]
+    r = px.mejor_accion(riesgo.evaluar(puntual, p), puntual)
+    assert r.accion in ("SIN_ACCION", "RECORDATORIO_WHATSAPP") and r.plan_sugerido is None
+    morosa = [mes(f"2025-{m:02d}", vencido=True, valor="185") for m in range(9, 13)]
+    r2 = px.mejor_accion(riesgo.evaluar(morosa, p), morosa)
+    assert r2.deuda_vencida_usd == Decimal("740.00") and r2.requiere_aprobacion_humana
+    assert r2.plan_sugerido.valor_cuota <= Decimal("185.00")  # cuota extra ≤ una pensión
+    assert r2.plan_sugerido.cuotas == 4 and r2.plan_sugerido.recuperacion_esperada <= r2.deuda_vencida_usd
+    assert r2.valor_esperado_usd == max(v for _, v in r2.alternativas)
+    # el descuento general no conviene a una familia puntual (lo cobraría igual pagando a tiempo)
+    assert dict(r.alternativas).get("DESCUENTO_PRONTO_PAGO", Decimal(0)) <= Decimal(0)
+
+
+def test_riesgo_retiro_heuristico():
+    from src.scoring import prescripcion as px
+
+    p = predict.params()
+    h = [mes(f"2025-{m:02d}", vencido=True) for m in range(9, 13)]
+    rr = px.riesgo_retiro(riesgo.evaluar(h, p), h, meses_restantes=5)
+    assert rr.nivel == "ALTO" and not rr.validado and rr.valor_en_juego_usd == Decimal("2775.00")
+    ok = [mes(f"2025-{m:02d}") for m in range(9, 13)]
+    assert px.riesgo_retiro(riesgo.evaluar(ok, p), ok, 5).nivel == "BAJO"
+
+
+def test_api_retiro_y_simular_politica():
+    c = TestClient(predict_app())
+    r = c.get("/retiro").json()
+    assert r["familias"] >= 1 and all(f["nivel"] in ("MEDIO", "ALTO") for f in r["detalle"])
+    s = c.get("/simular-politica?cobertura=AMARILLO,ROJO&canal=whatsapp&simulaciones=50").json()
+    assert Decimal(s["usd_recuperados"]) > 0 and Decimal(s["beneficio_neto_usd"]) > 0
+    assert c.get("/simular-politica?cobertura=AZUL").status_code == 422
+    a = c.get("/scores/REP-131/accion").json()
+    assert a["mejor_accion"]["accion"] and a["riesgo_retiro"]["nivel"] in ("BAJO", "MEDIO", "ALTO")
+
+
+def test_chatbot_representante_no_ve_su_riesgo():
+    from src.scoring import chatbot
+
+    r = chatbot.mi_estado_de_pago("REP-131")
+    for prohibido in ("rojo", "amarillo", "score", "riesgo", "retiro", "prob_"):
+        assert prohibido not in r["respuesta"].lower()
+    assert not {"score", "nivel", "semaforo", "prob_mora", "riesgo_retiro"} & set(r)
+    assert r["planes_que_puede_solicitar"] and Decimal(r["deuda_pendiente_usd"]) > 0
+    with pytest.raises(PermissionError):
+        chatbot.ejecutar("detalle_familia", "representante", {"representante_codigo": "REP-131"})
+    assert chatbot.ejecutar("familias_a_contactar", "colecturia", {"n": 3})["familias"]
+    assert {h["name"] for h in chatbot.HERRAMIENTAS} == set(chatbot.EJECUTORES)
+
+
+def test_api_chatbot():
+    c = TestClient(predict_app())
+    assert len(c.get("/chatbot/herramientas").json()) == 5
+    r = c.post(
+        "/chatbot/ejecutar",
+        json={
+            "nombre": "mi_estado_de_pago",
+            "perfil": "representante",
+            "argumentos": {"representante_codigo": "REP-001"},
+        },
+    )
+    assert r.status_code == 200 and "pensión" in r.json()["respuesta"]
+    r = c.post("/chatbot/ejecutar", json={"nombre": "riesgo_de_retiro", "perfil": "representante", "argumentos": {}})
+    assert r.status_code == 403
