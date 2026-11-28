@@ -11,6 +11,8 @@ sed -i \
   -e "s|^N8N_ENCRYPTION_KEY=.*|N8N_ENCRYPTION_KEY=$(rand 32)|" \
   -e "s|^SMTP_HOST=.*|SMTP_HOST=|" \
   -e "s|^SMTP_FROM=.*|SMTP_FROM=|" \
+  -e "s|^SCORING_URL=.*|SCORING_URL=http://scoring:8000|" \
+  -e "s|^SCORING_DEMO_SCHOOL_ID=.*|SCORING_DEMO_SCHOOL_ID=900cb965-4e11-55ba-8e09-07281583c7df|" \
   .env
 cat >> .env <<EOF
 

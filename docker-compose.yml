@@ -8,6 +8,7 @@
 #   COMPOSE_PROFILES=backend,frontend,scoring docker compose up -d --build
 #
 # PostgreSQL NO se publica al host; todo entra por Caddy (puerto 80) y n8n UI (puerto 5678).
+# Red interna fija 172.31.250.0/24; Caddy en 172.31.250.10 (el backend confía solo en esa IP).
 # Ver docs/infra/README.md
 
 name: edumatch
@@ -33,7 +34,8 @@ x-backend-runtime: &backend-runtime
     SCORING_DEMO_SCHOOL_ID: ${SCORING_DEMO_SCHOOL_ID:-}
     FILE_STORE_PATH: /app/files
     CORS_ORIGINS: ${CORS_ORIGINS:-https://edumatch.rondira.com}
-    FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    # Solo Caddy (IP fija en la red interna) puede declarar la IP real del cliente.
+    FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.31.250.10}
     AUTH_IP_PER_MINUTE: ${AUTH_IP_PER_MINUTE:-30}
     AUTH_GLOBAL_PER_MINUTE: ${AUTH_GLOBAL_PER_MINUTE:-120}
     AUTH_ACCOUNT_FAILURES: ${AUTH_ACCOUNT_FAILURES:-5}
@@ -126,11 +128,16 @@ services:
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${N8N_UI_PORT:-5678}:5678"
+    environment:
+      # IP(s) que pueden declarar la IP real del cliente (conector cloudflared).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-192.168.100.24/32}
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [internal]
+    networks:
+      internal:
+        ipv4_address: 172.31.250.10
     logging: *default-logging
 
   # ---------- Servicios de cada equipo (activar con --profile) ----------
@@ -169,6 +176,12 @@ services:
       backend-migrate:
         condition: service_completed_successfully
     expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   backend-worker:
     profiles: [backend]
@@ -192,6 +205,11 @@ services:
     environment:
       TZ: America/Guayaquil
     expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks: [internal]
     logging: *default-logging
 
@@ -202,6 +220,12 @@ services:
       dockerfile: src/scoring/Dockerfile
     restart: unless-stopped
     expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks: [internal]
     logging: *default-logging
 
@@ -218,6 +242,10 @@ services:
 
 networks:
   internal:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          ip_range: 172.31.250.128/25   # IPs dinámicas; .1-.127 quedan para IPs fijas
 
 volumes:
   pgdata:
