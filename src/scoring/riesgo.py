@@ -47,6 +47,18 @@ POLITICA_CONTACTO = {
     "prohibido": "amenazas, exposición pública de la deuda, mensajes a grupos o docentes",
 }
 
+# Feriados nacionales de descanso obligatorio (con traslados). Fuentes: El Comercio 13-ene-2026
+# (calendario 2026) y Primicias 06-nov-2026 (2027, Viceministerio de Turismo). Los feriados locales
+# (p. ej. Quito 6-dic, Guayaquil 25-jul) los agrega el backend según la ciudad del colegio.
+FERIADOS_NACIONALES = tuple(
+    date.fromisoformat(d)
+    for d in (
+        "2026-01-01", "2026-01-02", "2026-02-16", "2026-02-17", "2026-04-03", "2026-05-01",
+        "2026-05-25", "2026-08-10", "2026-10-09", "2026-11-02", "2026-11-03", "2026-12-25",
+        "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-04-30", "2027-05-24",
+    )
+)  # fmt: skip
+
 ACCION_POR_NIVEL = {
     NIVEL_VERDE: "RECORDATORIO_ESTANDAR",
     NIVEL_AMARILLO: "RECORDATORIO_PREVIO_VENCIMIENTO",
@@ -319,13 +331,13 @@ def en_grupo_control(representante: str, pct: float = 0.20, semilla: str = "edum
 
 
 def fecha_contacto(
-    mes_objetivo: str, nivel_familia: str, feriados: Sequence[date] = (), dias_antes: int = 2
+    mes_objetivo: str, nivel_familia: str, feriados: Sequence[date] = FERIADOS_NACIONALES, dias_antes: int = 2
 ) -> date | None:
     """Fecha para el recordatorio preventivo del mes (vencimiento: día `DIA_LIMITE`).
 
     La evidencia de recordatorios de pago favorece enviarlos 1–3 días antes del vencimiento
     (investigacion.md §2). Respeta POLITICA_CONTACTO: solo lunes a viernes y fuera de feriados
-    (el backend pasa el calendario oficial de feriados). VERDE no recibe contacto preventivo.
+    (por defecto, `FERIADOS_NACIONALES`; el backend agrega los locales). VERDE no recibe preventivo.
     """
     if nivel_familia == NIVEL_VERDE:
         return None
