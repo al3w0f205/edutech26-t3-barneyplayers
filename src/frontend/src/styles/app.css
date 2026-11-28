@@ -272,11 +272,24 @@ textarea {
   color: var(--em-miel-sobre-oscuro);
 }
 .subcase-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
   font-size: var(--em-texto-13);
   color: var(--em-texto-sobre-oscuro);
 }
+.subcase-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .subcase-flag {
+  flex-shrink: 0;
   font-size: var(--em-texto-13);
+  font-weight: 600;
 }
 .sidebar-exit {
   margin-top: auto;

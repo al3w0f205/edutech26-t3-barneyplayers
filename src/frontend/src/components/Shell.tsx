@@ -11,7 +11,15 @@ const ROLE_NAMES = { ADMIN: 'Administración', COLECTURIA: 'Colecturía', DIRECC
 
 /** Fondo de la opción elegida: al compartir layoutId, se desliza de una opción a otra. */
 function Indicator({ id }: { id: string }) {
-  return <motion.span layoutId={id} className="nav-indicator" aria-hidden="true" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />
+  return (
+    <motion.span
+      layoutId={id}
+      className="nav-indicator"
+      style={{ borderRadius: 10 }}
+      aria-hidden="true"
+      transition={{ type: 'tween', duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+    />
+  )
 }
 
 function Item({ to, icon, end, children }: { to: string; icon: string; end?: boolean; children: ReactNode }) {
@@ -66,9 +74,11 @@ export function StaffLayout() {
                         {viewing && <Indicator id="caso-actual" />}
                         <span className="subcase-title">{reasonLabel(item.reasons[0] ?? item.state)}</span>
                         <span className="subcase-meta">
-                          {item.studentCodes.join(', ')} {item.extraction.amount && money(item.extraction.amount)}
+                          <span className="subcase-meta-text">
+                            {item.studentCodes.join(', ')} {item.extraction.amount && money(item.extraction.amount)}
+                          </span>
+                          {viewing && <span className="subcase-flag">Viendo</span>}
                         </span>
-                        {viewing && <span className="subcase-flag">Viendo</span>}
                       </Link>
                     </li>
                   )
@@ -130,6 +140,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
   const { session, logout, logoutError } = useSession()
   const { pathname } = useLocation()
   const role = session ? ROLE_NAMES[session.role] : ''
+  const transitionKey = pathname.startsWith('/revision') ? '/revision' : pathname
 
   return (
     <div className="main">
@@ -150,7 +161,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
       </header>
       <main className="content">
         {logoutError !== undefined && <ErrorNote error={logoutError} retry={logout} />}
-        <PageTransition routeKey={pathname}>{children}</PageTransition>
+        <PageTransition routeKey={transitionKey}>{children}</PageTransition>
       </main>
     </div>
   )
