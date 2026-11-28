@@ -25,8 +25,10 @@ from app.core.database import session_factory
 from app.core.errors import AppError
 from app.core.time import today_guayaquil
 from app.models.tables import Student
+from app.repositories.store import Store
 from app.services.collections import run_collections
 from app.services.receipts import submit_receipt
+from app.services.reconciliation import reconcile_receipt
 from app.services.statements import import_statement
 
 DATA = Path("/data")
@@ -67,6 +69,14 @@ async def statement(data: bytes, name: str) -> None:
             log(f"Extracto {name}: {result.get('inserted')} movimientos nuevos")
         except AppError as exc:
             log(f"Extracto {name}: {exc.code}")
+            return
+        # Re-conciliación diferida: igual que POST /statements, revisa los pendientes
+        pending = await Store(session, SCHOOL_ID).pending_receipts()
+        ids = [item.id for item in pending]
+        await session.rollback()
+        for receipt_id in ids:
+            state = await reconcile_receipt(session, SCHOOL_ID, receipt_id)
+            log(f"  Re-conciliado un comprobante pendiente: {state}")
 
 
 async def receipt(file: str, codes: list[str], what: str) -> None:
