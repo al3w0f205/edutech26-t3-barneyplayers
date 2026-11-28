@@ -38,6 +38,6 @@ async def chat(
     data: ChatInput,
     principal: Principal = Depends(current_principal),
     session: AsyncSession = Depends(get_session),
-) -> dict[str, str | int]:
+) -> dict[str, object]:
     provider = DeepSeekProvider() if get_settings().deepseek_api_key else None
     return await chat_reply(session, principal, data.message, data.family_id, provider)
