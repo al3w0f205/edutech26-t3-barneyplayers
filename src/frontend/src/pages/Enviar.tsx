@@ -17,7 +17,7 @@ export function Enviar() {
   return (
     <div className="mobile">
       <header>
-        <Logo />
+        <Logo subtitle="Portal de representantes" />
         {session?.mode === 'demo' && <span className="demo-flag">Datos simulados</span>}
       </header>
       <main className="stack">
