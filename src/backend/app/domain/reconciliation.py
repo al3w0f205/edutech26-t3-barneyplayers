@@ -41,6 +41,7 @@ def decide_match(
     date_tolerance_days: int,
     open_charge_balance: Decimal,
     student_count: int,
+    family_code: str | None = None,
 ) -> MatchDecision:
     if (
         extraction.confidence < confidence_threshold
@@ -69,6 +70,13 @@ def decide_match(
     movement = plausible[0]
     if movement.used:
         return MatchDecision("NEEDS_REVIEW", ("DUPLICATE_RECEIPT",), movement.id)
+    if (
+        family_code
+        and movement.sender
+        and movement.sender.startswith("REP-")
+        and movement.sender != family_code
+    ):
+        return MatchDecision("NEEDS_REVIEW", ("SENDER_MISMATCH",), movement.id)
     if extraction.sender and movement.sender and extraction.sender != movement.sender:
         return MatchDecision("NEEDS_REVIEW", ("SENDER_MISMATCH",), movement.id)
     if student_count != 1 or movement.amount != open_charge_balance:

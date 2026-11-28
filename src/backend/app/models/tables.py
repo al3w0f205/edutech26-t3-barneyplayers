@@ -67,6 +67,7 @@ class Guardian(ScopedMixin, Base):
     family_id: Mapped[UUID] = mapped_column(ForeignKey("family.id"), index=True)
     code: Mapped[str] = mapped_column(String(30))
     name: Mapped[str] = mapped_column(String(200), default="")
+    email: Mapped[str | None] = mapped_column(String(250))
 
 
 class Student(ScopedMixin, Base):
@@ -261,3 +262,11 @@ class IdempotencyRecord(ScopedMixin, Base):
     key: Mapped[str] = mapped_column(String(200))
     route: Mapped[str] = mapped_column(String(200))
     response: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ApiUsage(ScopedMixin, Base):
+    __tablename__ = "api_usage"
+    __table_args__ = (UniqueConstraint("school_id", "day", name="uq_api_usage_day"),)
+    day: Mapped[date] = mapped_column(Date)
+    reserved_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=Decimal("0"))
+    requests: Mapped[int] = mapped_column(Integer, default=0)

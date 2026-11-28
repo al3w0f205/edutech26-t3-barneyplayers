@@ -8,7 +8,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.v1 import auth, families, receipts, review, statements
+from app.api.v1 import (
+    auth,
+    chat,
+    families,
+    ops,
+    payment_plans,
+    promises,
+    receipts,
+    reports,
+    review,
+    risk,
+    statements,
+)
 from app.core.config import get_settings
 from app.core.database import engine
 from app.core.errors import AppError, app_error_handler
@@ -84,7 +96,13 @@ async def ready() -> dict[str, str]:
 
 
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(chat.router, prefix="/api/v1")
 app.include_router(families.router, prefix="/api/v1")
+app.include_router(ops.router, prefix="/api/v1")
+app.include_router(payment_plans.router, prefix="/api/v1")
+app.include_router(promises.router, prefix="/api/v1")
+app.include_router(risk.router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")
 app.include_router(receipts.router, prefix="/api/v1")
 app.include_router(statements.router, prefix="/api/v1")
 app.include_router(review.router, prefix="/api/v1")

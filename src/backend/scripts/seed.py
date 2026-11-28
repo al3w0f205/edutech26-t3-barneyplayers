@@ -74,6 +74,7 @@ async def seed() -> None:
                     family_id=family_id,
                     code=code,
                     name=f"Representante {code}",
+                    email=f"{code.lower()}@example.test",
                 )
             )
         await session.flush()

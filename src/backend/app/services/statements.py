@@ -10,7 +10,11 @@ from app.repositories.store import Store
 
 
 async def import_statement(
-    session: AsyncSession, school_id: UUID, data: bytes, actor: str
+    session: AsyncSession,
+    school_id: UUID,
+    data: bytes,
+    actor: str,
+    idempotency_key: str | None = None,
 ) -> dict[str, object]:
     if len(data) > 10_485_760:
         raise AppError(413, "FILE_SIZE_INVALID", "Extracto demasiado grande")
@@ -21,14 +25,21 @@ async def import_statement(
     file_hash = hashlib.sha256(data).hexdigest()
     store = Store(session, school_id)
     async with session.begin():
+        if idempotency_key:
+            saved = await store.idempotency("import_statement", idempotency_key)
+            if saved:
+                return saved
         existing = await store.statement_by_hash(file_hash)
         if existing:
-            return {
+            summary: dict[str, object] = {
                 "statement_id": str(existing.id),
                 "inserted": 0,
                 "duplicates_ignored": len(movements),
                 "invalid_rows": invalid,
             }
+            if idempotency_key:
+                store.record_idempotency("import_statement", idempotency_key, summary)
+            return summary
         statement = BankStatement(
             school_id=school_id,
             file_sha256=file_hash,
@@ -64,9 +75,12 @@ async def import_statement(
         store.event(
             "statement.imported", {"school_id": str(school_id), "statement_id": str(statement.id)}
         )
-        return {
+        summary = {
             "statement_id": str(statement.id),
             "inserted": inserted,
             "duplicates_ignored": duplicates,
             "invalid_rows": invalid,
         }
+        if idempotency_key:
+            store.record_idempotency("import_statement", idempotency_key, summary)
+        return summary

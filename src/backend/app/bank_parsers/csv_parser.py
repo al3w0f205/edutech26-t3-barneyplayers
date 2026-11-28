@@ -2,7 +2,7 @@ import csv
 import io
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,10 @@ def parse_amount(value: str) -> Decimal:
     elif "," in cleaned:
         cleaned = cleaned.replace(",", ".")
     try:
-        return Decimal(cleaned).quantize(Decimal("0.01"))
+        amount = Decimal(cleaned).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if amount <= 0:
+            raise ValueError("Monto debe ser positivo")
+        return amount
     except InvalidOperation as exc:
         raise ValueError("Monto inválido") from exc
 

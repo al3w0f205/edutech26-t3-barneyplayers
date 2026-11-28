@@ -13,6 +13,8 @@ from app.models.tables import Receipt, ReceiptExtraction
 from app.repositories.store import Store
 from app.schemas.receipts import ExtractionInput
 
+Image.MAX_IMAGE_PIXELS = 20_000_000
+
 
 def prepare_file(data: bytes) -> tuple[bytes, str]:
     if not data or len(data) > get_settings().max_upload_bytes:
@@ -24,15 +26,17 @@ def prepare_file(data: bytes) -> tuple[bytes, str]:
             image = Image.open(io.BytesIO(data))
             image.verify()
             image = Image.open(io.BytesIO(data))
+            if image.width * image.height > 20_000_000:
+                raise AppError(413, "FILE_SIZE_INVALID", "Imagen demasiado grande")
             clean = Image.new(image.mode, image.size)
-            clean.putdata(list(image.getdata()))
+            clean.paste(image)
             output = io.BytesIO()
             format_ = "PNG" if data.startswith(b"\x89PNG") else "JPEG"
             if format_ == "JPEG" and clean.mode not in ("RGB", "L"):
                 clean = clean.convert("RGB")
             clean.save(output, format=format_)
             return output.getvalue(), "image/png" if format_ == "PNG" else "image/jpeg"
-        except (UnidentifiedImageError, OSError, ValueError) as exc:
+        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
             raise AppError(415, "FILE_TYPE_INVALID", "Imagen inválida") from exc
     raise AppError(415, "FILE_TYPE_INVALID", "Solo se aceptan PNG, JPEG o PDF")
 
@@ -65,11 +69,18 @@ async def submit_receipt(
     data: bytes,
     source: str,
     actor: str,
+    idempotency_key: str | None = None,
 ) -> Receipt:
     clean, mime = prepare_file(data)
     file_hash = hashlib.sha256(data).hexdigest()
     store = Store(session, school_id)
     async with session.begin():
+        if idempotency_key:
+            saved = await store.idempotency("submit_receipt", idempotency_key)
+            if saved:
+                previous = await store.receipt(UUID(saved["receipt_id"]))
+                if previous is not None:
+                    return previous
         if await store.family(family_id) is None:
             raise AppError(404, "FAMILY_NOT_FOUND", "Familia no encontrada")
         allowed = await store.student_codes(family_id)
@@ -99,6 +110,10 @@ async def submit_receipt(
         store.event(
             "receipt.received", {"receipt_id": str(receipt.id), "school_id": str(school_id)}
         )
+        if idempotency_key:
+            store.record_idempotency(
+                "submit_receipt", idempotency_key, {"receipt_id": str(receipt.id)}
+            )
         return receipt
 
 
@@ -111,7 +126,7 @@ async def save_extraction(
         if receipt is None:
             raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
         if receipt.state != "RECEIVED":
-            raise AppError(409, "INVALID_STATE_TRANSITION", "El comprobante ya fue procesado")
+            return receipt
         store.add(
             ReceiptExtraction(
                 school_id=school_id,

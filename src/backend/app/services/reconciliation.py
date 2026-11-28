@@ -48,7 +48,7 @@ async def _apply_match(
     set_state(store, receipt, "MATCHED", actor)
     existing = await store.match(receipt.id)
     if existing:
-        existing.state = "MATCHED"
+        existing.state = "MATCHED_AUTO" if actor == "system" else "MATCHED_MANUAL"
         existing.bank_movement_id = movement_id
         existing.reasons = []
     else:
@@ -57,7 +57,7 @@ async def _apply_match(
                 school_id=store.school_id,
                 receipt_id=receipt.id,
                 bank_movement_id=movement_id,
-                state="MATCHED",
+                state="MATCHED_AUTO" if actor == "system" else "MATCHED_MANUAL",
                 reasons=[],
             )
         )
@@ -109,23 +109,37 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
             for m in movements
         ]
         charges = await store.open_charges(receipt.family_id)
+        charge_for_auto = next(
+            (
+                (charge, balance)
+                for charge, balance in charges
+                if extraction.amount == balance
+                and extraction.date is not None
+                and charge.due_date <= extraction.date
+            ),
+            None,
+        )
         settings = await store.settings()
+        family = await store.family(receipt.family_id)
+        if family is None:
+            raise AppError(404, "FAMILY_NOT_FOUND", "Familia no encontrada")
         decision = decide_match(
             extraction,
             candidates,
             confidence_threshold=settings.ocr_confidence_threshold,
             tolerance_cents=settings.match_tolerance_cents,
             date_tolerance_days=settings.match_date_tolerance_days,
-            open_charge_balance=sum((balance for _, balance in charges), Decimal("0.00")),
-            student_count=len(receipt.student_codes),
+            open_charge_balance=charge_for_auto[1] if charge_for_auto else Decimal("0.00"),
+            student_count=len(await store.student_codes(receipt.family_id)),
+            family_code=family.code,
         )
-        if decision.state == "MATCHED_AUTO" and decision.movement_id:
+        if decision.state == "MATCHED_AUTO" and decision.movement_id and charge_for_auto:
             await _apply_match(
                 store,
                 receipt,
                 decision.movement_id,
                 "system",
-                {charge.id: balance for charge, balance in charges},
+                {charge_for_auto[0].id: charge_for_auto[1]},
             )
         else:
             new_state = decision.state
@@ -159,9 +173,14 @@ async def resolve_receipt(
     receipt_id: UUID,
     data: ResolveInput,
     actor: str,
+    idempotency_key: str | None = None,
 ) -> str:
     store = Store(session, school_id)
     async with session.begin():
+        if idempotency_key:
+            saved = await store.idempotency("resolve_receipt", idempotency_key)
+            if saved:
+                return str(saved["state"])
         receipt = await store.receipt(receipt_id, lock=True)
         if receipt is None:
             raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
@@ -186,4 +205,6 @@ async def resolve_receipt(
             )
         else:
             raise AppError(400, "ACTION_INVALID", "Acción inválida")
+        if idempotency_key:
+            store.record_idempotency("resolve_receipt", idempotency_key, {"state": receipt.state})
         return receipt.state

@@ -5,10 +5,34 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.errors import AppError
-from app.core.security import Principal, current_principal, require_family
+from app.core.security import Principal, current_principal, require_family, require_roles
 from app.repositories.store import Store
 
 router = APIRouter(prefix="/families", tags=["families"])
+
+
+@router.get("")
+async def list_families(
+    search: str = "",
+    limit: int = 50,
+    principal: Principal = Depends(require_roles("COLECTURIA", "DIRECCION", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, str]]:
+    families = await Store(session, principal.school_id).list_families(
+        search[:30], min(max(limit, 1), 100)
+    )
+    return [{"id": str(family_id), "code": code} for family_id, code in families]
+
+
+@router.get("/{family_id}/students")
+async def family_students(
+    family_id: UUID,
+    principal: Principal = Depends(current_principal),
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, str]]:
+    require_family(principal, family_id)
+    students = await Store(session, principal.school_id).family_students(family_id)
+    return [{"id": str(student_id), "code": code} for student_id, code in students]
 
 
 @router.get("/{family_id}/balance")

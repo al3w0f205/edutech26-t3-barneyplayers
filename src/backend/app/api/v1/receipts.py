@@ -13,12 +13,21 @@ from app.core.security import (
     require_family,
     service_principal,
 )
+from app.core.time import today_guayaquil
 from app.repositories.store import Store
 from app.schemas.receipts import ExtractionInput
+from app.services.promises import update_family_promises
 from app.services.receipts import receipt_view, save_extraction, submit_receipt
 from app.services.reconciliation import reconcile_receipt
 
 router = APIRouter(prefix="/receipts", tags=["receipts"])
+
+
+def file_response(path_string: str, mime_type: str) -> Response:
+    path = Path(path_string)
+    if not path.is_file():
+        raise AppError(410, "FILE_EXPIRED", "El archivo ya no está disponible")
+    return Response(path.read_bytes(), media_type=mime_type)
 
 
 @router.post("")
@@ -41,6 +50,7 @@ async def upload_receipt(
         await file.read(),
         "web",
         str(principal.id),
+        idempotency_key,
     )
     return receipt_view(receipt)
 
@@ -89,7 +99,20 @@ async def download_for_ocr(
     receipt = await Store(session, principal.school_id).receipt(receipt_id)
     if receipt is None:
         raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
-    return Response(Path(receipt.file_path).read_bytes(), media_type=receipt.mime_type)
+    return file_response(receipt.file_path, receipt.mime_type)
+
+
+@router.get("/{receipt_id}/download")
+async def download_receipt(
+    receipt_id: UUID,
+    principal: Principal = Depends(current_principal),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    receipt = await Store(session, principal.school_id).receipt(receipt_id)
+    if receipt is None:
+        raise AppError(404, "RECEIPT_NOT_FOUND", "Comprobante no encontrado")
+    require_family(principal, receipt.family_id)
+    return file_response(receipt.file_path, receipt.mime_type)
 
 
 @router.post("/{receipt_id}/extraction")
@@ -102,6 +125,10 @@ async def post_extraction(
     receipt = await save_extraction(session, principal.school_id, receipt_id, data)
     if receipt.state == "EXTRACTED":
         state = await reconcile_receipt(session, principal.school_id, receipt_id)
+        if state == "MATCHED":
+            await update_family_promises(
+                session, principal.school_id, receipt.family_id, today_guayaquil()
+            )
     else:
         state = receipt.state
     return {"receipt_id": str(receipt_id), "state": state}
