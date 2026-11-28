@@ -17,6 +17,7 @@ Todo el stack corre con **Docker Compose** en un solo host (LXC de Proxmox, lapt
 | `backend-worker` | misma imagen del backend | `backend` | no | back + infra |
 | `frontend` | `./src/frontend` (Dockerfile) | `frontend` | `:80/` | front |
 | `scoring` | `src/scoring/Dockerfile` | `scoring` | red interna | ML |
+| `mailpit` | `axllent/mailpit:v1.33.1` | `mail` | `:80/correo` (con usuario `MAILPIT_UI_AUTH`) | infra (buzón de prueba de la demo) |
 | `tunnel` | `cloudflare/cloudflared:2026.10.7` | `tunnel` | túnel público hacia Caddy | infra |
 
 Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code":"UPSTREAM_UNAVAILABLE"}`.
@@ -28,6 +29,7 @@ Si un servicio de perfil no está levantado, su ruta responde `503` con `{"code"
 | `GET /healthz` | Caddy responde `{"ok":true}` |
 | `/api/v1/auth/*` | `backend:8000`, cuerpo máximo 16 KB |
 | `/api/*` | `backend:8000` (la ruta `/api` **no** se recorta) |
+| `/correo*` | `mailpit:8025`: avisos que envió el backend (perfil `mail`) |
 | `/scoring/*` | Responde 404. Dirección consulta el panel protegido del backend. |
 | `/` | `frontend:3000` |
 | `:5678` | editor de n8n (`/webhook/*` responde 404; `/webhook-test/*` queda para depurar) |
@@ -176,10 +178,10 @@ docker compose ps   # backend, scoring y frontend deben verse (healthy)
 | 1 | **Workflow OCR** en n8n según `docs/backend/CONTRACT.md` (HMAC, descarga del archivo, callback de extracción). Sin él, un comprobante subido se queda en `RECIBIDO` | n8n (infra) | siguiente paso |
 | 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | pendiente |
 | 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | pendiente |
-| 4 | **Recalcular el riesgo a diario**: `POST /api/v1/risk/recompute` necesita un token `ADMIN`; falta un script o un token de servicio para meterlo en `daily.sh` | back | pendiente |
+| 4 | **Recalcular el riesgo a diario** | back + infra | **hecho**: `scripts.recompute_risk` en `daily.sh` y `scripts.run_collections` L-V 08:15 |
 | 5 | **Límite de login del backend** (5 intentos cada 15 min por IP, contando los correctos) fijo en el código de `main`. `feat/staff-auth-hardening` lo hace configurable (`AUTH_*`). Tras unirla, revisar el compose y el Caddyfile (ya incluyen el límite de 16 KB) | back | pendiente |
 | 6 | **Frontend en `main`**: hoy se despliega uniendo `origin/frontend` en la LXC | front | pendiente |
-| 7 | **DeepSeek y SMTP**: faltan `DEEPSEEK_API_KEY` y los datos SMTP en `.env`; sin ellos no hay chat ni correos (el worker los reintenta y quedan `DEAD`) | Emilio | pendiente |
+| 7 | **DeepSeek**: falta `DEEPSEEK_API_KEY` (el chat responde de forma determinista sin ella). SMTP de demo: Mailpit (perfil `mail`) | Emilio | parcial |
 | 8 | **Cloudflare Access** para `edumatch-n8n.rondira.com` (opcional, además del login de n8n) | infra | opcional |
 | 9 | **Activar el cron diario** en la LXC: `infra/scripts/install-cron.sh` (no se activó automáticamente). `backup.sh` ya se probó a mano | Emilio | pendiente |
 
