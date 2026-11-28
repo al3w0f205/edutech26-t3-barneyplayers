@@ -7,7 +7,7 @@
 ## 1. Problema
 En las instituciones educativas particulares de Ecuador, los padres de familia envían comprobantes de transferencias bancarias (fotos o PDF) por canales dispersos como WhatsApp o correo electrónico. El departamento financiero (colecturía) debe identificar manualmente a qué estudiante o familia corresponde cada abono, buscar el movimiento en el extracto bancario descargado en Excel/CSV, verificar monto y referencia, actualizar el estado de cuenta y detectar comprobantes duplicados o alterados.
 
-En un colegio mediano (como el modelo de **240 estudiantes / 204 familias** del dataset oficial, con **36 familias con hermanos** y pagos recurrentes cada mes), esta conciliación manual consume varias horas semanales, retrasa la emisión de confirmaciones a los representantes y expone al plantel a errores de digitación y doble registro.
+En un colegio mediano (como el modelo de **240 estudiantes / 204 familias** del dataset oficial, con **36 familias con hermanos** y pagos recurrentes cada mes), esta conciliación manual consume `[COMPLETAR POR EL EQUIPO CON DATOS DE LA ENTREVISTA]`, retrasa la emisión de confirmaciones a los representantes y expone al plantel a errores de digitación y doble registro.
 
 ### ¿Por qué no bastan los convenios de recaudación bancaria?
 Muchos colegios pequeños y medianos no cuentan con convenios de recaudación con referencia única por estudiante debido a costos fijos, comisiones por transacción o complejidad de integración con su sistema actual. Incluso cuando existen, **no cubren transferencias interbancarias directas** que las familias siguen enviando por mensajería. **EduMatch** se adapta a la cuenta bancaria y al flujo Excel/CSV que el colegio ya usa, con **cero migración**.
@@ -97,12 +97,20 @@ Registros anonimizados conforme a la LOPDP:
 ---
 
 ## 5. Métricas de éxito del MVP
-| Métrica | Meta del MVP |
-| :--- | :--- |
-| **Falsos positivos en conciliación automática** (aprobar pago inexistente o duplicado) | **0 %** |
-| **Conciliación automática en casos de coincidencia exacta** | **≥ 85 %** |
-| **Tiempo de procesamiento por comprobante** | **< 10 segundos** (vs. 3–5 min manual) |
-| **Trazabilidad** | **100 %** de comprobantes con estado auditable y notificación al representante |
+| Métrica | Meta del MVP | Conjunto de prueba (`docs/matriz_pruebas.md`) |
+| :--- | :--- | :--- |
+| **Falsos positivos en conciliación automática** (aprobar pago inexistente, duplicado o ajeno) | **0 casos sobre el total de la matriz de pruebas** | Casos negativos (`TC-02`, `TC-03`, `TC-04`, `TC-05`, `TC-07`, `TC-08`) |
+| **Conciliación automática en coincidencias exactas** | **≥ 85 %** *(medido solo sobre coincidencias exactas; los pagos de varios hermanos van a `revision_humana` por diseño)* | Casos de coincidencia exacta (`TC-01`, `TC-06` fase 2) |
+| **Tiempo de procesamiento por comprobante (modelo externo)** | **`[POR MEDIR]`** | Todos los casos (`TC-01` a `TC-08`) |
+| **Tiempo de procesamiento por comprobante (modelo local Ollama `qwen3.5:4b`)** | **`[POR MEDIR]`** | Todos los casos (`TC-01` a `TC-08`) |
+| **Trazabilidad** | **100 %** de comprobantes con estado auditable y notificación al representante | Todos los casos (`TC-01` a `TC-08`) |
+
+### Fórmula de ahorro de tiempo operativo
+```text
+horas_ahorradas_mes = comprobantes_mes × minutos_manual × tasa_automática ÷ 60
+```
+* `comprobantes_mes` y `minutos_manual`: `[COMPLETAR POR EL EQUIPO CON DATOS DE LA ENTREVISTA]` (levantados con el guion en `docs/guion_entrevista.md`).
+* El panel financiero mostrará explícitamente los supuestos ingresados y aclarará que cualquier cifra calculada es una **estimación** hasta contar con el dato real de la institución.
 
 ---
 
