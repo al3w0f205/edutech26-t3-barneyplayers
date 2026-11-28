@@ -311,6 +311,33 @@ async def main() -> None:
     assert match_c.state == "MATCHED_AUTO" and match_c.reasons == ["EARLY_PAYMENT_APPLIED"]
     assert (await balance_of(charge_c))[2] == Decimal("0")
 
+    # 6b. La mora se mide el día del pago: febrero vencido y pagado el 08/03 no habilita
+    # el descuento de marzo pagado el 04/03, aunque al conciliar ya esté saldado.
+    family_d, _ = await make_family(994)
+    async with session_factory() as session, session.begin():
+        student_d = await session.scalar(select(Student.id).where(Student.family_id == family_d))
+        session.add(
+            Charge(
+                school_id=SCHOOL_ID,
+                student_id=student_d,
+                concept="PENSION",
+                period="2026-02",
+                due_date=date(2026, 2, 10),
+                amount=Decimal("200.00"),
+            )
+        )
+    receipt_feb = await make_receipt(
+        family_d, "PP-994F", "200.00", date(2026, 3, 8), date(2026, 3, 8)
+    )
+    async with session_factory() as session:
+        assert await reconcile_receipt(session, SCHOOL_ID, receipt_feb) == "MATCHED"
+    receipt_mar = await make_receipt(
+        family_d, "PP-994M", "194.00", date(2026, 3, 4), date(2026, 3, 4)
+    )
+    async with session_factory() as session:
+        assert await reconcile_receipt(session, SCHOOL_ID, receipt_mar) == "NEEDS_REVIEW"
+    assert (await match_of(receipt_mar)).reasons == ["MULTI_STUDENT_OR_PARTIAL"]
+
     # 7. Riesgo: el cargo con descuento cuenta como pagado completo
     async with session_factory() as session:
         histories, _, _ = await Store(session, SCHOOL_ID).risk_inputs(family_c, date(2026, 3, 31))

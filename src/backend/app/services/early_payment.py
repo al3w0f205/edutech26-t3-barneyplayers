@@ -62,15 +62,13 @@ async def quotes_for_charges(
     """Cotiza cada cargo abierto de la familia a la fecha dada (la del banco al conciliar)."""
     policy = policy_from_settings(await store.settings())
     open_charges = charges if charges is not None else await store.open_charges(family_id)
-    planned = (
-        await store.charges_in_current_plans(family_id, as_of)
-        if policy.require_no_overdue
-        else set()
-    )
-    has_overdue = any(
-        charge.due_date < as_of and balance > 0 and charge.id not in planned
-        for charge, balance in open_charges
-    )
+    # La mora se evalúa a la fecha del pago (pagos con movimiento bancario hasta esa fecha):
+    # pagar después la deuda vieja no habilita el descuento de un pago anterior.
+    has_overdue = False
+    if policy.require_no_overdue:
+        overdue = await store.overdue_charge_ids_as_of(family_id, as_of)
+        if overdue:
+            has_overdue = bool(overdue - await store.charges_in_current_plans(family_id, as_of))
     # Las pensiones futuras suelen tener el mismo monto: solo el próximo vencimiento de cada
     # estudiante puede cotizarse, para que el pago cuadre con un único cargo.
     next_ids = next_due_charges(

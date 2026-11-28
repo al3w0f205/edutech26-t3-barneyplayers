@@ -273,6 +273,18 @@ class Store:
         )
         return set(result.all())
 
+    async def overdue_charge_ids_as_of(self, family_id: UUID, as_of: date) -> set[UUID]:
+        """Cargos de la familia vencidos y con saldo a la fecha de corte."""
+        result = await self.session.execute(
+            text("""
+                SELECT v.id FROM charge_balance_as_of(:school, :as_of) v
+                JOIN student s ON s.id = v.student_id AND s.school_id = v.school_id
+                WHERE s.family_id = :family AND v.due_date < :as_of AND v.balance > 0
+            """),
+            {"school": self.school_id, "as_of": as_of, "family": family_id},
+        )
+        return {cast(UUID, row[0]) for row in result.all()}
+
     async def adjustment_exists(self, charge_id: UUID, kind: str) -> bool:
         found = await self.session.scalar(
             select(ChargeAdjustment.id).where(

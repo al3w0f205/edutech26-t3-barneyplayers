@@ -269,6 +269,7 @@ async def test_family_chat_routes_to_early_payment(
     )
     monkeypatch.setattr(Store, "settings", AsyncMock(return_value=school_settings(school)))
     monkeypatch.setattr(Store, "charges_in_current_plans", AsyncMock(return_value=set()))
+    monkeypatch.setattr(Store, "overdue_charge_ids_as_of", AsyncMock(return_value=set()))
     monkeypatch.setattr(family_chat, "today_guayaquil", lambda: date(2026, 2, 3))
     principal = Principal(uuid4(), school, "GUARDIAN", uuid4())
     async with AsyncSession() as session:
@@ -307,6 +308,7 @@ async def test_family_chat_early_payment_explains_rejection(
     )
     monkeypatch.setattr(Store, "settings", AsyncMock(return_value=school_settings(school)))
     monkeypatch.setattr(Store, "charges_in_current_plans", AsyncMock(return_value=set()))
+    monkeypatch.setattr(Store, "overdue_charge_ids_as_of", AsyncMock(return_value=set()))
     monkeypatch.setattr(family_chat, "today_guayaquil", lambda: date(2026, 2, 6))
     principal = Principal(uuid4(), school, "GUARDIAN", uuid4())
     async with AsyncSession() as session:
