@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bank_parsers.csv_parser import parse_csv
+from app.bank_parsers.registry import UnknownFormat, parse_statement
 from app.core.errors import AppError
 from app.models.tables import BankMovement, BankStatement
 from app.repositories.store import Store
@@ -19,7 +19,14 @@ async def import_statement(
     if len(data) > 10_485_760:
         raise AppError(413, "FILE_SIZE_INVALID", "Extracto demasiado grande")
     try:
-        movements, invalid = parse_csv(data)
+        parser, movements, invalid = parse_statement(data)
+    except UnknownFormat as exc:
+        raise AppError(
+            400,
+            "EXTRACTO_FORMATO_DESCONOCIDO",
+            "Formato de extracto no reconocido",
+            columns=list(exc.columns),
+        ) from exc
     except ValueError as exc:
         raise AppError(400, "STATEMENT_INVALID", str(exc)) from exc
     file_hash = hashlib.sha256(data).hexdigest()
@@ -44,7 +51,9 @@ async def import_statement(
         statement = BankStatement(
             school_id=school_id,
             file_sha256=file_hash,
-            bank="MIXED",
+            bank=parser.bank,
+            parser_name=parser.name,
+            parser_version=parser.version,
             date_from=min((m.date for m in movements), default=None),
             date_to=max((m.date for m in movements), default=None),
         )
