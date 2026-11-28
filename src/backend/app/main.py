@@ -21,7 +21,6 @@ from app.api.v1 import (
     review,
     risk,
     statements,
-    telegram,
 )
 from app.core.config import get_settings
 from app.core.database import engine
@@ -112,4 +111,3 @@ app.include_router(reports.router, prefix="/api/v1")
 app.include_router(receipts.router, prefix="/api/v1")
 app.include_router(statements.router, prefix="/api/v1")
 app.include_router(review.router, prefix="/api/v1")
-app.include_router(telegram.router, prefix="/api/v1")

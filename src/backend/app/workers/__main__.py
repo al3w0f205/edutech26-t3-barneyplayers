@@ -8,9 +8,7 @@ from datetime import timedelta
 
 import httpx
 from sqlalchemy import or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters import telegram
 from app.adapters.smtp import SmtpEmailNotifier
 from app.core.config import get_settings
 from app.core.database import session_factory
@@ -86,18 +84,6 @@ async def recompute_family(event: OutboxEvent) -> None:
             raise RuntimeError(exc.code) from exc
 
 
-async def send_telegram(session: AsyncSession, event: OutboxEvent, body: str) -> None:
-    """Copia por Telegram a los representantes que vincularon su chat (si hay bot)."""
-    if not get_settings().telegram_bot_token:
-        return
-    store = Store(session, event.school_id)
-    for chat_id in await store.telegram_chats(event.payload):
-        try:
-            await telegram.send_message(chat_id, f"{SUBJECTS[event.type]}\n\n{body}")
-        except httpx.HTTPError:
-            continue  # el correo ya salió; Telegram es un canal adicional
-
-
 async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> bool:
     async with session_factory() as session, session.begin():
         event = await session.scalar(
@@ -148,7 +134,6 @@ async def deliver_one(client: httpx.AsyncClient, notifier: EmailNotifier) -> boo
                         SUBJECTS[event.type],
                         body,
                     )
-                await send_telegram(session, event, body)
             event.state = "DELIVERED"
         except (httpx.HTTPError, OSError, RuntimeError, smtplib.SMTPException):
             event.attempts += 1

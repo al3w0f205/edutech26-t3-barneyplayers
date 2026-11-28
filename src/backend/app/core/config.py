@@ -26,8 +26,6 @@ class Settings(BaseSettings):
     # Quién firma los avisos ("le saluda <contact_name>, de colecturía de <colegio>")
     contact_name: str = "el equipo financiero"
     portal_url: str = ""
-    telegram_bot_token: str = ""
-    telegram_webhook_secret: str = ""
     ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
     max_upload_bytes: int = Field(default=10_485_760, gt=0)
     jwt_minutes: int = 30

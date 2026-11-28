@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { request } from '../api/http'
 import type { ReceiptStatus } from '../api/types'
+import { FamilyChat } from '../components/FamilyChat'
 import { ErrorNote, Logo, StateChip } from '../components/ui'
 import { uuid } from '../lib/id'
 import { STAFF, useSession } from '../session'
@@ -22,6 +23,7 @@ export function Enviar() {
       <main className="stack">
         <h1>Enviar comprobante</h1>
         {session ? <Upload staff={staff} /> : <Access onSubmit={loginGuardian} />}
+        {session?.mode === 'live' && session.role === 'GUARDIAN' && <FamilyChat />}
         <section className="card card-body">
           <h2>Qué pasa después</h2>
           <ol className="steps">

@@ -15,7 +15,6 @@ from app.models.tables import (
     BankMovement,
     BankStatement,
     Charge,
-    ChatIdentity,
     ContactLog,
     Family,
     Guardian,
@@ -35,15 +34,6 @@ from app.models.tables import (
     ServiceBlock,
     Student,
 )
-
-
-async def find_chat_identity(
-    session: AsyncSession, channel: str, chat_id: str
-) -> ChatIdentity | None:
-    """Búsqueda global por chat (el webhook de Telegram no conoce el colegio de antemano)."""
-    return await session.scalar(
-        select(ChatIdentity).where(ChatIdentity.channel == channel, ChatIdentity.chat_id == chat_id)
-    )
 
 
 class Store:
@@ -408,31 +398,6 @@ class Store:
             )
             return plan.family_id if plan else None
         return None
-
-    async def telegram_chats(self, payload: dict[str, str]) -> list[str]:
-        family_id = await self.payload_family(payload)
-        if family_id is None:
-            return []
-        result = await self.session.scalars(
-            select(ChatIdentity.chat_id)
-            .join(Guardian, Guardian.id == ChatIdentity.guardian_id)
-            .where(
-                ChatIdentity.school_id == self.school_id,
-                ChatIdentity.channel == "telegram",
-                Guardian.school_id == self.school_id,
-                Guardian.family_id == family_id,
-            )
-        )
-        return list(result.all())
-
-    async def chat_identity(self, channel: str, chat_id: str) -> ChatIdentity | None:
-        return await self.session.scalar(
-            select(ChatIdentity).where(
-                ChatIdentity.school_id == self.school_id,
-                ChatIdentity.channel == channel,
-                ChatIdentity.chat_id == chat_id,
-            )
-        )
 
     async def guardian_by_code(self, code: str) -> Guardian | None:
         return await self.session.scalar(

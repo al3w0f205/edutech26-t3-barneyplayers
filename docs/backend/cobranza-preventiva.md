@@ -36,7 +36,6 @@ Rama: `feat/cobranza-integrada` (sale de `main` + PRs #5–#9 + `beltranfuego` +
 | `GET /api/v1/families/{id}/service-blocks` | Personal o la propia familia | Bloqueos y desbloqueos |
 | `POST /api/v1/auth/guardian-link` `{guardian_code: "REP-013"}` | COLECTURIA, ADMIN | Ahora acepta el código del representante, además del UUID |
 | `POST /api/v1/chat` | Todos | **Un solo chat** (ver abajo) |
-| `POST /api/v1/telegram/webhook` | Telegram | Bot para representantes |
 | `GET /api/v1/reports/summary?month=AAAA-MM&as_of=` y `/delinquency-aging` | Personal | Ahora aceptan fecha de corte; sin parámetros usan `BUSINESS_DATE` |
 
 ## Chat único
@@ -48,23 +47,11 @@ Rama: `feat/cobranza-integrada` (sale de `main` + PRs #5–#9 + `beltranfuego` +
   - con `family_id`, usa `guion_llamada`.
 - **Redacción:** con `DEEPSEEK_API_KEY`, DeepSeek redacta sobre esos datos. Sin la clave, el chat responde igual, de forma determinista (`model: "determinista"`).
 
-## Telegram
-1. Colecturía genera el código: `POST /auth/guardian-link {"guardian_code":"REP-013"}`.
-2. El representante escribe al bot `/start <código>` (un solo uso) y su chat queda vinculado en `chat_identity`.
-3. Desde ahí pregunta por chat, y los avisos de cobranza le llegan también por Telegram.
-
-Configuración: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_WEBHOOK_SECRET` en `.env`. Luego se registra el webhook:
-
-```
-https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://edumatch.rondira.com/api/v1/telegram/webhook&secret_token=<SECRETO>
-```
-
 ## Variables nuevas
 | Variable | Uso |
 |---|---|
 | `BUSINESS_DATE` | Fecha de negocio fija para la demo (`2026-01-28`). Vacía = hoy |
 | `SCHOOL_DISPLAY_NAME` | Nombre que firma los mensajes |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Bot de Telegram (opcional) |
 
 ## Tareas programadas
 - `python -m scripts.run_collections`: diario a las 08:15. Opciones `--dry-run` y `--window-days N`.
