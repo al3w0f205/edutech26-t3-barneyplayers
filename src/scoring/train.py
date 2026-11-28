@@ -122,5 +122,28 @@ def exportar_params(modelo, ds, reporte) -> dict:
     }
 
 
+def recalibrar(params: dict, filas: list[dict], tasa_objetivo: float, clave: str | None = None) -> dict:
+    """Ajusta el intercepto para que el riesgo medio de `filas` sea `tasa_objetivo`.
+
+    Para llevar el modelo a un colegio real cuya tasa de atraso conocida difiere de la del
+    entrenamiento (p.ej. ~10 % de familias pagan tarde en Ecuador según el estudio regional de 2025,
+    vs 16 % en el dataset). Conserva el orden de las familias (AUC) y corrige la calibración.
+    `clave=None` recalibra el modelo de atraso; `clave="no_pago"` el de no pago.
+    """
+    from .riesgo import probabilidad
+
+    if not 0 < tasa_objetivo < 1 or not filas:
+        raise ValueError("TASA_O_FILAS_INVALIDAS")
+    sub = params if clave is None else params[clave]
+    lo, hi = -10.0, 10.0
+    for _ in range(60):  # bisección sobre el desplazamiento del intercepto
+        mid = (lo + hi) / 2
+        prueba = {**sub, "intercept": sub["intercept"] + mid}
+        media = sum(probabilidad(x, prueba) for x in filas) / len(filas)
+        lo, hi = (mid, hi) if media < tasa_objetivo else (lo, mid)
+    nuevo = {**sub, "intercept": round(sub["intercept"] + (lo + hi) / 2, 6), "calibrado_a": tasa_objetivo}
+    return nuevo if clave is None else {**params, clave: nuevo}
+
+
 if __name__ == "__main__":
     print(json.dumps(entrenar(), indent=2, ensure_ascii=False))
