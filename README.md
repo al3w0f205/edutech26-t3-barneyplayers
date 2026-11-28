@@ -50,12 +50,13 @@ Registros anonimizados conforme a la LOPDP:
                ▼                                         ▼
   ┌─────────────────────────────────────────────────────────────────────┐
   │       Motor de Conciliación Determinista (n8n)                      │
-  │  Clave idempotente: hash(banco + referencia + fecha + monto)        │
+  │  Búsqueda en extracto: banco + referencia normalizados              │
+  │  Hash (banco+ref+fecha+monto): solo reenvío exacto del comprobante  │
   ├─────────────────────────────────────────────────────────────────────┤
-  │  • Coincidencia exacta en extracto  ──► Conciliado automáticamente  │
+  │  • Coincidencia exacta verificada   ──► conciliado                  │
   │  • Duplicado / Monto distinto /                                     │
-  │    Pago multi-hermano o parcial     ──► Cola de revisión humana     │
-  │  • Aún no aparece en extracto       ──► Pendiente de extracto       │
+  │    Ordenante / Multi-hermano / Otro ──► revision_humana             │
+  │  • Aún no aparece en extracto       ──► pendiente_extracto          │
   │                                         (se reintenta al subir CSV) │
   └──────────────────────────────┬──────────────────────────────────────┘
                                  │
@@ -66,12 +67,32 @@ Registros anonimizados conforme a la LOPDP:
   Excel/CSV y métricas de ahorro       conciliado o en revisión (n8n)
 ```
 
-### Reglas técnicas clave y casos borde
+### Reglas técnicas clave y orden de decisión
 1. **Re-conciliación automática cuando llega el extracto:** Si el padre sube el comprobante antes de que colecturía cargue el CSV del banco, el comprobante queda en estado `pendiente_extracto`. Apenas colecturía carga el siguiente CSV, el webhook de ingesta de n8n re-evalúa automáticamente todos los pendientes.
-2. **Idempotencia compuesta (sin colisiones entre bancos):** Cada transacción se indexa por clave compuesta `banco + referencia + fecha + monto`, evitando falsos duplicados cuando dos bancos distintos generan números de referencia similares.
-3. **Anti-fraude por diseño:** Un comprobante editado o falsificado **nunca** se concilia automáticamente, porque la fuente de verdad es el movimiento real en el extracto bancario CSV.
-4. **Casos borde (Human-in-the-Loop):** Pagos consolidados para varios hermanos (`REP-###`), abonos parciales o diferencias de centavos se derivan automáticamente a la **cola de revisión humana** con el detalle extraído para aprobación en 1 clic.
-5. **Límites de la IA y fallback (C4):** La IA solo extrae campos del comprobante; toda comparación numérica es determinista. Si el OCR externo falla o devuelve baja confianza, existe fallback a **Ollama local (`qwen3.5:4b`)** o derivación segura a revisión humana.
+2. **Búsqueda normalizada vs. hash de reenvío:** La búsqueda en el extracto bancario se realiza por **`banco` y `referencia` normalizados** (fecha en un solo formato ISO `YYYY-MM-DD`, referencia sin ceros a la izquierda, texto en mayúsculas), **nunca por el hash**. El hash compuesto `hash(banco + referencia + fecha + monto)` se usa únicamente para detectar el mismo comprobante enviado dos veces (reenvío idéntico), sin impedir detectar diferencias de monto sobre una misma referencia.
+3. **Orden de decisión del motor determinista:**
+   1. Si no existe el movimiento en el extracto: estado `pendiente_extracto`.
+   2. Si el movimiento ya fue reclamado por otro comprobante: `revision_humana` por duplicado.
+   3. Si el monto del comprobante difiere del movimiento: `revision_humana` por monto distinto.
+   4. Si la fecha difiere en más de un día: `revision_humana`.
+   5. Si el ordenante no corresponde al representante: `revision_humana` por posible referencia ajena.
+   6. Si el monto equivale a la suma de varios hijos o es un abono parcial: `revision_humana`.
+   7. Si el monto coincide con la pensión pendiente del estudiante: `conciliado`.
+   8. Cualquier otro caso: `revision_humana`.
+4. **Mitigación de referencias ajenas y fraude:** El extracto prueba que entró el dinero, pero no a quién pertenece; el uso de referencias ajenas se mitiga comparando el ordenante y permitiendo que cada movimiento se reclame una sola vez. *Límite conocido:* si el extracto del banco no expone el nombre del ordenante o un tercero reclama antes un movimiento legítimo, la asignación requiere verificación manual en colecturía.
+5. **Límites de la IA y fallback (C4):** La IA solo extrae campos del comprobante; toda comparación numérica es determinista. Si el OCR externo falla o devuelve baja confianza, existe fallback a **Ollama local (`qwen3.5:4b`)** o derivación segura a `revision_humana`.
+
+### Modelo de estados
+| Estado | Significado | Quién lo asigna | Transiciones posibles |
+| :--- | :--- | :--- | :--- |
+| `pendiente_extracto` | Comprobante recibido cuyo movimiento aún no aparece en el extracto bancario cargado. | Motor determinista (n8n) | `conciliado`, `revision_humana`, `rechazado` |
+| `conciliado` | Coincidencia exacta validada contra el extracto bancario y la pensión pendiente del estudiante. | Motor determinista (n8n) | *(Estado final)* |
+| `revision_humana` | Caso con duplicado, diferencia de monto/fecha, ordenante distinto, pago multi-hermano, abono parcial o baja confianza de OCR. | Motor determinista (n8n) | `resuelto_manual`, `rechazado` |
+| `resuelto_manual` | Pago validado y aplicado manualmente por colecturía tras revisar la evidencia. | Analista de colecturía (humano) | *(Estado final)* |
+| `rechazado` | Comprobante descartado por duplicado inválido, error irrecuperable o falta de respaldo bancario. | Analista de colecturía (humano) | *(Estado final)* |
+
+* **Auditoría de decisiones humanas:** Toda transición hacia `resuelto_manual` o `rechazado` registra obligatoriamente **quién** tomó la decisión, **cuándo** (timestamp) y **por qué** (motivo).
+* **Garantía de unicidad en base de datos:** Que un movimiento bancario solo pueda ser reclamado una vez se garantiza mediante una **restricción única (`UNIQUE`) en la base de datos** sobre el movimiento reclamado, no únicamente con una consulta previa en n8n (evitando condiciones de carrera ante envíos simultáneos).
 
 ---
 
