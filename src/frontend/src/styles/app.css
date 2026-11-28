@@ -827,6 +827,14 @@ tbody tr:hover {
   }
 }
 
+/* Asistente (chat) */
+.chat { max-height: 60vh; overflow-y: auto; }
+.chat-turn { max-width: 80%; padding: 10px 14px; border-radius: 14px; white-space: pre-line; }
+.chat-turn p { margin: 0 0 4px; }
+.chat-yo { align-self: flex-end; background: var(--em-miel); color: var(--em-miel-tinta); }
+.chat-edumatch { align-self: flex-start; background: var(--em-superficie-suave); border: 1px solid var(--em-borde); }
+blockquote.note { margin: 0; font-style: italic; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

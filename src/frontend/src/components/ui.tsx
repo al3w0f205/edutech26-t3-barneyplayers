@@ -11,6 +11,10 @@ const ICONS: Record<string, string> = {
   pause: 'M9 6v12M15 6v12',
   clock: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z',
   dash: 'M6 12h12',
+  users: 'M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3 3 0 100-6 3 3 0 000 6zM21 19v-1a4 4 0 00-3-3.8M16 4.2a3 3 0 010 5.6',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  bell: 'M6 9a6 6 0 1112 0c0 6 3 7 3 7H3s3-1 3-7M10 20a2 2 0 004 0',
+  chat: 'M4 5h16v11H8l-4 4z',
 }
 
 export function Icon({ name, size = 18 }: { name: keyof typeof ICONS | string; size?: number }) {
