@@ -7,4 +7,8 @@ Todo el código fuente, flujos de n8n y diseño de **EduMatch** se escriben dent
 * **Herramientas open source y frameworks:** Next.js, React, Tailwind CSS, Node.js, n8n (Docker oficial `docker.n8n.io/n8nio/n8n`).
 * **Licencia base:** MIT.
 
-*(Este archivo se actualizará con cualquier librería adicional instalada durante el desarrollo).*
+## Librerías y herramientas pendientes de confirmación
+*(Registrar aquí la versión y licencia exactas únicamente cuando el equipo las confirme e instale).*
+* **Base de datos:** `[COMPLETAR POR EL EQUIPO: motor y librería/driver confirmados, ej. SQLite]`
+* **OCR:** `[COMPLETAR POR EL EQUIPO: librería/SDK y proveedor confirmados]`
+* **Ollama:** `[COMPLETAR POR EL EQUIPO: versión de Ollama y cliente/nodo de integración confirmados]`
