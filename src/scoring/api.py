@@ -7,10 +7,13 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
   GET  /riesgo/top?n=10                "¿qué familias están en riesgo esta semana?"
+  GET  /equidad                       auditoría de equidad (género, NEE, beca)
   GET  /proyeccion                     proyección de recaudo del mes
   POST /recalcular                     recalcula con el historial conciliado que envía el backend
   POST /entrenar                       reentrena con el CSV oficial y devuelve métricas
 """
+
+import json
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -36,7 +39,8 @@ class Historial(BaseModel):
 
 
 def _registros(df: pd.DataFrame) -> list[dict]:
-    return df.drop(columns=["tasa_base"], errors="ignore").to_dict(orient="records")
+    df = df.drop(columns=["tasa_base"], errors="ignore").astype(object)
+    return df.where(df.notna(), None).to_dict(orient="records")
 
 
 @app.get("/health")
@@ -64,9 +68,22 @@ def score_familia(representante: str, mes: str | None = None):
 
 @app.get("/riesgo/top")
 def riesgo_top(n: int = 10, mes: str | None = None):
-    s = predict.scorear(mes_objetivo=mes)
-    cols = ["representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion", "valor_total"]
-    return s.head(n)[cols].to_dict(orient="records")
+    """Las n familias a contactar según la capacidad de colecturía (solo amarillo/rojo)."""
+    if n < 0:
+        raise HTTPException(422, "n debe ser >= 0")
+    s = predict.scorear(mes_objetivo=mes, capacidad=n)
+    s = s[s["contactar"]].sort_values("prioridad")
+    cols = ["prioridad", "representante_codigo", "score", "semaforo", "accion_sugerida", "explicacion", "valor_total"]
+    return _registros(s[cols])
+
+
+@app.get("/equidad")
+def equidad():
+    """Auditoría de equidad por género, NEE y beca (generada por `python -m src.scoring.equidad`)."""
+    ruta = train.MODELS_DIR / "equidad.json"
+    if not ruta.exists():
+        raise HTTPException(404, "Auditoría no generada")
+    return json.loads(ruta.read_text())
 
 
 @app.get("/proyeccion")

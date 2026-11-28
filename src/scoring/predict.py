@@ -46,13 +46,20 @@ def historiales(fm: pd.DataFrame, mes_objetivo: str) -> dict[str, list[riesgo.Me
                 tardio=bool(r.tardio),
                 valor_total=Decimal(str(r.valor_total)),
                 hijos=int(r.hijos),
+                dia_pago_max=None if pd.isna(r.dia_pago_max) else int(r.dia_pago_max),
             )
         )
     return out
 
 
-def scorear(pensiones=None, estudiantes=None, mes_objetivo: str | None = None) -> pd.DataFrame:
-    """Una fila por familia con score, semáforo, factores (con código) y acción sugerida."""
+def scorear(
+    pensiones=None, estudiantes=None, mes_objetivo: str | None = None, capacidad: int | None = None
+) -> pd.DataFrame:
+    """Una fila por familia con score, semáforo, factores (con código) y acción sugerida.
+
+    `capacidad`: cuántas familias puede contactar colecturía este mes. Marca `contactar=True`
+    y `prioridad` (1..capacidad) en las primeras según `riesgo.priorizar`.
+    """
     if pensiones is None:
         pensiones, estudiantes = cargar_csv()
     fm = familia_mes(preparar(pensiones, estudiantes))
@@ -64,9 +71,13 @@ def scorear(pensiones=None, estudiantes=None, mes_objetivo: str | None = None) -
         raise ValueError(f"No hay historial antes de {mes_objetivo}")
     tasa = float(pasado["malo"].mean())
     p = params()
+    hs = historiales(fm, mes_objetivo)
+    evs = {rep: riesgo.evaluar(hist, p, tasa_base=tasa) for rep, hist in hs.items()}
+    orden = riesgo.priorizar(evs, capacidad if capacidad is not None else len(evs))
+    prioridad = {rep: i + 1 for i, rep in enumerate(orden)}
     filas = []
-    for rep, hist in historiales(fm, mes_objetivo).items():
-        ev = riesgo.evaluar(hist, p, tasa_base=tasa)
+    for rep, hist in hs.items():
+        ev = evs[rep]
         ult = max(hist, key=lambda m: m.mes)
         filas.append(
             {
@@ -83,6 +94,9 @@ def scorear(pensiones=None, estudiantes=None, mes_objetivo: str | None = None) -
                 "hijos": ult.hijos,
                 "valor_total": float(ult.valor_total),
                 "modelo_version": ev.modelo_version,
+                "ajuste_regla": ev.ajuste_regla,
+                "prioridad": prioridad.get(rep),
+                "contactar": rep in prioridad,
             }
         )
     return (
