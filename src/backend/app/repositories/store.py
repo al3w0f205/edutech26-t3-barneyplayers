@@ -119,6 +119,21 @@ class Store:
             select(Match).where(Match.school_id == self.school_id, Match.receipt_id == receipt_id)
         )
 
+    async def reconciliation_counts(self) -> dict[str, int]:
+        result = await self.session.execute(
+            select(Match.state, func.count(Match.id))
+            .where(
+                Match.school_id == self.school_id,
+                Match.state.in_(("MATCHED_AUTO", "MATCHED_MANUAL")),
+            )
+            .group_by(Match.state)
+        )
+        counts = dict(result.tuples().all())
+        return {
+            "automatic": counts.get("MATCHED_AUTO", 0),
+            "manual": counts.get("MATCHED_MANUAL", 0),
+        }
+
     async def movements_for_reference(self, bank: str, reference: str) -> list[BankMovement]:
         result = await self.session.scalars(
             select(BankMovement)
@@ -250,6 +265,7 @@ class Store:
         actor: str,
         old_state: str | None = None,
         new_state: str | None = None,
+        payload: dict[str, object] | None = None,
     ) -> None:
         self.session.add(
             AuditEvent(
@@ -260,7 +276,7 @@ class Store:
                 actor=actor,
                 old_state=old_state,
                 new_state=new_state,
-                payload={},
+                payload=payload or {},
             )
         )
 

@@ -29,6 +29,8 @@ x-backend-runtime: &backend-runtime
     SERVICE_API_KEY: ${SERVICE_API_KEY:-}
     WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-}
     N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/edumatch-ocr}
+    SCORING_URL: ${SCORING_URL:-}
+    SCORING_DEMO_SCHOOL_ID: ${SCORING_DEMO_SCHOOL_ID:-}
     FILE_STORE_PATH: /app/files
     CORS_ORIGINS: ${CORS_ORIGINS:-https://edumatch.rondira.com}
     DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}

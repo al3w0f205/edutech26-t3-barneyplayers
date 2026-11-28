@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     webhook_hmac_secret: str = "development-only-change-me-at-least-32"
     file_store_path: Path = Path("files")
     n8n_webhook_url: str = ""
+    scoring_url: str = ""
+    scoring_demo_school_id: str = ""
     ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
     max_upload_bytes: int = Field(default=10_485_760, gt=0)
     jwt_minutes: int = 30

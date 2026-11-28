@@ -48,15 +48,8 @@
 		reverse_proxy backend:8000
 	}
 
-	# Scoring de mora: solo lectura desde fuera; POST /recalcular y /entrenar quedan internos
 	handle_path /scoring/* {
-		@write not method GET HEAD
-		handle @write {
-			respond `{"code":"METHOD_NOT_ALLOWED","detail":"Solo lectura desde fuera."}` 405
-		}
-		handle {
-			reverse_proxy scoring:8000
-		}
+		respond 404
 	}
 
 	handle {

@@ -4,7 +4,10 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.scoring import scoring_request
+from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.time import today_guayaquil
 from app.domain.reconciliation import Candidate, Extraction, decide_match
 from app.models.tables import Match, Payment, PaymentAllocation, Receipt
 from app.repositories.store import Store
@@ -133,6 +136,46 @@ async def reconcile_receipt(session: AsyncSession, school_id: UUID, receipt_id: 
             student_count=len(await store.student_codes(receipt.family_id)),
             family_code=family.code,
         )
+        detector: dict[str, object] = {}
+        if get_settings().scoring_url and decision.state != "NEEDS_REVIEW":
+            try:
+                response = await scoring_request(
+                    "POST",
+                    "/comprobantes/evaluar",
+                    {
+                        "banco": extraction.bank,
+                        "referencia": extraction.reference,
+                        "fecha": extraction.date.isoformat() if extraction.date else None,
+                        "monto": str(extraction.amount),
+                        "subido_en": receipt.created_at.isoformat(),
+                        "confianza_ocr": str(extraction.confidence),
+                        "hoy": today_guayaquil().isoformat(),
+                        "extracto": [
+                            {
+                                "banco": item.bank,
+                                "referencia": item.reference,
+                                "fecha": item.date.isoformat(),
+                                "monto": str(item.amount),
+                            }
+                            for item in movements
+                        ],
+                    },
+                )
+                if not isinstance(response, dict) or type(response.get("score")) is not int:
+                    raise ValueError("Respuesta de scoring inválida")
+                score = response["score"]
+                if not 0 <= score <= 100:
+                    raise ValueError("Score fuera de rango")
+                detector = {"score": score, "reasons": response.get("razones", [])}
+            except (AppError, ValueError):
+                detector = {"error": "SCORING_UNAVAILABLE"}
+            store.audit("receipt", receipt.id, "detector_evaluated", "system", payload=detector)
+        detector_score = detector.get("score")
+        if "error" in detector or (isinstance(detector_score, int) and detector_score > 30):
+            from app.domain.reconciliation import MatchDecision
+
+            reason = "SCORING_UNAVAILABLE" if "error" in detector else "DETECTOR_REVIEW"
+            decision = MatchDecision("NEEDS_REVIEW", (reason,), decision.movement_id)
         if decision.state == "MATCHED_AUTO" and decision.movement_id and charge_for_auto:
             await _apply_match(
                 store,

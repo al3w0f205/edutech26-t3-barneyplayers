@@ -47,6 +47,14 @@ async def review_detail(
     return {
         "receipt": receipt_view(receipt),
         "extraction": fields,
+        "detector": next(
+            (
+                event.payload
+                for event in reversed(await store.history(receipt_id))
+                if event.action == "detector_evaluated"
+            ),
+            None,
+        ),
         "reasons": match.reasons if match else [],
         "candidate_movements": [
             {

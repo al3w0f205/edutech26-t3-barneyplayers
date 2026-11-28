@@ -7,14 +7,29 @@ from fastapi.responses import Response, StreamingResponse
 from openpyxl import Workbook
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.scoring import scoring_request
+from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.errors import AppError
 from app.core.security import Principal, require_roles
 from app.domain.reports import escape_formula
 from app.repositories.reports import ReportsRepository
+from app.repositories.store import Store
 from app.services.reports import projection, summary
 
 router = APIRouter(prefix="/reports", tags=["reports"])
+
+
+@router.get("/rector-panel")
+async def rector_panel(
+    principal: Principal = Depends(require_roles("DIRECCION", "ADMIN")),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    counts = await Store(session, principal.school_id).reconciliation_counts()
+    panel = None
+    if str(principal.school_id) == get_settings().scoring_demo_school_id:
+        panel = await scoring_request("GET", "/panel-rector")
+    return {"reconciliation": counts, "scoring": panel}
 
 
 @router.get("/summary")

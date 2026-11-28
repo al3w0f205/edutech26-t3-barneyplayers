@@ -43,6 +43,7 @@ ignore = ["B008"]
 
 [tool.mypy]
 python_version = "3.12"
+explicit_package_bases = true
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["alembic/versions"]
