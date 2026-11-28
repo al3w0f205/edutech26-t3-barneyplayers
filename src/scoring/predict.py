@@ -142,8 +142,13 @@ def accion_familia(
     nombre_contacto: str = "colecturía",
     colegio: str = "la institución",
     feriados: Sequence[date] = riesgo.FERIADOS_NACIONALES,
+    descuento_pct: Decimal = prescripcion.DESCUENTO_PRONTO_PAGO,
 ) -> dict[str, Any]:
-    """Todo lo que colecturía o el chatbot necesitan para actuar sobre una familia este mes."""
+    """Todo lo que colecturía o el chatbot necesitan para actuar sobre una familia este mes.
+
+    `descuento_pct`: descuento por pronto pago del colegio (fracción, 0.03 = 3 %) con el que se
+    valora la acción DESCUENTO_PRONTO_PAGO en `mejor_accion`.
+    """
     pensiones, estudiantes = cargar_csv()
     fm = familia_mes(preparar(pensiones, estudiantes))
     mes_objetivo = siguiente_mes(fm["mes"].max())
@@ -176,7 +181,7 @@ def accion_familia(
         else riesgo.plantilla_mensaje(ev, ult.valor_total, nombre_contacto, colegio, limite, meta),
         "politica_contacto": riesgo.POLITICA_CONTACTO,
         "mejor_accion": prescripcion.como_dict(
-            prescripcion.mejor_accion(ev, hist, meses_restantes=_restantes(mes_objetivo))
+            prescripcion.mejor_accion(ev, hist, meses_restantes=_restantes(mes_objetivo), descuento_pct=descuento_pct)
         ),
         "riesgo_retiro": prescripcion.como_dict(prescripcion.riesgo_retiro(ev, hist, _restantes(mes_objetivo))),
         "plan_recomendado": prescripcion.plan_como_dict(

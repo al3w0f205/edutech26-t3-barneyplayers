@@ -381,7 +381,7 @@ def test_recalcular_con_eventos_de_comportamiento():
 
 
 def test_prescripcion_es_pura():
-    tree = ast.parse((AQUI / "prescripcion.py").read_text())
+    tree = ast.parse((AQUI / "prescripcion.py").read_text(encoding="utf-8"))
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     mods |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert mods <= {"__future__", "collections.abc", "dataclasses", "decimal", "typing", "riesgo"}
@@ -402,6 +402,47 @@ def test_mejor_accion_y_planes():
     assert r2.valor_esperado_usd == max(v for _, v in r2.alternativas)
     # el descuento general no conviene a una familia puntual (lo cobraría igual pagando a tiempo)
     assert dict(r.alternativas).get("DESCUENTO_PRONTO_PAGO", Decimal(0)) <= Decimal(0)
+
+
+def test_mejor_accion_descuento_configurable():
+    from src.scoring import prescripcion as px
+
+    p = predict.params()
+    morosa = [mes(f"2025-{m:02d}", vencido=True, valor="185") for m in range(9, 13)]
+    ev = riesgo.evaluar(morosa, p)
+    base = px.mejor_accion(ev, morosa)
+    # sin el parámetro = con el valor por defecto (3 %): compatibilidad hacia atrás
+    assert base == px.mejor_accion(ev, morosa, descuento_pct=px.DESCUENTO_PRONTO_PAGO)
+    assert px.DESCUENTO_PRONTO_PAGO == Decimal("0.03")
+    alto = px.mejor_accion(ev, morosa, descuento_pct=Decimal("0.10"))
+    sin = px.mejor_accion(ev, morosa, descuento_pct=Decimal("0"))
+    d = {k: dict(r.alternativas)["DESCUENTO_PRONTO_PAGO"] for k, r in (("base", base), ("alto", alto), ("sin", sin))}
+    # mismo beneficio: un descuento mayor solo sube el costo, así que baja el valor esperado
+    assert d["sin"] > d["base"] > d["alto"]
+    p_np = Decimal(str(ev.prob_no_pago if ev.prob_no_pago is not None else ev.prob_mora))
+    p_atiempo = 1 - Decimal(str(ev.prob_mora))
+    extra = Decimal("185") * Decimal("0.07") * (p_atiempo + p_np * px.ACCIONES["DESCUENTO_PRONTO_PAGO"]["efecto"])
+    assert abs((d["base"] - d["alto"]) - extra) <= Decimal("0.01")
+    # las demás acciones no dependen del descuento
+    otras = {k: v for k, v in base.alternativas if k != "DESCUENTO_PRONTO_PAGO"}
+    assert otras == {k: v for k, v in alto.alternativas if k != "DESCUENTO_PRONTO_PAGO"}
+    with pytest.raises(ValueError):
+        px.mejor_accion(ev, morosa, descuento_pct=Decimal("0.6"))
+
+
+def test_api_accion_descuento_pct():
+    c = TestClient(predict_app())
+    base = c.get("/scores/REP-067/accion").json()["mejor_accion"]  # ROJO/AMARILLO: ve el descuento
+    assert c.get("/scores/REP-067/accion?descuento_pct=0.03").json()["mejor_accion"] == base
+
+    def desc(r):
+        return {k: Decimal(v) for k, v in r["alternativas"]}["DESCUENTO_PRONTO_PAGO"]
+
+    alto = c.get("/scores/REP-067/accion?descuento_pct=0.2").json()["mejor_accion"]
+    assert desc(alto) < desc(base)
+    for malo in ("-0.01", "0.51", "abc"):
+        r = c.get(f"/scores/REP-067/accion?descuento_pct={malo}")
+        assert r.status_code == 422 and r.json()["code"] == "VALIDACION_INVALIDA"
 
 
 def test_riesgo_retiro_heuristico():

@@ -6,7 +6,7 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
   GET  /health
   GET  /scores?semaforo=rojo           todas las familias, opcionalmente filtradas
   GET  /scores/{representante}         una familia (REP-###)
-  GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje
+  GET  /scores/{representante}/accion  escenarios, fecha de contacto y borrador de mensaje (?descuento_pct=0.03)
   POST /comprobantes/evaluar · GET /comprobantes/reporte   detector de comprobantes sospechosos
   GET  /panel-rector                    panel del rector (A–F) en una llamada
   GET  /retiro?min_nivel=MEDIO          familias en riesgo de retiro y pensiones en juego
@@ -23,19 +23,23 @@ Endpoints para n8n, el chatbot de colecturía y el panel (todos de solo lectura 
 """
 
 import json
-from typing import Any
+from decimal import Decimal
+from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import chatbot, comprobantes, panel, predict, train
+from . import chatbot, comprobantes, panel, predict, prescripcion, train
 from . import proyeccion as proy
 from .features import cargar_csv, usar_datos
 
 app = FastAPI(title="EduMatch · Scoring de mora", version="1.0")
+
+# Descuento por pronto pago del colegio como fracción de la pensión (0.03 = 3 %), validado 0–0.5.
+DescuentoPct = Annotated[Decimal, Query(ge=Decimal(0), le=Decimal("0.5"))]
 
 
 def problema(status: int, code: str, detalle: str) -> HTTPException:
@@ -148,14 +152,20 @@ def score_familia(representante: str, mes: str | None = None) -> Any:
 
 
 @app.get("/scores/{representante}/accion")
-def accion_familia(representante: str, nombre_contacto: str = "colecturía", colegio: str = "la institución") -> Any:
+def accion_familia(
+    representante: str,
+    nombre_contacto: str = "colecturía",
+    colegio: str = "la institución",
+    descuento_pct: DescuentoPct = prescripcion.DESCUENTO_PRONTO_PAGO,
+) -> Any:
     """Escenarios para bajar de nivel, fecha de contacto en día hábil y borrador de mensaje.
 
     Si la familia está en el grupo de control del piloto, el backend no envía el preventivo
-    (pero atiende cualquier solicitud de la familia).
+    (pero atiende cualquier solicitud de la familia). `descuento_pct` (fracción, 0–0.5) es el
+    descuento por pronto pago del colegio con el que se valora esa acción; por defecto 0.03.
     """
     try:
-        return predict.accion_familia(representante, nombre_contacto, colegio)
+        return predict.accion_familia(representante, nombre_contacto, colegio, descuento_pct=descuento_pct)
     except KeyError:
         raise problema(404, "FAMILIA_NO_ENCONTRADA", "Representante no encontrado") from None
 
@@ -387,17 +397,20 @@ def recalcular(h: Historial) -> Any:
 
 
 @app.post("/accion")
-def accion_con_historial(a: AccionIn) -> Any:
+def accion_con_historial(a: AccionIn, descuento_pct: DescuentoPct = prescripcion.DESCUENTO_PRONTO_PAGO) -> Any:
     """Igual que GET /scores/{REP}/accion, pero con el historial conciliado que envía el backend.
 
     Devuelve score, nivel, factores, fecha de contacto, borrador de mensaje, mejor acción y el
     plan recomendado según el patrón de pago. Todo es propuesta: colecturía aprueba.
+    `?descuento_pct=` (fracción, 0–0.5): descuento por pronto pago del colegio; por defecto 0.03.
     """
     if not a.historial.pensiones:
         raise problema(422, "HISTORIAL_VACIO", "El historial de pensiones está vacío")
     try:
         with usar_datos(*_tablas(a.historial)):
-            return predict.accion_familia(a.representante_codigo, a.nombre_contacto, a.colegio)
+            return predict.accion_familia(
+                a.representante_codigo, a.nombre_contacto, a.colegio, descuento_pct=descuento_pct
+            )
     except KeyError:
         raise problema(404, "FAMILIA_NO_ENCONTRADA", "Representante sin historial") from None
     except ValueError as e:
