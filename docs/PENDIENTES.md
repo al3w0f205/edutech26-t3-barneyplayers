@@ -19,15 +19,15 @@ Antes de empezar, revisa si hay ramas nuevas: `git fetch --all --prune` y
 
 | # | Pendiente | Dueño | Detalle |
 |---|---|---|---|
-| A1 | **Simulador de planes en la web** | Back + Front | Ya existe el proxy de `/simular-politica` en `api/v1/reports.py`. Falta el de `GET /reports/simular-planes?pct=&aceptacion=` (scoring `/simular-planes`, que llegó con `beltranfuego`) y los controles en `Direccion.tsx` (pedidos B1 y F3 en `docs/ml/pedidos-al-equipo.md`) |
-| A2 | **`openapi.json`** sin los proxies de reportes | Back | Documentar `/reports/rector-panel`, `/reports/simular-politica` y `/reports/simular-planes` (pedido B4) |
-| A3 | **Escenario `planes_top20`** en las tarjetas "¿qué hago?" | Front | `Direccion.tsx` recorre todos los escenarios, así que ya aparece. Falta revisar su texto en la web |
-| A4 | **Foto borrosa (caso 08)** | n8n / ML | Gemini la leyó con buena confianza y se concilió; debería ir a revisión. Revisar el umbral o la imagen |
-| A5 | **Correos reales** | Infra | Hoy van a Mailpit. Para Gmail: variables `SMTP_*` y una lista de correos permitidos (solo REP-205 en la demo) |
-| A6 | **Personal del colegio en el seed** | Back / Infra | Cada reinicio de la base borra las cuentas invitadas. Crearlas desde una lista en `.env` |
-| A7 | **Límite de login configurable** (`AUTH_*`) | Back | Ver la fila 5 de Pendientes en `docs/infra/README.md` |
+| A1 | ~~Simulador de planes en la web~~ | Back + Front | **Hecho**: `GET /api/v1/reports/plan-simulation?pct=&aceptacion=` (scoring `/simular-planes`) y el bloque "Simulador de planes de pago" en `/direccion` |
+| A2 | ~~`openapi.json` sin los proxies de reportes~~ | Back | **Hecho**: regenerado desde la app (agrega `policy-simulation`, `plan-simulation` y `payment-plans/{id}/accept`) |
+| A3 | ~~Escenario `planes_top20`~~ | Front | **Hecho**: ya tiene nombre en las tarjetas ("Plan de pagos al 20 % con más riesgo") |
+| A4 | **Foto borrosa (caso 08)** | n8n / ML | Gemini devuelve `confidence` 1.00 en todos los comprobantes de producción, así que el umbral `OCR_CONFIDENCE_THRESHOLD` (0.85) nunca se activa. Hay que medir la nitidez por otro lado (pedir confianza por campo en el prompt de n8n o una señal de desenfoque en `scoring/forense.py`) y probarlo con Gemini real |
+| A5 | **Correos reales** | Infra | Ya existe `SMTP_ALLOWED_RECIPIENTS` (correos o `@dominio`, separados por coma): lo que no está en la lista se descarta sin reintentar. Falta poner las variables `SMTP_*` de Gmail en el `.env` de la LXC, con la lista (REP-205 y el personal, porque el código MFA también es un correo) |
+| A6 | ~~Personal del colegio en el seed~~ | Back / Infra | **Hecho**: `SEED_STAFF=correo:ROL,correo:ROL` en `.env`; el seed los da de alta en cada carga. Falta llenarlo en la LXC |
+| A7 | ~~Límite de login configurable~~ | Back | **Ya estaba en `main`**: `AUTH_IP_PER_MINUTE`, `AUTH_GLOBAL_PER_MINUTE`, `AUTH_ACCOUNT_FAILURES` y `AUTH_PAUSE_MINUTES` |
 | A8 | **Recorrido completo de la demo** en el entorno desplegado | Front + todos | `docs/demo-comprobante-real.md` → Guion |
-| A9 | **Chunk de más de 500 kB** en el build del frontend | Front | Separar con `import()` las páginas pesadas (dirección, auditoría) |
+| A9 | ~~Paquete de más de 500 kB~~ | Front | **Hecho**: las pantallas del personal se cargan al abrirlas (paquete principal: 484 kB) |
 
 ## 3. Entrega
 

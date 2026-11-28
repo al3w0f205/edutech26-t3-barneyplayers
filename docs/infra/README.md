@@ -213,7 +213,7 @@ Los pendientes de producto y entrega están en [`docs/PENDIENTES.md`](../PENDIEN
 | 2 | **Respaldo de la LXC 111 en Proxmox** (vzdump nocturno al storage `data`, conservando 7). No se pudo crear automáticamente: hacerlo a mano en *Datacenter → Backup* | Emilio | pendiente |
 | 3 | **IP fija de la LXC**: reservar `192.168.100.116` para la MAC `BC:24:11:4E:74:14` en el router, o fijarla en la LXC. Las rutas del túnel apuntan a esa IP | Emilio | pendiente |
 | 4 | **Recalcular el riesgo a diario** | back + infra | **hecho**: `scripts.recompute_risk` en `daily.sh` y `scripts.run_collections` L-V 08:15 |
-| 5 | **Límite de login del backend** (5 intentos cada 15 min por IP, contando los correctos) fijo en el código de `main`. `feat/staff-auth-hardening` lo hace configurable (`AUTH_*`). Tras unirla, revisar el compose y el Caddyfile (ya incluyen el límite de 16 KB) | back | pendiente |
+| 5 | **Límite de login del backend**: configurable con `AUTH_*` en `.env` (por defecto 30 por minuto por IP, 120 en total y pausa de 15 min tras 5 fallos de una cuenta) | back | **hecho** |
 | 6 | **Frontend en `main`**: la LXC despliega `main` directamente | front | **hecho** |
 | 7 | **DeepSeek**: falta `DEEPSEEK_API_KEY` (el chat responde de forma determinista sin ella). SMTP de demo: Mailpit (perfil `mail`) | Emilio | parcial |
 | 8 | **Cloudflare Access** para `edumatch-n8n.rondira.com` (opcional, además del login de n8n) | infra | opcional |

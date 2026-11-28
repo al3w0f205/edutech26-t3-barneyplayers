@@ -1037,16 +1037,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "integer"
-                      }
-                    ]
-                  },
+                  "additionalProperties": true,
                   "title": "Response Chat Api V1 Chat Post"
                 }
               }
@@ -2204,6 +2195,69 @@
         }
       }
     },
+    "/api/v1/payment-plans/{plan_id}/accept": {
+      "post": {
+        "tags": [
+          "payment-plans"
+        ],
+        "summary": "Accept",
+        "operationId": "accept_api_v1_payment_plans__plan_id__accept_post",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plan Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Accept Api V1 Payment Plans  Plan Id  Accept Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/families/{family_id}/payment-plans": {
       "get": {
         "tags": [
@@ -2769,6 +2823,180 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Rector Panel Api V1 Reports Rector Panel Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/policy-simulation": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Policy Simulation",
+        "description": "Simulador de políticas de cobranza. Es una estimación: no cambia nada en el sistema.",
+        "operationId": "policy_simulation_api_v1_reports_policy_simulation_get",
+        "parameters": [
+          {
+            "name": "cobertura",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(VERDE|AMARILLO|ROJO)(,(VERDE|AMARILLO|ROJO)){0,2}$",
+              "default": "AMARILLO,ROJO",
+              "title": "Cobertura"
+            }
+          },
+          {
+            "name": "canal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "whatsapp",
+                "sms",
+                "llamada"
+              ],
+              "type": "string",
+              "default": "whatsapp",
+              "title": "Canal"
+            }
+          },
+          {
+            "name": "descuento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.2,
+              "minimum": 0,
+              "default": 0.0,
+              "title": "Descuento"
+            }
+          },
+          {
+            "name": "efectividad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.15,
+              "minimum": 0.03,
+              "default": 0.09,
+              "title": "Efectividad"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Policy Simulation Api V1 Reports Policy Simulation Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/plan-simulation": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Plan Simulation",
+        "description": "Planes de pago al `pct` de familias con más riesgo. Es una estimación: no crea planes.",
+        "operationId": "plan_simulation_api_v1_reports_plan_simulation_get",
+        "parameters": [
+          {
+            "name": "pct",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.5,
+              "minimum": 0.05,
+              "default": 0.2,
+              "title": "Pct"
+            }
+          },
+          {
+            "name": "aceptacion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.9,
+              "minimum": 0.1,
+              "default": 0.5,
+              "title": "Aceptacion"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Plan Simulation Api V1 Reports Plan Simulation Get"
                 }
               }
             }
