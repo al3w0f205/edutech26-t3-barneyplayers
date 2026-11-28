@@ -81,9 +81,17 @@ def auditar() -> dict:
                     reporte["alertas"].append(f"{attr}={valor}: {lado} el riesgo en {abs(desvio):.0%}")
             if r["falsas_alarmas"] is not None and r["falsas_alarmas"] - glob["falsas_alarmas"] > 0.10:
                 reporte["alertas"].append(f"{attr}={valor}: falsas alarmas {r['falsas_alarmas']:.0%}")
+        # Regla de los 4/5 (EEOC) sobre la tasa de contacto: ningún grupo debería ser contactado
+        # más de 1.25× (o menos de 0.8×) que el grupo menos contactado sin que su mora lo justifique.
+        tasas = {k: v["pct_marcadas"] for k, v in reporte["grupos"][attr].items() if v["pct_marcadas"]}
+        if tasas:
+            ref = min(tasas.values())
+            reporte.setdefault("regla_80", {})[attr] = {k: round(ref / v, 2) for k, v in tasas.items()}
     reporte["nota"] = (
         "Atributos usados solo para auditar; el modelo no los recibe. Grupos con menos de "
-        f"{MIN_GRUPO} casos no se reportan. Muestras pequeñas: diferencias < 10 puntos no son concluyentes."
+        f"{MIN_GRUPO} casos no se reportan. Muestras pequeñas: diferencias < 10 puntos no son concluyentes. "
+        "regla_80 = tasa de contacto del grupo menos contactado / la del grupo; < 0.8 indica que el grupo "
+        "recibe desproporcionadamente más contactos (revisar si su mora real lo justifica)."
     )
     return reporte
 

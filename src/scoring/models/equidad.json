@@ -101,5 +101,23 @@
     "beca=beca_25: sobrestima el riesgo en 34%",
     "beca=beca_50: falsas alarmas 34%"
   ],
-  "nota": "Atributos usados solo para auditar; el modelo no los recibe. Grupos con menos de 20 casos no se reportan. Muestras pequeñas: diferencias < 10 puntos no son concluyentes."
+  "regla_80": {
+    "genero": {
+      "F": 0.24,
+      "M": 0.26,
+      "X": 1.0,
+      "mixto": 0.13
+    },
+    "nee": {
+      "con_NEE": 1.0,
+      "sin_NEE": 0.95
+    },
+    "beca": {
+      "beca_10": 1.0,
+      "beca_25": 0.88,
+      "beca_50": 0.56,
+      "sin_beca": 0.93
+    }
+  },
+  "nota": "Atributos usados solo para auditar; el modelo no los recibe. Grupos con menos de 20 casos no se reportan. Muestras pequeñas: diferencias < 10 puntos no son concluyentes. regla_80 = tasa de contacto del grupo menos contactado / la del grupo; < 0.8 indica que el grupo recibe desproporcionadamente más contactos (revisar si su mora real lo justifica)."
 }
