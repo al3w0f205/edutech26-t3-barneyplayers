@@ -1,7 +1,7 @@
 """Casos de uso del descuento por pronto pago (configuración y cotización)."""
 
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -107,7 +107,9 @@ async def update_settings(
         settings = await store.settings()
         before = settings_view(settings)
         settings.early_payment_enabled = data.enabled
-        settings.early_payment_discount_pct = data.discount_pct
+        settings.early_payment_discount_pct = data.discount_pct.quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
         settings.early_payment_days_before_due = data.days_before_due
         settings.early_payment_concepts = list(dict.fromkeys(data.concepts))
         settings.early_payment_require_no_overdue = data.require_no_overdue
