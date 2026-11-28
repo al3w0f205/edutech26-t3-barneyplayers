@@ -89,6 +89,8 @@ Códigos de razón estables: `PAGOS_TARDIOS`, `MESES_VENCIDOS`, `TENDENCIA_CRECI
 `VARIOS_HERMANOS`, `HISTORIAL_CORTO`, `MORA_ACUMULADA`, `HISTORIAL_PUNTUAL`.
 
 Otras funciones puras para el backend:
+- `como_risk_assessment(ev)`: el dict con la forma de la tabla `risk_assessment` de `feat/backend`
+  (`score`, `traffic_light`, `model_version`, `features`, `reasons`).
 - `contrafactual()` y `meta_para_bajar()`: la meta concreta para la familia.
 - `en_grupo_control()`: el A/B del piloto.
 - `POLITICA_CONTACTO`: el horario y los límites de cobranza (LODC art. 49).

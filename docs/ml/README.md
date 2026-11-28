@@ -64,7 +64,10 @@ Validación walk-forward sobre el dataset oficial, en diciembre 2025 y enero 202
 
 ## Lo que consume del backend (pendiente de integrar)
 El backend envía el historial conciliado a `POST /recalcular`, o copia `riesgo.py` más
-`modelo_mora.json` y llama a `evaluar()`. Debe guardar `modelo_version` en `RISK_ASSESSMENT` y
+`modelo_mora.json` y llama a `evaluar()`. `riesgo.como_risk_assessment(ev)` devuelve el dict con
+la forma exacta de la tabla `risk_assessment` de la rama `feat/backend` (`score`, `traffic_light`,
+`model_version`, `features`, `reasons`), listo para insertar. Una `Promise` en estado incumplido
+se pasa como `promesa_incumplida=True` en el `MesFamilia` de ese mes. Debe guardar `modelo_version` y
 emitir `risk.alert` cuando `debe_alertar()` sea verdadero. También debe respetar `POLITICA_CONTACTO`
 (LODC art. 49) y `revision_humana` (LOPDP art. 20). Los campos opcionales `promesa_incumplida`,
 `abono_parcial` y `dia_pago_max` se llenan cuando el backend registre esos eventos.

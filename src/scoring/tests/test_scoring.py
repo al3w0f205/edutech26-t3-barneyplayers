@@ -355,3 +355,14 @@ def test_experimento_evalua_colegio_simulado():
 
     r = experimentos._evaluar_colegio(simulador.simular(300, 6, semilla=8), modelos=("actual", "solo_bayes"))
     assert 0.5 < r["actual"] <= r["techo"] + 0.05 and r["techo"] > 0.7
+
+
+def test_como_risk_assessment_forma_tabla_backend():
+    import json
+
+    ev = riesgo.evaluar([mes(f"2025-{m:02d}", tardio=True) for m in range(9, 13)], predict.params())
+    ra = riesgo.como_risk_assessment(ev)
+    assert set(ra) == {"score", "traffic_light", "model_version", "features", "reasons"}
+    assert ra["traffic_light"] in ("VERDE", "AMARILLO", "ROJO") and isinstance(ra["score"], int)
+    assert {"score_bayes", "prob_mora"} <= set(ra["features"]) and ra["reasons"][0]["code"]
+    json.dumps(ra)  # serializable a JSONB
