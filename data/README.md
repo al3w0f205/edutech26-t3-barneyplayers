@@ -15,6 +15,11 @@
 ## Esquema pendiente en extractos sintéticos
 * **Columna `ordenante` (pendiente de implementación):** Los extractos sintéticos (`extracto_bancario_dia1.csv` y `extracto_bancario_dia2.csv`) deberán incluir la columna `ordenante` con el código `REP-###` o nombre ficticio del titular de la cuenta origen, necesaria para validar el paso 5 del motor determinista (mitigación de referencias ajenas).
 
+## Comprobantes sintéticos generados por código (ML)
+`src/scoring/comprobantes_sinteticos.py` genera **40 imágenes sintéticas de comprobantes** a partir de los extractos de esta carpeta: 24 legítimos y 16 alterados. Los alterados incluyen monto editado, editado con Photoshop, duplicado recortado, reenvío recomprimido, referencia inventada, fecha imposible, fecha futura y formato de referencia inválido. Se usan para medir el detector de comprobantes (`src/scoring/models/detector_comprobantes.json`). Se generan en memoria y no se guardan en el repo. Todos son ficticios: el beneficiario es "U.E. Particular (ficticia)" y llevan la leyenda "Comprobante generado para pruebas (sintético)".
+
+También `src/scoring/simulador.py` genera colegios sintéticos, calibrados con cifras agregadas públicas de Ecuador, para los experimentos de `docs/ml/investigacion.md` §7.
+
 ## Catálogo planeado: `data/comprobantes/`
 Especificación de los comprobantes sintéticos a generar para pruebas de OCR y conciliación (sin datos reales):
 1. **Captura nítida:** Comprobante de banca móvil en alta resolución (PNG/JPG) con campos claros.

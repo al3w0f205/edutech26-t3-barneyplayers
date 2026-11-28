@@ -15,4 +15,6 @@ workflow OCR. Al publicarla, registrar aquí cualquier plantilla incorporada.
 
 ## Servicio de scoring de mora (`src/scoring/`)
 * **Metodología previa de un integrante (Arthur Beltrán):** un notebook de predicción de mora para una cooperativa de ahorro y crédito, hecho para otra competencia. De ese trabajo solo reutilizamos *ideas*: target de mora futura con corte temporal, regresión logística con imputer + scaler, niveles de riesgo y explicación del riesgo en texto. **No se reutilizó ni su código ni sus datos.** El pipeline de `src/scoring/` se escribió durante el evento, sobre el dataset sintético oficial.
-* **Librerías:** pandas, scikit-learn, joblib, FastAPI, uvicorn (open source).
+* **Librerías:** pandas, numpy, scikit-learn, FastAPI, uvicorn, Pillow (open source). Para desarrollo: pytest, ruff y mypy.
+* **Dataset sintético externo de validación (`datos_mora_v6.csv`, 100k filas):** lo aportó un integrante del equipo con una estructura de *behavioral scoring*. **No se versiona** en el repo y **no se usa para entrenar** el modelo que se entrega: solo sirve para la validación externa (`src/scoring/validacion_externa.py`, resultado en `src/scoring/models/validacion_externa.json`). Origen y método de generación: `[COMPLETAR POR EL EQUIPO]`.
+* **Fuentes de investigación** (papers, normativa ecuatoriana, estudio de Mattilda, tesis): solo como referencia, citadas en `docs/ml/investigacion.md`. No se copió código ni datos de ellas.
