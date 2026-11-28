@@ -118,6 +118,7 @@ async def google_identity(code: str, nonce: str, verifier: str) -> tuple[str, st
             algorithms=["RS256"],
             audience=settings.google_client_id,
             issuer=("https://accounts.google.com", "accounts.google.com"),
+            leeway=30,
             options={"require": ["iss", "aud", "exp", "iat", "sub", "nonce"]},
         )
         email = claims["email"]
